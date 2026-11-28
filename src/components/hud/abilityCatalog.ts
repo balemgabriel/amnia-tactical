@@ -94,8 +94,8 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
       icon: '↔',
       shortcut: '1',
       paCost: 1,
-      range: 'Tiles alcançáveis',
-      effect: `Move até ${state?.movementTilesPerPa ?? 1} tile(s) por PA pelo caminho destacado na grid.`,
+      range: `Até ${state?.movementTilesPerPa ?? 1} espaços / 1 PA`,
+      effect: `Move até ${state?.movementTilesPerPa ?? 1} espaços por 1 PA (1 + DES). Repita Mover sem penalidade até esgotar os PA.`,
       status: resolveStatus({
         state,
         paCost: 1,

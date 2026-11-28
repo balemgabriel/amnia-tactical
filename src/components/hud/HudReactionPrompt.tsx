@@ -1,13 +1,30 @@
 'use client';
 
 import { useGameCommands, useGameState } from '@/state/gameStore';
+import type { ReactionTrigger } from '@/types/game';
+
+const TRIGGER_TITLES: Record<ReactionTrigger, string> = {
+  ATTACK: 'Você foi atacado',
+  PROJECTILE_SPELL: 'Projétil mágico contra você',
+  ENEMY_MOVE: 'Inimigo se move ao seu alcance',
+};
+
+const TRIGGER_DESCRIPTIONS: Record<ReactionTrigger, string> = {
+  ATTACK: 'Escolha uma reação para responder ao ataque.',
+  PROJECTILE_SPELL: 'Você pode duelar a magia ou usar uma reação defensiva.',
+  ENEMY_MOVE: 'Um inimigo dentro do seu alcance corpo a corpo está se movendo.',
+};
 
 /** Prompt modal de reação: aparece só quando o combate pede uma decisão. */
 export function HudReactionPrompt() {
   const state = useGameState();
   const commands = useGameCommands();
 
-  if (state?.phase !== 'REACTION_PROMPT' || !state.pendingReaction) {
+  if (
+    state?.phase !== 'REACTION_PROMPT' ||
+    !state.pendingReaction ||
+    !state.reactionAvailable
+  ) {
     return null;
   }
 
@@ -22,64 +39,65 @@ export function HudReactionPrompt() {
     >
       <div className="w-full max-w-md space-y-3 rounded-xl border-2 border-amber-400/70 bg-slate-900 p-4 shadow-2xl">
         <div>
-          <h2 id="reaction-title" className="text-sm font-bold text-amber-300">
-            Reação defensiva
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="reaction-title" className="text-sm font-bold text-amber-300">
+              {TRIGGER_TITLES[pendingReaction.trigger]}
+            </h2>
+            <span className="rounded border border-amber-400/40 bg-amber-400/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-200">
+              1 reação grátis
+            </span>
+          </div>
           <p className="mt-1 text-xs text-slate-300">
-            {pendingReaction.attackerName} acertou o ataque ({pendingReaction.potentialDamage} dano).
+            {TRIGGER_DESCRIPTIONS[pendingReaction.trigger]}
           </p>
-          <p className="mt-1 font-mono text-[11px] text-slate-500">
-            [{pendingReaction.attackerRoll.rolls.join(', ')}] →{' '}
-            {pendingReaction.attackerRoll.successes} sucessos • MoS{' '}
-            {pendingReaction.attackerRoll.mos >= 0
-              ? `+${pendingReaction.attackerRoll.mos}`
-              : pendingReaction.attackerRoll.mos}
-          </p>
+          {pendingReaction.attackerRoll && (
+            <p className="mt-1 font-mono text-[11px] text-slate-500">
+              {pendingReaction.attackerName}: [{pendingReaction.attackerRoll.rolls.join(', ')}] →{' '}
+              {pendingReaction.attackerRoll.successes} sucessos • {pendingReaction.potentialDamage}{' '}
+              dano potencial
+            </p>
+          )}
+          {pendingReaction.trigger === 'ENEMY_MOVE' && (
+            <p className="mt-1 text-xs text-slate-400">
+              {pendingReaction.attackerName} está se reposicionando.
+            </p>
+          )}
         </div>
 
-        {pendingReaction.canStandardReaction ? (
-          <button
-            type="button"
-            onClick={() => commands?.resolveReaction('STANDARD')}
-            className="w-full rounded-lg bg-sky-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-sky-400"
-          >
-            Reação Padrão (1 PA • {state.player.defenseDice}d6)
-          </button>
-        ) : (
-          <div className="space-y-1.5">
-            <p className="text-[11px] text-slate-400">
-              Sem PA para reação padrão — escolha uma reação desesperada:
-            </p>
+        <div className="space-y-1.5">
+          {pendingReaction.options.map((option) => (
             <button
+              key={option.type}
               type="button"
-              onClick={() => commands?.resolveReaction('DESPERATE', 'TAKE_DAMAGE')}
-              className="w-full rounded bg-rose-600 px-2.5 py-1.5 text-left text-xs font-semibold hover:bg-rose-500"
+              disabled={!option.enabled}
+              onClick={() => commands?.resolveReaction(option.type)}
+              className={`w-full rounded px-2.5 py-1.5 text-left text-xs transition ${
+                option.enabled
+                  ? 'border border-amber-500/50 bg-amber-500/10 text-amber-100 hover:bg-amber-500/20'
+                  : 'cursor-not-allowed border border-slate-800 bg-slate-950/60 opacity-60'
+              }`}
             >
-              Desesperada (0 PA): -1 PV
+              <span className="flex items-baseline justify-between gap-2">
+                <span className="font-semibold">{option.label}</span>
+                {!option.enabled && option.reason && (
+                  <span className="shrink-0 text-[9px] uppercase tracking-wide text-slate-500">
+                    {option.reason}
+                  </span>
+                )}
+              </span>
+              <span className="mt-0.5 block text-[10px] leading-snug text-slate-400">
+                {option.detail}
+              </span>
             </button>
-            <button
-              type="button"
-              onClick={() => commands?.resolveReaction('DESPERATE', 'EXHAUSTED')}
-              className="w-full rounded bg-orange-600 px-2.5 py-1.5 text-left text-xs font-semibold hover:bg-orange-500"
-            >
-              Desesperada (0 PA): Exausto (-1d6)
-            </button>
-            <button
-              type="button"
-              onClick={() => commands?.resolveReaction('DESPERATE', 'ADVANCE_CLOCK')}
-              className="w-full rounded bg-purple-600 px-2.5 py-1.5 text-left text-xs font-semibold hover:bg-purple-500"
-            >
-              Desesperada (0 PA): +1 Relógio
-            </button>
-          </div>
-        )}
+          ))}
+        </div>
 
         <button
           type="button"
           onClick={() => commands?.resolveReaction('NONE')}
           className="w-full rounded bg-slate-800 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-700"
         >
-          Não reagir
+          Não reagir (guarda a reação para o próximo ataque)
         </button>
       </div>
     </div>

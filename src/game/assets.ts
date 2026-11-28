@@ -12,7 +12,9 @@ export const TEXTURE_KEYS = {
   TILE_PILLAR: 'iso-tile-pillar',
   HERO: 'unit-hero',
   CAPANGA: 'unit-capanga',
+  ROOK: 'unit-rook',
   ELITE: 'unit-elite',
+  LENDARIO: 'unit-lendario',
 } as const;
 
 export function preloadExternalAssets(scene: Phaser.Scene) {
@@ -23,7 +25,9 @@ export function preloadExternalAssets(scene: Phaser.Scene) {
   scene.load.image(TEXTURE_KEYS.TILE_PILLAR, '/assets/tiles/pillar.png');
   scene.load.image(TEXTURE_KEYS.HERO, '/assets/sprites/hero.png');
   scene.load.image(TEXTURE_KEYS.CAPANGA, '/assets/sprites/capanga.png');
+  scene.load.image(TEXTURE_KEYS.ROOK, '/assets/sprites/rook.png');
   scene.load.image(TEXTURE_KEYS.ELITE, '/assets/sprites/elite.png');
+  scene.load.image(TEXTURE_KEYS.LENDARIO, '/assets/sprites/lendario.png');
 }
 
 export function ensurePlaytestTextures(scene: Phaser.Scene) {
@@ -54,12 +58,30 @@ export function ensurePlaytestTextures(scene: Phaser.Scene) {
       isElite: false,
     });
   }
+  if (!scene.textures.exists(TEXTURE_KEYS.ROOK)) {
+    createCharacterTexture(scene, TEXTURE_KEYS.ROOK, {
+      cloak: '#1e3a5f',
+      trim: '#60a5fa',
+      head: '#e2e8f0',
+      weapon: '#94a3b8',
+      isElite: false,
+    });
+  }
   if (!scene.textures.exists(TEXTURE_KEYS.ELITE)) {
     createCharacterTexture(scene, TEXTURE_KEYS.ELITE, {
       cloak: '#4c0519',
       trim: '#facc15',
       head: '#e11d48',
       weapon: '#f8fafc',
+      isElite: true,
+    });
+  }
+  if (!scene.textures.exists(TEXTURE_KEYS.LENDARIO)) {
+    createCharacterTexture(scene, TEXTURE_KEYS.LENDARIO, {
+      cloak: '#3b0764',
+      trim: '#e879f9',
+      head: '#f5d0fe',
+      weapon: '#f0abfc',
       isElite: true,
     });
   }

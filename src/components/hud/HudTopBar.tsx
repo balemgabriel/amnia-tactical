@@ -1,6 +1,6 @@
 'use client';
 
-import { useGameState } from '@/state/gameStore';
+import { useGameCommands, useGameState } from '@/state/gameStore';
 import type { TurnPhase } from '@/types/game';
 
 import { HudMeter } from './HudMeter';
@@ -35,11 +35,15 @@ const CONDITION_CLASSES = {
 /** Topo discreto: HP/escudo, recursos, turno/condições e Relógio. */
 export function HudTopBar() {
   const state = useGameState();
+  const commands = useGameCommands();
   const player = state?.player ?? null;
   const conditions = player ? getPlayerConditions(player) : [];
   const clock = state?.enemyClock ?? 0;
   const clockMax = Math.max(1, state?.enemyClockMax ?? 8);
   const phase = state?.phase ?? 'ANIMATING';
+  const activeInitiative = state?.initiative.find(
+    (entry) => entry.id === state.activeInitiativeId,
+  );
 
   return (
     <section
@@ -57,8 +61,9 @@ export function HudTopBar() {
               {player?.name ?? 'Carregando personagem…'}
             </p>
             <p className="text-[11px] text-slate-500">
-              {/* TODO(game): trocar por ordem de iniciativa real quando existir. */}
-              Ordem: jogador → inimigos
+              {activeInitiative
+                ? `Iniciativa: ${activeInitiative.card.label} · ${activeInitiative.actor.label}`
+                : 'Iniciativa: aguardando cartas'}
             </p>
           </div>
         </div>
@@ -88,6 +93,28 @@ export function HudTopBar() {
               <span className="text-[10px] uppercase text-slate-400">Relógio</span>
               {clock}/{clockMax}
             </span>
+          </HudTooltip>
+          <HudTooltip
+            label="Pontos de Sujeito (SP)"
+            details={[
+              'Gaste 1 SP para ignorar resilience no próximo ataque.',
+              'O gasto só é debitado quando o ataque resolve.',
+            ]}
+            side="bottom"
+          >
+            <button
+              type="button"
+              onClick={() => commands?.togglePierceResilience()}
+              disabled={!player || player.sp <= 0 || phase !== 'PLAYER_TURN'}
+              aria-pressed={state?.pierceResilience ?? false}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-40 ${
+                state?.pierceResilience
+                  ? 'bg-amber-400/20 text-amber-200 ring-1 ring-amber-400/50'
+                  : 'bg-slate-800 text-slate-300 ring-1 ring-slate-700'
+              }`}
+            >
+              SP {player?.sp ?? 0} · {state?.pierceResilience ? 'resilience OFF' : 'ignorar res.'}
+            </button>
           </HudTooltip>
         </div>
       </div>

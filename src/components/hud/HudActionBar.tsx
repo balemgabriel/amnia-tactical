@@ -30,6 +30,7 @@ export function HudActionBar({
           maxPa={state?.player.maxPa ?? 4}
           previewCost={previewCost}
           hoveredCost={state?.hoveredCost ?? null}
+          tilesPerPa={state?.movementTilesPerPa ?? 1}
         />
 
         <div className="min-w-0 space-y-2">

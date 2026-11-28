@@ -217,10 +217,14 @@ export interface ImportedCharacterLoadout {
   runaIds: string[];
   spells: ImportedSpellSummary[];
   abilities: ImportedAbilitySummary[];
-  /** Primeiro valor de deslocamento da ficha: tiles andados por PA de Mover. */
+  /** Deslocamento em grid: até 1 + DES espaços por 1 PA de Mover. */
   movementTilesPerPa: number;
   /** Limiar recuperado por Supressão (2 + atributo-chave). */
   suppressionRecovery: number;
+  /** Perícias já normalizadas (luta → briga). */
+  skills: Record<string, number>;
+  /** Especializações das perícias; cada uma aplicável soma +1d6. */
+  specializations: ExternalSpecialization[];
   metadata: ImportedCharacterMetadata;
   warnings: string[];
 }

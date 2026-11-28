@@ -35,7 +35,7 @@ export function HudActionsManobrasPanel() {
 
   function handleUse(entry: AcaoManobra) {
     if (!commands || !entry.comando || state?.phase !== 'PLAYER_TURN') return;
-    applyCommand(entry.comando, commands, Boolean(state.pendingReaction));
+    applyCommand(entry.comando, commands);
   }
 
   return (
@@ -89,17 +89,15 @@ export function HudActionsManobrasPanel() {
                     <button
                       type="button"
                       onClick={() => handleUse(entry)}
-                      disabled={
-                        state?.phase !== 'PLAYER_TURN' ||
-                        (entry.comando === 'STANDARD_REACTION' &&
-                          !state.pendingReaction)
-                      }
+                      disabled={state?.phase !== 'PLAYER_TURN'}
                       className="mt-1 rounded border border-emerald-500/50 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300 hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      {entry.comando === 'STANDARD_REACTION'
-                        ? 'Usar no prompt'
-                        : 'Usar'}
+                      Usar
                     </button>
+                  ) : entry.implementada ? (
+                    <p className="mt-1 text-[9px] font-semibold uppercase text-emerald-500/80">
+                      Disponível no prompt de reação
+                    </p>
                   ) : (
                     <p className="mt-1 text-[9px] font-semibold uppercase text-slate-600">
                       Possibilidade — regra não implementada
@@ -118,7 +116,6 @@ export function HudActionsManobrasPanel() {
 function applyCommand(
   comando: AcaoComando,
   commands: NonNullable<ReturnType<typeof useGameCommands>>,
-  hasReaction: boolean,
 ) {
   switch (comando) {
     case 'MOVE':
@@ -128,9 +125,6 @@ function applyCommand(
       break;
     case 'SUPPRESS':
       commands.suppress();
-      break;
-    case 'STANDARD_REACTION':
-      if (hasReaction) commands.resolveReaction('STANDARD');
       break;
   }
 }

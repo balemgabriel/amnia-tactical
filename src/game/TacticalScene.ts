@@ -1,8 +1,22 @@
 import * as Phaser from 'phaser';
 
 import { RUNAS_DATABASE, type Runa } from '@/data/runas';
+import { EXAMPLE_ENEMIES } from '@/data/enemies';
 import { TEXTURE_KEYS } from '@/game/assets';
 import {
+  applyAttackToEnemy,
+  cloneEnemyState,
+  createEnemyState,
+  dealInitiative,
+  getEnemyAttackDice,
+  getEnemyActions,
+  getInitiativeBonusDice,
+  hasResilience,
+  isPlayerEntry,
+  weakPointBonusDice,
+} from '@/game/combat';
+import {
+  classifyMoS,
   computeDamageFromMoS,
   getRepeatPenaltyDice,
   rollDicePool,
@@ -32,15 +46,23 @@ import {
 import type {
   ActionMode,
   CombatLogEntry,
-  DesperatePenalty,
+  DiceRollDisplay,
   DiceRollResult,
   EnemyStats,
   GameUIState,
   GridPos,
   PendingReaction,
   PlayerStats,
+  ReactionOption,
+  ReactionTrigger,
+  ReactionType,
   TurnPhase,
 } from '@/types/game';
+import type {
+  CombatEnemyState,
+  InitiativeEntry,
+  WeakPoint,
+} from '@/types/combat';
 
 const MAX_PLAYER_PA = 4;
 const COMPLEX_PA_COST = 2;
@@ -65,9 +87,16 @@ const DEFAULT_PLAYER_STATS: PlayerStats = {
   arcaneHeat: 0,
   arcaneLimit: 7,
   magicLocked: false,
+  sp: 2,
   attribute: 4,
+  destreza: 2,
   attackBonus: 2,
   magicBonus: 3,
+  combatSkillId: 'armas-brancas',
+  combatSkillNome: 'Armas Brancas',
+  combatAttributeDice: 4,
+  combatSkillDice: 0,
+  combatSpecializationDice: 0,
   defenseDice: 5,
   exhausted: false,
   forcaBuffDice: 0,
@@ -95,12 +124,18 @@ interface EnemyEntity {
   sprite: Phaser.GameObjects.Image;
   hpBar: Phaser.GameObjects.Graphics;
   attacksThisTurn: number;
+  flankedThisTurn: boolean;
 }
 
 interface PendingReactionContext {
+  id: number;
+  trigger: ReactionTrigger;
   attacker: EnemyEntity;
-  attackerRoll: DiceRollResult;
+  attackerRoll: DiceRollResult | null;
   potentialDamage: number;
+  /** Movimento do inimigo que fica suspenso enquanto o jogador reage. */
+  pendingMove?: GridPos[];
+  options: ReactionOption[];
 }
 
 /** Conjuração montada no HUD: runa isolada ou magia com várias runas. */
@@ -135,6 +170,9 @@ export class TacticalScene extends Phaser.Scene {
   /** Configurações derivadas da ficha; playtest usa valores conservadores. */
   private movementTilesPerPa = 1;
   private suppressionRecovery = 2 + DEFAULT_PLAYER_STATS.magicBonus;
+  /** Dados exibidos pelo HUD durante o ataque (efeito visual, sem mudar regras). */
+  private diceRoll: DiceRollDisplay | null = null;
+  private diceRollSeq = 0;
   /** Loadout já validado/mapeado fora da cena; null = playtest padrão. */
   private importedLoadout: ImportedCharacterLoadout | null = null;
 
@@ -151,7 +189,18 @@ export class TacticalScene extends Phaser.Scene {
   private enemyClock = 0;
   private clockBonusPA = 0;
   private enemyTurnQueue: string[] = [];
+  /** Iniciativa agrupada: uma carta por bloco de tier e uma por jogador. */
+  private initiativeEntries: InitiativeEntry[] = [];
+  private activeInitiativeId: string | null = null;
+  private initiativeRound = 1;
+  /** 1 SP gasta no próximo ataque para ignorar resilience. */
+  private pierceResilience = false;
+  /** Called shot ativo; o bônus só vale contra inimigo com esse ponto fraco. */
+  private calledShot: WeakPoint | null = null;
   private pendingReactionCtx: PendingReactionContext | null = null;
+  /** Reação grátis: uma por turno, renovada quando o jogador volta a agir. */
+  private reactionAvailable = true;
+  private reactionSeq = 0;
 
   private hoveredTile: GridPos | null = null;
   private reachableTiles = new Map<string, number>();
@@ -165,8 +214,6 @@ export class TacticalScene extends Phaser.Scene {
   constructor(onStateChange?: (state: GameUIState) => void) {
     super('TacticalScene');
     this.onStateChange = onStateChange;
-    // TEMP smoke-test hook (removido após validação).
-    (window as unknown as { __tacticalScene?: TacticalScene }).__tacticalScene = this;
   }
 
   private isOvercharged(): boolean {
@@ -182,9 +229,6 @@ export class TacticalScene extends Phaser.Scene {
 
     this.setupBoard();
     this.registerInput();
-
-    // TEMP smoke-test hook (removido após validação).
-    (window as unknown as { __tacticalScene?: TacticalScene }).__tacticalScene = this;
 
     this.events.once(Phaser.Scenes.Events.DESTROY, () => {
       this.isDestroyed = true;
@@ -203,12 +247,17 @@ export class TacticalScene extends Phaser.Scene {
     this.selectedRunaId = this.availableRunas[0]?.id ?? '';
     this.availableSpells = this.importedLoadout?.spells ?? [];
     this.sheetAbilities = this.importedLoadout?.abilities ?? [];
-    this.movementTilesPerPa = this.importedLoadout?.movementTilesPerPa ?? 1;
+    // Deslocamento sempre derivado de DES: 1 PA cobre até 1 + DES espaços.
+    this.movementTilesPerPa = Math.max(
+      1,
+      Math.min(8, 1 + (this.importedLoadout?.stats.destreza ?? DEFAULT_PLAYER_STATS.destreza)),
+    );
     this.suppressionRecovery =
       this.importedLoadout?.suppressionRecovery ??
       2 + DEFAULT_PLAYER_STATS.magicBonus;
     this.activeAbilityId = null;
     this.runeInvestments = {};
+    this.diceRoll = null;
 
     this.blocked = createEmptyGrid();
     for (const obs of INITIAL_OBSTACLES) {
@@ -235,7 +284,14 @@ export class TacticalScene extends Phaser.Scene {
     this.enemyClock = 0;
     this.clockBonusPA = 0;
     this.enemyTurnQueue = [];
+    this.initiativeRound = 1;
+    this.turnNumber = 1;
+    this.activeInitiativeId = null;
+    this.pierceResilience = false;
+    this.calledShot = null;
     this.pendingReactionCtx = null;
+    this.reactionAvailable = true;
+    this.reactionSeq = 0;
     this.hoveredTile = null;
     this.logs = [];
 
@@ -251,49 +307,27 @@ export class TacticalScene extends Phaser.Scene {
       forcaBuffDice: 0,
     });
 
-    this.enemies = [
-      this.createEnemyEntity(
-        { col: 4, row: 5 },
-        {
-          id: 'capanga-1',
-          name: 'Capanga Sombrio',
-          tier: 'CAPANGA',
-          pv: 6,
-          maxPv: 6,
-          pa: 1,
-          maxPa: 1,
-          difficulty: 1,
-          attackDice: 4,
-          burningTurns: 0,
-          numbedPA: 0,
-          rd: 0,
-        },
-        TEXTURE_KEYS.CAPANGA,
-      ),
-      this.createEnemyEntity(
-        { col: 8, row: 1 },
-        {
-          id: 'elite-1',
-          name: 'Cavaleiro Elite',
-          tier: 'ELITE',
-          pv: 16,
-          maxPv: 16,
-          pa: 4,
-          maxPa: 4,
-          difficulty: 1,
-          attackDice: 6,
-          burningTurns: 0,
-          numbedPA: 0,
-          rd: 1,
-        },
-        TEXTURE_KEYS.ELITE,
-      ),
+    const enemySpawns = [
+      { definition: EXAMPLE_ENEMIES[0], pos: { col: 4, row: 5 } },
+      { definition: EXAMPLE_ENEMIES[1], pos: { col: 6, row: 6 } },
+      { definition: EXAMPLE_ENEMIES[2], pos: { col: 8, row: 1 } },
+      { definition: EXAMPLE_ENEMIES[3], pos: { col: 1, row: 2 } },
     ];
+    this.enemies = enemySpawns.map(({ definition, pos }) => {
+      const state = createEnemyState(definition);
+      return this.createEnemyEntity(
+        pos,
+        this.toEnemyStats(state),
+        state.spriteKey ?? TEXTURE_KEYS.CAPANGA,
+      );
+    });
+
+    this.dealInitiativeForRound();
 
     this.addLog(
       this.importedLoadout
-        ? `Combate iniciado com ficha importada! Mova ${this.movementTilesPerPa} tile(s) por PA ou conjure uma magia.`
-        : 'Playtest iniciado! Mova pelo grid (1 PA/tile) ou conjure uma Runa de Amnia.',
+        ? `Combate iniciado! Mover: 1 PA = até ${this.movementTilesPerPa} espaços (1 + DES). Repita Mover sem penalidade.`
+        : `Playtest iniciado! Mover: 1 PA = até ${this.movementTilesPerPa} espaços (1 + DES). Repita Mover sem penalidade.`,
       'info',
     );
     this.recomputeReachable();
@@ -362,6 +396,67 @@ export class TacticalScene extends Phaser.Scene {
     return { pos: { ...pos }, stats, sprite, hpBar };
   }
 
+  /** Aplica segmentos diretos (queimadura, soul shield) ao relógio do inimigo. */
+  private applySegmentsToEnemy(enemy: EnemyEntity, segments: number, label: string) {
+    if (segments <= 0 || enemy.stats.defeated) return;
+    const next = cloneEnemyState(enemy.stats as CombatEnemyState);
+    next.clockSegments = Math.min(
+      next.maxClockSegments,
+      next.clockSegments + segments,
+    );
+    next.defeated = next.clockSegments >= next.maxClockSegments;
+    this.syncEnemyEntity(enemy, next);
+    this.addLog(
+      `${label}: +${segments} segmento(s) em ${enemy.stats.name} (${next.clockSegments}/${next.maxClockSegments}).`,
+      'arcane',
+    );
+    if (next.defeated) {
+      enemy.sprite.setVisible(false);
+      enemy.hpBar.setVisible(false);
+      this.addLog(`${enemy.stats.name} derrotado!`, 'info');
+    }
+  }
+
+  /** Hook de adjacência para Soul Shield; a cena fornece o grid ao pipeline. */
+  private findAdjacentMookId(target: EnemyEntity): string | undefined {
+    return this.getAliveEnemies().find(
+      (enemy) =>
+        enemy.stats.id !== target.stats.id &&
+        enemy.stats.tier === 'MOOK' &&
+        manhattanDistance(enemy.pos, target.pos) === 1,
+    )?.stats.id;
+  }
+
+  /** Converte o estado puro de relógio na projeção usada pelo Phaser/HUD. */
+  private toEnemyStats(state: CombatEnemyState): EnemyStats {
+    const actions = getEnemyActions(state);
+    return {
+      ...state,
+      pv: Math.max(0, state.maxClockSegments - state.clockSegments),
+      maxPv: state.maxClockSegments,
+      pa: actions,
+      maxPa: actions,
+      difficulty: state.tier === 'LENDARIO' ? 2 : 1,
+      attackDice: getEnemyAttackDice(state),
+      burningTurns: 0,
+      numbedPA: 0,
+      rd: 0,
+    };
+  }
+
+  /** Reescreve a projeção depois de uma mudança no estado puro. */
+  private syncEnemyEntity(enemy: EnemyEntity, state: CombatEnemyState) {
+    enemy.stats = this.toEnemyStats(state);
+    const iso = gridToIso(enemy.pos.col, enemy.pos.row, this.origin);
+    this.updateHpBar(
+      enemy.hpBar,
+      iso.x,
+      iso.y,
+      enemy.stats.pv,
+      enemy.stats.maxPv,
+    );
+  }
+
   private createEnemyEntity(
     pos: GridPos,
     stats: EnemyStats,
@@ -382,6 +477,7 @@ export class TacticalScene extends Phaser.Scene {
       sprite,
       hpBar,
       attacksThisTurn: 0,
+      flankedThisTurn: false,
     };
   }
 
@@ -557,7 +653,118 @@ export class TacticalScene extends Phaser.Scene {
 
   public endPlayerTurn() {
     if (this.phase !== 'PLAYER_TURN') return;
+    this.advanceInitiative();
+  }
+
+  /** Alterna o gasto de 1 SP para ignorar resilience no próximo ataque. */
+  public togglePierceResilience() {
+    if (this.phase !== 'PLAYER_TURN') return;
+    if (!this.pierceResilience && this.player.stats.sp <= 0) {
+      this.addLog('SP insuficiente para ignorar resilience.', 'error');
+    } else {
+      this.pierceResilience = !this.pierceResilience;
+      this.addLog(
+        this.pierceResilience
+          ? '1 SP reservado: próximo ataque ignora resilience.'
+          : 'Gasto de SP cancelado.',
+        'player',
+      );
+    }
+    this.emitUIState();
+  }
+
+  /** Escolhe o ponto fraco para called shots de ataques físicos. */
+  public selectWeakPoint(point: WeakPoint | null) {
+    if (this.phase !== 'PLAYER_TURN') return;
+    this.calledShot = point;
+    const labels: Record<WeakPoint, string> = {
+      head: 'cabeça',
+      wings: 'asas',
+      tail: 'cauda',
+    };
+    this.addLog(
+      point
+        ? `Called shot: ${labels[point]}. O bônus de dados só vale contra inimigos com esse ponto fraco.`
+        : 'Called shot cancelado.',
+      'player',
+    );
+    this.emitUIState();
+  }
+
+  private getActiveInitiativeEntry(): InitiativeEntry | null {
+    return (
+      this.initiativeEntries.find((entry) => entry.id === this.activeInitiativeId) ??
+      null
+    );
+  }
+
+  /** Dados extras da carta ativa (Joker = +1d6). */
+  private getInitiativeBonusDice(): number {
+    return getInitiativeBonusDice(this.getActiveInitiativeEntry());
+  }
+
+  /** Distribui uma carta por bloco e inicia o participante da primeira carta. */
+  private dealInitiativeForRound() {
+    this.initiativeEntries = dealInitiative(
+      [{ id: 'player', name: this.player.stats.name }],
+      this.enemies.map((enemy) => enemy.stats),
+    );
+    this.activeInitiativeId = this.initiativeEntries[0]?.id ?? null;
+    const ordem = this.initiativeEntries
+      .map((entry) => `${entry.card.label}:${entry.actor.label}`)
+      .join(' → ');
+    this.addLog(`Iniciativa (${this.initiativeRound}) — ${ordem}`, 'info');
+    this.beginActiveTurn();
+  }
+
+  private beginActiveTurn() {
+    const active = this.getActiveInitiativeEntry();
+    if (!active || isPlayerEntry(active)) {
+      this.startPlayerTurn();
+      return;
+    }
     this.startEnemyTurn();
+  }
+
+  /** Avança para o próximo bloco da ordem, reiniciando a rodada ao fim. */
+  private advanceInitiative() {
+    if (this.phase === 'VICTORY' || this.phase === 'DEFEAT') return;
+    if (this.initiativeEntries.length === 0) {
+      this.startEnemyTurn();
+      return;
+    }
+
+    const current = this.initiativeEntries.findIndex(
+      (entry) => entry.id === this.activeInitiativeId,
+    );
+    const nextIndex = (current + 1) % this.initiativeEntries.length;
+    this.activeInitiativeId = this.initiativeEntries[nextIndex].id;
+    if (nextIndex === 0) {
+      this.initiativeRound += 1;
+      this.turnNumber = this.initiativeRound;
+    }
+    this.emitUIState();
+    this.beginActiveTurn();
+  }
+
+  private startPlayerTurn() {
+    this.phase = 'PLAYER_TURN';
+    this.actionMode = 'MOVE';
+    this.resetActionCounts();
+
+    this.player.stats.pa = this.player.stats.maxPa;
+    this.player.stats.pm = this.player.stats.maxPm;
+    this.player.stats.magicLocked = false;
+    this.reactionAvailable = true;
+    this.pierceResilience = false;
+
+    this.addLog(
+      `--- Turno #${this.initiativeRound} | ${this.player.stats.maxPa} PA e PM restaurados (não acumulam). Limiar Arcano permanece em ${this.player.stats.arcaneHeat}. ---`,
+      'info',
+    );
+    this.recomputeReachable();
+    this.redrawOverlays();
+    this.emitUIState();
   }
 
   /** Supressão: 1 PA, recupera o Limiar e bloqueia magias neste turno. */
@@ -609,54 +816,327 @@ export class TacticalScene extends Phaser.Scene {
     this.emitUIState();
   }
 
-  public resolveReaction(
-    type: 'NONE' | 'STANDARD' | 'DESPERATE',
-    desperatePenalty?: DesperatePenalty,
-  ) {
+  /** Uma reação grátis por turno; as opções dependem do gatilho e do personagem. */
+  private buildReactionOptions(ctx: PendingReactionContext): ReactionOption[] {
+    if (ctx.trigger === 'ENEMY_MOVE') {
+      return [
+        {
+          type: 'OPPORTUNITY_ATTACK',
+          label: 'Ataque de oportunidade',
+          detail: 'Um ataque normal contra o inimigo que sai do seu alcance corpo a corpo.',
+          enabled: true,
+        },
+      ];
+    }
+
+    const shield = this.player.stats.shield ?? 0;
+    const options: ReactionOption[] = [
+      {
+        type: 'PARRY',
+        label: 'Aparar',
+        detail: '(DES ou FOR) + Briga/Armas Brancas vs. ataque: cancela sucessos 1 a 1 e concede +1 RD.',
+        enabled: true,
+      },
+      {
+        type: 'COUNTERATTACK',
+        label: 'Contra-Ataque',
+        detail: 'Seu ataque vs. ataque inimigo: se vencer, causa dano igual ao seu MoS.',
+        enabled: true,
+      },
+      {
+        type: 'PIVOT',
+        label: 'Pivô',
+        detail: 'Move-se para um tile lateral; o atacante perde 1 dado neste ataque.',
+        enabled: true,
+      },
+      {
+        type: 'RAISE_SHIELD',
+        label: 'Levantar escudo',
+        detail: `Dobra a RD do escudo neste ataque${shield > 0 ? ` (RD ${shield} → ${shield * 2})` : ''}.`,
+        enabled: shield > 0,
+        ...(shield > 0 ? {} : { reason: 'sem escudo equipado' }),
+      },
+      {
+        type: 'PROTECT',
+        label: 'Proteger',
+        detail: 'Intercepta um ataque contra aliado adjacente e divide o dano.',
+        enabled: false,
+        reason: 'sem aliado adjacente',
+      },
+    ];
+
+    if (ctx.trigger === 'PROJECTILE_SPELL') {
+      options.push({
+        type: 'DUEL_MAGIC',
+        label: 'Duelo de magia',
+        detail: 'Sua magia vs. magia inimiga: anula o projétil e acerta o conjurador.',
+        enabled: true,
+      });
+    }
+
+    return options;
+  }
+
+  private promptReaction(params: {
+    trigger: ReactionTrigger;
+    attacker: EnemyEntity;
+    attackerRoll: DiceRollResult | null;
+    potentialDamage: number;
+    pendingMove?: GridPos[];
+  }) {
+    const ctx: PendingReactionContext = {
+      id: ++this.reactionSeq,
+      ...params,
+      options: [],
+    };
+
+    if (!this.reactionAvailable) {
+      this.addLog(
+        `Reação já usada neste turno — ${ctx.attacker.stats.name} age sem oposição.`,
+        'enemy',
+      );
+      if (ctx.trigger !== 'ENEMY_MOVE') {
+        this.applyIncomingDamage(ctx, ctx.potentialDamage, null, 'Sem reação', 'enemy');
+      }
+      this.resumeEnemyAfterReaction(ctx);
+      return;
+    }
+
+    ctx.options = this.buildReactionOptions(ctx);
+    this.pendingReactionCtx = ctx;
+    this.phase = 'REACTION_PROMPT';
+
+    const message =
+      ctx.trigger === 'ENEMY_MOVE'
+        ? `${ctx.attacker.stats.name} se move ao seu alcance. Você tem uma reação!`
+        : ctx.trigger === 'PROJECTILE_SPELL'
+          ? `${ctx.attacker.stats.name} lança um projétil mágico (${ctx.potentialDamage} dano potencial)! Escolha sua reação.`
+          : `${ctx.attacker.stats.name} acertou (${ctx.potentialDamage} dano potencial)! Escolha sua reação.`;
+    this.addLog(message, 'reaction', ctx.attackerRoll ?? undefined);
+    this.emitUIState();
+  }
+
+  public resolveReaction(type: ReactionType) {
     if (this.phase !== 'REACTION_PROMPT' || !this.pendingReactionCtx) return;
 
     const ctx = this.pendingReactionCtx;
+    const option = ctx.options.find((entry) => entry.type === type);
+    if (type !== 'NONE' && (!option || !option.enabled)) return;
+
     this.pendingReactionCtx = null;
+    if (type !== 'NONE') this.reactionAvailable = false;
 
-    let finalDamage = ctx.potentialDamage;
+    let finalDamage = ctx.trigger === 'ENEMY_MOVE' ? 0 : ctx.potentialDamage;
+    let defenseRoll: DiceRollResult | null = null;
+    let label = 'Reação';
+    let tone: CombatLogEntry['tone'] = 'reaction';
+    let result: string | undefined;
+    const enemySuccesses = ctx.attackerRoll?.successes ?? 0;
+    const exhaustedPenalty = this.player.stats.exhausted ? 1 : 0;
 
-    if (type === 'STANDARD') {
-      if (this.player.stats.pa < 1) return;
-      this.player.stats.pa -= 1;
-
-      const defRoll = rollDicePool({
-        baseDice: this.player.stats.defenseDice,
-        difficulty: ctx.attackerRoll.successes,
-        exhaustedPenalty: this.player.stats.exhausted ? 1 : 0,
-      });
-
-      finalDamage = Math.max(0, ctx.potentialDamage - defRoll.successes * 2);
-      this.addLog(
-        `Reação Padrão (1 PA) → ${defRoll.successes} sucs. Dano final: ${finalDamage} PV.`,
-        'reaction',
-        defRoll,
-      );
-    } else if (type === 'DESPERATE') {
-      this.applyDesperatePenalty(desperatePenalty ?? 'TAKE_DAMAGE');
-
-      const defRoll = rollDicePool({
-        baseDice: this.player.stats.defenseDice,
-        difficulty: ctx.attackerRoll.successes,
-        exhaustedPenalty: this.player.stats.exhausted ? 1 : 0,
-      });
-
-      finalDamage = Math.max(0, ctx.potentialDamage - defRoll.successes * 2);
-      this.addLog(
-        `Reação Desesperada (0 PA) → ${defRoll.successes} sucs. Dano final: ${finalDamage} PV.`,
-        'reaction',
-        defRoll,
-      );
-    } else {
-      this.addLog(
-        `Sem reação! ${ctx.attacker.stats.name} causou ${finalDamage} PV.`,
-        'enemy',
-      );
+    switch (type) {
+      case 'PARRY': {
+        const parry = rollDicePool({
+          baseDice: this.player.stats.defenseDice,
+          difficulty: enemySuccesses,
+          exhaustedPenalty,
+        });
+        defenseRoll = parry;
+        const remainingSuccesses = Math.max(0, enemySuccesses - parry.successes);
+        // Cada sucesso cancelado e o RD extra reduzem a MoS do ataque.
+        finalDamage = computeDamageFromMoS(remainingSuccesses - 2, 'ENEMY_ATTACK');
+        label = 'Aparar';
+        result = `${parry.successes} sucesso(s) cancelado(s) • ${finalDamage} dano recebido`;
+        this.addLog(
+          `Aparar: ${parry.successes} sucs. cancelados e +1 RD. Dano final: ${finalDamage} PV.`,
+          'reaction',
+          parry,
+        );
+        break;
+      }
+      case 'COUNTERATTACK': {
+        const counter = rollDicePool({
+          baseDice: this.getPhysicalAttackDice(),
+          difficulty: enemySuccesses,
+          exhaustedPenalty,
+        });
+        defenseRoll = counter;
+        label = 'Contra-Ataque';
+        if (counter.mos > 0) {
+          this.applyAttackOutcome(
+            ctx.attacker,
+            counter,
+            'Contra-Ataque',
+            'reaction',
+            'BASIC_ATTACK',
+          );
+          if ((this.phase as TurnPhase) === 'VICTORY') return;
+          result = `Contra-ataque resolvido no relógio • ${finalDamage} recebido`;
+        } else {
+          result = `Sem dano no atacante • ${finalDamage} recebido`;
+        }
+        this.addLog(
+          `Contra-Ataque: ${counter.successes} sucs. vs ${enemySuccesses}. ${
+            counter.mos > 0
+              ? 'Dano aplicado pelo pipeline de relógio.'
+              : 'Não superou o ataque.'
+          }`,
+          'reaction',
+          counter,
+        );
+        break;
+      }
+      case 'PIVOT': {
+        const pivotTile = this.pickPivotTile(ctx.attacker.pos);
+        if (pivotTile) {
+          this.player.pos = { ...pivotTile };
+          const iso = gridToIso(pivotTile.col, pivotTile.row, this.origin);
+          this.player.sprite.setPosition(iso.x, iso.y);
+          this.player.sprite.setDepth(10 + pivotTile.col + pivotTile.row);
+          this.spawnFloatingText(pivotTile, 'Pivô!', 0x38bdf8);
+        }
+        const rolls = (ctx.attackerRoll?.rolls ?? []).slice(1);
+        const successes = rolls.filter((face) => face === 6).length;
+        ctx.attackerRoll = {
+          rolls,
+          diceCount: rolls.length,
+          repeatPenalty: ctx.attackerRoll?.repeatPenalty ?? 0,
+          exhaustedPenalty: ctx.attackerRoll?.exhaustedPenalty ?? 0,
+          successes,
+          difficulty: 1,
+          mos: successes - 1,
+          tier: classifyMoS(successes - 1),
+        };
+        finalDamage = computeDamageFromMoS(successes - 1, 'ENEMY_ATTACK');
+        label = 'Pivô';
+        result = `-1 dado no ataque • ${finalDamage} dano recebido`;
+        this.addLog(
+          `Pivô: atacante perde 1 dado. Dano final: ${finalDamage} PV.`,
+          'reaction',
+        );
+        break;
+      }
+      case 'RAISE_SHIELD': {
+        const shield = this.player.stats.shield ?? 0;
+        finalDamage = Math.max(0, ctx.potentialDamage - shield * 2);
+        label = 'Levantar escudo';
+        result = `RD ${shield * 2} • ${finalDamage} dano recebido`;
+        this.addLog(
+          `Levantar escudo: RD ${shield} dobrada para ${shield * 2}. Dano final: ${finalDamage} PV.`,
+          'reaction',
+        );
+        break;
+      }
+      case 'PROTECT': {
+        const absorbed = Math.ceil(ctx.potentialDamage / 2);
+        finalDamage = Math.max(0, ctx.potentialDamage - absorbed);
+        label = 'Proteger';
+        result = `Aliado absorve ${absorbed} PV • você recebe ${finalDamage} PV`;
+        this.addLog(
+          `Proteger: aliado adjacente absorveu ${absorbed} PV; você recebe ${finalDamage} PV.`,
+          'reaction',
+        );
+        break;
+      }
+      case 'DUEL_MAGIC': {
+        const duel = rollDicePool({
+          baseDice: this.player.stats.attribute + this.player.stats.magicBonus,
+          difficulty: enemySuccesses,
+          exhaustedPenalty,
+        });
+        defenseRoll = duel;
+        label = 'Duelo de magia';
+        if (duel.mos > 0) {
+          finalDamage = 0;
+          this.applyAttackOutcome(
+            ctx.attacker,
+            duel,
+            'Duelo de magia',
+            'reaction',
+            'MAGIC',
+          );
+          if ((this.phase as TurnPhase) === 'VICTORY') return;
+          result = 'Projétil anulado • dano mágico no conjurador';
+        } else {
+          result = `Duelo perdido • ${finalDamage} dano recebido`;
+        }
+        this.addLog(
+          `Duelo de magia: ${duel.successes} sucs. vs ${enemySuccesses}. ${
+            duel.mos > 0 ? 'Projétil anulado e conjurador atingido.' : 'Não anulou o projétil.'
+          }`,
+          'reaction',
+          duel,
+        );
+        break;
+      }
+      case 'OPPORTUNITY_ATTACK': {
+        const attack = rollDicePool({
+          baseDice: this.getPhysicalAttackDice(),
+          difficulty: 1,
+          exhaustedPenalty,
+        });
+        label = 'Ataque de oportunidade';
+        this.applyAttackOutcome(
+          ctx.attacker,
+          attack,
+          'Ataque de oportunidade',
+          'reaction',
+          'BASIC_ATTACK',
+        );
+        break;
+      }
+      case 'NONE':
+        label = 'Sem reação';
+        tone = 'enemy';
+        this.addLog(
+          `Sem reação! ${ctx.attacker.stats.name} causou ${finalDamage} PV.`,
+          'enemy',
+        );
+        break;
     }
+
+    if (ctx.trigger !== 'ENEMY_MOVE') {
+      if (
+        !this.applyIncomingDamage(ctx, finalDamage, defenseRoll, label, tone, result)
+      ) {
+        return;
+      }
+    }
+
+    // O próprio helper não retoma o turno se a cena terminou em vitória/derrota.
+    this.resumeEnemyAfterReaction(ctx);
+  }
+
+  private applyIncomingDamage(
+    ctx: PendingReactionContext,
+    finalDamage: number,
+    defenseRoll: DiceRollResult | null,
+    label: string,
+    tone: CombatLogEntry['tone'],
+    result?: string,
+  ): boolean {
+    const attackerRoll =
+      ctx.attackerRoll ??
+      this.buildDefenseDisplayRoll(
+        0,
+        Math.min(6, Math.max(2, ctx.attacker.stats.attackDice)),
+      );
+    this.showDiceRoll({
+      label,
+      attackerName: ctx.attacker.stats.name,
+      attackerRoll,
+      defenderName: this.player.stats.name,
+      defenderRoll:
+        defenseRoll ??
+        this.buildDefenseDisplayRoll(
+          0,
+          Math.min(6, Math.max(2, this.player.stats.defenseDice)),
+        ),
+      result:
+        result ??
+        (finalDamage > 0 ? `${finalDamage} dano recebido` : 'Ataque bloqueado'),
+      tone,
+    });
 
     if (finalDamage > 0) {
       this.damagePlayer(finalDamage, `-${finalDamage} PV`, 0xf43f5e);
@@ -668,27 +1148,55 @@ export class TacticalScene extends Phaser.Scene {
       this.phase = 'DEFEAT';
       this.addLog('Derrota! Seus PV chegaram a 0.', 'error');
       this.emitUIState();
+      return false;
+    }
+    return true;
+  }
+
+  private pickPivotTile(enemyPos: GridPos): GridPos | null {
+    const obstacles = this.getObstaclesFor(this.player.pos);
+    const candidates = getFreeAdjacentTiles(this.player.pos, obstacles).filter(
+      (tile) => posKey(tile) !== posKey(enemyPos),
+    );
+    const colDelta = enemyPos.col - this.player.pos.col;
+    const lateral = candidates.filter((tile) =>
+      colDelta !== 0 ? tile.col === this.player.pos.col : tile.row === this.player.pos.row,
+    );
+    return lateral[0] ?? candidates[0] ?? null;
+  }
+
+  /** Escolhe um tile lateral livre junto ao jogador para o reposicionamento inimigo. */
+  private pickFlankTile(enemyPos: GridPos): GridPos | null {
+    const obstacles = this.getObstaclesFor(enemyPos);
+    const candidates = getFreeAdjacentTiles(this.player.pos, obstacles).filter(
+      (tile) => posKey(tile) !== posKey(enemyPos),
+    );
+    return candidates[0] ?? null;
+  }
+
+  private resumeEnemyAfterReaction(ctx: PendingReactionContext) {
+    if (
+      this.isDestroyed ||
+      this.phase === 'VICTORY' ||
+      this.phase === 'DEFEAT' ||
+      this.player.stats.pv <= 0
+    ) {
       return;
     }
 
     this.phase = 'ENEMY_TURN';
     this.emitUIState();
+
+    if (ctx.pendingMove && ctx.pendingMove.length > 0) {
+      this.moveEntityAlongPath(ctx.attacker, ctx.pendingMove, () => {
+        if (!this.isDestroyed) this.processNextEnemyStep();
+      });
+      return;
+    }
+
     this.time.delayedCall(450, () => {
       if (!this.isDestroyed) this.processNextEnemyStep();
     });
-  }
-
-  private applyDesperatePenalty(penalty: DesperatePenalty) {
-    if (penalty === 'TAKE_DAMAGE') {
-      this.damagePlayer(1, '-1 PV (Penalidade)', 0xfb923c);
-      return;
-    }
-    if (penalty === 'EXHAUSTED') {
-      this.player.stats.exhausted = true;
-      this.spawnFloatingText(this.player.pos, 'Exausto (-1d6)', 0xfb923c);
-      return;
-    }
-    this.advanceEnemyClock(1);
   }
 
   private advanceEnemyClock(steps: number) {
@@ -784,7 +1292,8 @@ export class TacticalScene extends Phaser.Scene {
     );
     if (!path || path.length === 0) return;
 
-    // O caminho é medido em tiles; cada PA cobre `movementTilesPerPa` tiles.
+    // O caminho é medido em espaços; cada PA cobre até `movementTilesPerPa` espaços.
+    // Mover não sofre penalidade por repetição: o custo é apenas 1 PA por ação.
     this.player.stats.pa -= cost;
     this.actionCounts.MOVE += 1;
     this.phase = 'ANIMATING';
@@ -793,7 +1302,10 @@ export class TacticalScene extends Phaser.Scene {
     this.highlightGraphics.clear();
     this.emitUIState();
 
-    this.addLog(`Moveu ${path.length} tile(s) (-${cost} PA).`, 'player');
+    this.addLog(
+      `Moveu ${path.length} espaço(s) (-${cost} PA). Cada PA cobre até ${this.movementTilesPerPa} espaços; Mover ${this.actionCounts.MOVE}ª vez sem penalidade.`,
+      'player',
+    );
 
     this.moveEntityAlongPath(this.player, path, () => {
       if (this.isDestroyed) return;
@@ -802,6 +1314,18 @@ export class TacticalScene extends Phaser.Scene {
       this.redrawOverlays();
       this.emitUIState();
     });
+  }
+
+  /** Pool físico do Codex: atributo + perícia + especialização aplicável. */
+  private getPhysicalAttackDice() {
+    const stats = this.player.stats;
+    return (
+      stats.combatAttributeDice +
+      stats.combatSkillDice +
+      stats.combatSpecializationDice +
+      stats.attackBonus +
+      stats.forcaBuffDice
+    );
   }
 
   private tryPlayerBasicAttack(target: EnemyEntity) {
@@ -821,11 +1345,19 @@ export class TacticalScene extends Phaser.Scene {
     this.player.stats.pa -= 1;
     this.actionCounts.BASIC_ATTACK += 1;
 
+    const weakPointDice = weakPointBonusDice(target.stats.flags, this.calledShot ?? undefined);
+    if (weakPointDice > 0) {
+      this.addLog(
+        `Called shot em ${target.stats.name}: +${weakPointDice}d6 por ponto fraco.`,
+        'player',
+      );
+    }
+
     const roll = rollDicePool({
       baseDice:
-        this.player.stats.attribute +
-        this.player.stats.attackBonus +
-        this.player.stats.forcaBuffDice,
+        this.getPhysicalAttackDice() +
+        this.getInitiativeBonusDice() +
+        weakPointDice,
       difficulty: target.stats.difficulty,
       repeatPenalty,
       exhaustedPenalty: physicalPenalty,
@@ -851,9 +1383,20 @@ export class TacticalScene extends Phaser.Scene {
     this.player.stats.pa -= COMPLEX_PA_COST;
     this.actionCounts.COMPLEX_ATTACK += 1;
 
+    const weakPointDice = weakPointBonusDice(target.stats.flags, this.calledShot ?? undefined);
+    if (weakPointDice > 0) {
+      this.addLog(
+        `Called shot em ${target.stats.name}: +${weakPointDice}d6 por ponto fraco.`,
+        'player',
+      );
+    }
+
     const roll = rollDicePool({
       baseDice:
-        this.player.stats.attribute + 4 + this.player.stats.forcaBuffDice,
+        this.getPhysicalAttackDice() +
+        2 +
+        this.getInitiativeBonusDice() +
+        weakPointDice,
       difficulty: target.stats.difficulty,
       repeatPenalty,
       exhaustedPenalty: physicalPenalty,
@@ -927,7 +1470,10 @@ export class TacticalScene extends Phaser.Scene {
     );
     // Cada PM investido vira +1 dado e +1 de dano/cura na execução.
     const magicDice =
-      this.player.stats.attribute + this.player.stats.magicBonus + investedPm;
+      this.player.stats.attribute +
+      this.player.stats.magicBonus +
+      investedPm +
+      this.getInitiativeBonusDice();
 
     this.player.stats.pa -= 1;
     this.player.stats.pm -= totalPm;
@@ -1049,16 +1595,28 @@ export class TacticalScene extends Phaser.Scene {
       return;
     }
 
-    const damage = maculaDifficulty - saveRoll.successes;
-    this.damagePlayer(
-      damage,
-      `-${damage} PV (Mácula ${runa.macula})`,
-      0xc084fc,
-    );
+    // A Mácula é consequência da sobrecarga do Limiar, não da MoS do ataque.
+    // Ela nunca devolve dano proporcional à margem de falha da conjuração.
+    let effectLabel: string;
+    switch (runa.macula) {
+      case 'DESCARGA_ELEMENTAL':
+        // Falha de conjuração nunca reflete dano para o conjurador.
+        effectLabel = 'sem perda de PV';
+        break;
+      case 'SOBRECARGA_CORPORAL':
+        this.player.stats.exhausted = true;
+        this.spawnFloatingText(this.player.pos, 'Mácula: Exausto!', 0xc084fc);
+        effectLabel = 'Exausto (+1 menos dado)';
+        break;
+      default:
+        this.advanceEnemyClock(1);
+        effectLabel = 'Relógio de Catástrofe +1';
+        break;
+    }
     this.logs = [
       {
         id: this.logCounter++,
-        message: `MÁCULA [${runa.macula}] DIF ${maculaDifficulty}: ${saveRoll.successes} sucesso(s) → ${damage} dano.`,
+        message: `MÁCULA [${runa.macula}] DIF ${maculaDifficulty}: SAVE falhou (${saveRoll.successes} sucesso(s)) → ${effectLabel}. Não é dano de ataque nem reflexo de MoS.`,
         roll: saveRoll,
         macula: runa.macula,
         tone: 'error' as const,
@@ -1081,40 +1639,119 @@ export class TacticalScene extends Phaser.Scene {
     kind: 'BASIC_ATTACK' | 'MAGIC' | 'COMPLEX_ATTACK',
     bonusDamage = 0,
   ) {
-    const effectiveMos = roll.mos - target.stats.rd;
-    if (target.stats.rd > 0) {
-      this.addLog(
-        `RD ${target.stats.rd} de ${target.stats.name}: MoS ${roll.mos} → ${effectiveMos}.`,
-        'info',
-      );
-    }
-    const baseDamage = computeDamageFromMoS(effectiveMos, kind);
-    const damage = baseDamage > 0 ? baseDamage + bonusDamage : 0;
+    const state = target.stats as CombatEnemyState;
+    const weaponDamage =
+      kind === 'MAGIC' ? 3 : kind === 'COMPLEX_ATTACK' ? 4 : 2;
+    const damageType =
+      kind === 'MAGIC'
+        ? 'ARCANO'
+        : this.player.stats.combatSkillId === 'briga'
+          ? 'CONTUNDENTE'
+          : 'CORTE';
 
-    if (damage > 0) {
-      target.stats.pv = Math.max(0, target.stats.pv - damage);
-      const iso = gridToIso(target.pos.col, target.pos.row, this.origin);
-      this.updateHpBar(target.hpBar, iso.x, iso.y, target.stats.pv, target.stats.maxPv);
-      this.spawnFloatingText(
-        target.pos,
-        `-${damage} PV`,
-        roll.tier === 'CRITICAL' ? 0xfacc15 : 0x38bdf8,
-      );
+    let spentSp = false;
+    if (this.pierceResilience && this.player.stats.sp > 0) {
+      this.player.stats.sp -= 1;
+      spentSp = true;
+      this.pierceResilience = false;
+      this.addLog('1 SP gasto: resilience ignorada neste ataque.', 'player');
+    }
+
+    const { state: nextState, resolution } = applyAttackToEnemy(state, {
+      mos: roll.mos,
+      weaponDamage,
+      bonus: bonusDamage,
+      damageType,
+      tier: state.tier,
+      flags: state.flags,
+      resilienceActive: hasResilience(state),
+      spentSpToIgnoreResilience: spentSp,
+      soulShieldTargetId:
+        state.flags.soulShield && !state.defeated
+          ? this.findAdjacentMookId(target)
+          : undefined,
+      segmentsPerDamage: 1,
+    });
+
+    this.syncEnemyEntity(target, nextState);
+
+    if (resolution.mookInstantDefeat) {
+      target.sprite.setVisible(false);
+      target.hpBar.setVisible(false);
       this.addLog(
-        `${label} → MoS ${effectiveMos >= 0 ? `+${effectiveMos}` : effectiveMos} (${damage} dano em ${target.stats.name}).`,
+        `${label}: MoS ${roll.mos} acertou o MOOK ${target.stats.name} — derrota imediata.`,
         tone,
         roll,
       );
-
-      if (target.stats.pv <= 0) {
-        target.sprite.setVisible(false);
-        target.hpBar.setVisible(false);
-        this.addLog(`${target.stats.name} derrotado!`, 'info');
+    } else if (resolution.ricochet) {
+      this.addLog(
+        `${label}: armadura inata ricocheteou (MoS ${roll.mos} < ${state.flags.innateArmor}). Sem dano.`,
+        tone,
+        roll,
+      );
+      this.spawnFloatingText(target.pos, 'Ricochete!', 0x94a3b8);
+    } else if (resolution.validAttack && resolution.segments > 0) {
+      this.spawnFloatingText(
+        target.pos,
+        `+${resolution.segments} seg`,
+        roll.tier === 'CRITICAL' ? 0xfacc15 : 0x38bdf8,
+      );
+      this.addLog(
+        `${label} → ${resolution.finalDamage} dano, ${resolution.segments} segmento(s) no relógio de ${target.stats.name} (${nextState.clockSegments}/${nextState.maxClockSegments}).`,
+        tone,
+        roll,
+      );
+      if (resolution.soulShieldTransfer) {
+        const shieldMook = this.enemies.find(
+          (enemy) => enemy.stats.id === resolution.soulShieldTransfer?.targetId,
+        );
+        if (shieldMook) {
+          this.applySegmentsToEnemy(
+            shieldMook,
+            resolution.soulShieldTransfer.segments,
+            'Soul Shield',
+          );
+        }
       }
     } else {
       this.spawnFloatingText(target.pos, 'Falha!', 0x94a3b8);
-      this.addLog(`${label} falhou (MoS efetivo ${effectiveMos}).`, tone, roll);
+      this.addLog(
+        `${label} falhou (MoS ${roll.mos}). Nenhum dano — uma defesa superior apenas nega o ataque.`,
+        tone,
+        roll,
+      );
     }
+
+    for (const phaseId of resolution.triggeredPhaseIds) {
+      this.addLog(
+        `${target.stats.name} ativou fase de relógio "${phaseId}"!`,
+        'enemy',
+      );
+    }
+    if (nextState.defeated && !resolution.mookInstantDefeat) {
+      target.sprite.setVisible(false);
+      target.hpBar.setVisible(false);
+      this.addLog(`${target.stats.name} derrotado!`, 'info');
+    }
+
+    this.showDiceRoll({
+      label,
+      attackerName: this.player.stats.name,
+      attackerRoll: roll,
+      defenderName: target.stats.name,
+      defenderRoll: this.buildDefenseDisplayRoll(
+        target.stats.difficulty,
+        Math.min(6, Math.max(2, target.stats.difficulty + 2)),
+      ),
+      result: resolution.mookInstantDefeat
+        ? `MOOK derrotado • MoS ${roll.mos}`
+        : resolution.ricochet
+          ? `Ricochete • MoS ${roll.mos}`
+          : resolution.segments > 0
+            ? `+${resolution.segments} seg • ${resolution.finalDamage} dano`
+            : `Falha • MoS ${roll.mos} • sem dano`,
+      tone,
+    });
 
     if (this.getAliveEnemies().length === 0) {
       this.phase = 'VICTORY';
@@ -1146,28 +1783,26 @@ export class TacticalScene extends Phaser.Scene {
     this.advanceEnemyClock(1);
     if ((this.phase as TurnPhase) === 'DEFEAT') return;
 
+    const active = this.getActiveInitiativeEntry();
+    const groupIds = new Set(active?.actor.entityIds ?? []);
+
     for (const enemy of this.getAliveEnemies()) {
-      // Condição Queimando (Runa Fogo)
+      // Condição Queimando (Runa Fogo): dano vira segmento de relógio.
       if (enemy.stats.burningTurns > 0) {
         enemy.stats.burningTurns -= 1;
-        enemy.stats.pv = Math.max(0, enemy.stats.pv - 1);
-        const iso = gridToIso(enemy.pos.col, enemy.pos.row, this.origin);
-        this.updateHpBar(enemy.hpBar, iso.x, iso.y, enemy.stats.pv, enemy.stats.maxPv);
-        this.spawnFloatingText(enemy.pos, '-1 Queimando', 0xf97316);
-        if (enemy.stats.pv <= 0) {
-          enemy.sprite.setVisible(false);
-          enemy.hpBar.setVisible(false);
-          this.addLog(`${enemy.stats.name} sucumbiu às chamas!`, 'info');
-        }
+        this.applySegmentsToEnemy(enemy, 1, 'Queimando');
+        this.spawnFloatingText(enemy.pos, '+1 seg (Fogo)', 0xf97316);
       }
 
-      if (enemy.stats.pv > 0) {
-        enemy.stats.pa = Math.max(
-          0,
-          enemy.stats.maxPa + this.clockBonusPA - enemy.stats.numbedPA,
-        );
+      if (!enemy.stats.defeated && enemy.stats.pv > 0) {
+        const state = cloneEnemyState(enemy.stats as CombatEnemyState);
+        const pa =
+          getEnemyActions(state) + this.clockBonusPA - enemy.stats.numbedPA;
+        this.syncEnemyEntity(enemy, state);
+        enemy.stats.pa = Math.max(0, pa);
         enemy.stats.numbedPA = 0;
         enemy.attacksThisTurn = 0;
+        enemy.flankedThisTurn = false;
       }
     }
     this.clockBonusPA = 0;
@@ -1179,9 +1814,13 @@ export class TacticalScene extends Phaser.Scene {
       return;
     }
 
-    this.enemyTurnQueue = alive.map((e) => e.stats.id);
+    this.enemyTurnQueue = alive
+      .filter((enemy) => groupIds.size === 0 || groupIds.has(enemy.stats.id))
+      .map((enemy) => enemy.stats.id);
     this.addLog(
-      `--- Turno Inimigo | Reserva de PA: ${this.player.stats.pa} PA ---`,
+      `--- Iniciativa: ${active?.actor.label ?? 'Inimigos'} | Reserva de PA: ${this.player.stats.pa} PA${
+        active?.flexible ? ' | Joker: +1d6 neste bloco' : ''
+      } ---`,
       'enemy',
     );
     this.emitUIState();
@@ -1237,12 +1876,43 @@ export class TacticalScene extends Phaser.Scene {
         return;
       }
 
+      // Inimigo já engajado pode reposicionar-se: isso dispara oportunidade.
+      if (
+        dist === 1 &&
+        enemy.attacksThisTurn === 1 &&
+        enemy.stats.pa > 0 &&
+        !enemy.flankedThisTurn
+      ) {
+        const flankTile = this.pickFlankTile(enemy.pos);
+        if (flankTile) {
+          enemy.flankedThisTurn = true;
+          enemy.stats.pa -= 1;
+          this.addLog(`${enemy.stats.name} reposiciona-se ao seu alcance.`, 'enemy');
+          this.emitUIState();
+          this.promptReaction({
+            trigger: 'ENEMY_MOVE',
+            attacker: enemy,
+            attackerRoll: null,
+            potentialDamage: 0,
+            pendingMove: [flankTile],
+          });
+          return;
+        }
+      }
+
+      const isProjectileSpell =
+        enemy.stats.tier === 'ELITE' && enemy.attacksThisTurn === 1;
+
       enemy.stats.pa -= 1;
       const repeatPenalty = getRepeatPenaltyDice(enemy.attacksThisTurn);
       enemy.attacksThisTurn += 1;
 
+      if (isProjectileSpell) {
+        this.addLog(`${enemy.stats.name} lança Raio Sombrio (projétil mágico)!`, 'enemy');
+      }
+
       const roll = rollDicePool({
-        baseDice: enemy.stats.attackDice,
+        baseDice: enemy.stats.attackDice + this.getInitiativeBonusDice(),
         difficulty: 1,
         repeatPenalty,
       });
@@ -1251,6 +1921,18 @@ export class TacticalScene extends Phaser.Scene {
       if (potentialDamage <= 0) {
         this.spawnFloatingText(this.player.pos, 'Errou!', 0x94a3b8);
         this.addLog(`${enemy.stats.name} atacou e errou.`, 'enemy', roll);
+        this.showDiceRoll({
+          label: `${enemy.stats.name} atacou`,
+          attackerName: enemy.stats.name,
+          attackerRoll: roll,
+          defenderName: this.player.stats.name,
+          defenderRoll: this.buildDefenseDisplayRoll(
+            1,
+            Math.min(6, Math.max(2, this.player.stats.defenseDice)),
+          ),
+          result: 'Ataque errado',
+          tone: 'enemy',
+        });
         this.emitUIState();
         this.time.delayedCall(450, () => {
           if (!this.isDestroyed) this.processNextEnemyStep();
@@ -1258,41 +1940,16 @@ export class TacticalScene extends Phaser.Scene {
         return;
       }
 
-      this.pendingReactionCtx = {
+      this.promptReaction({
+        trigger: isProjectileSpell ? 'PROJECTILE_SPELL' : 'ATTACK',
         attacker: enemy,
         attackerRoll: roll,
         potentialDamage,
-      };
-      this.phase = 'REACTION_PROMPT';
-      this.addLog(
-        `${enemy.stats.name} acertou (${potentialDamage} dano potencial)! Escolha sua Reação.`,
-        'reaction',
-        roll,
-      );
-      this.emitUIState();
+      });
       return;
     }
 
-    this.startNextPlayerTurn();
-  }
-
-  private startNextPlayerTurn() {
-    this.turnNumber += 1;
-    this.phase = 'PLAYER_TURN';
-    this.actionMode = 'MOVE';
-    this.resetActionCounts();
-
-    this.player.stats.pa = this.player.stats.maxPa;
-    this.player.stats.pm = this.player.stats.maxPm;
-    this.player.stats.magicLocked = false;
-
-    this.addLog(
-      `--- Turno #${this.turnNumber} | ${this.player.stats.maxPa} PA e PM restaurados (não acumulam). Limiar Arcano permanece em ${this.player.stats.arcaneHeat}. ---`,
-      'info',
-    );
-    this.recomputeReachable();
-    this.redrawOverlays();
-    this.emitUIState();
+    this.advanceInitiative();
   }
 
   // =========================================================================
@@ -1547,6 +2204,43 @@ export class TacticalScene extends Phaser.Scene {
     gfx.strokePath();
   }
 
+  /**
+   * A defesa do alvo é um número de sucessos necessários, não uma rolagem
+   * independente. Este roll é apenas visual: mostra esses sucessos como dados.
+   */
+  private buildDefenseDisplayRoll(
+    difficulty: number,
+    diceCount: number,
+  ): DiceRollResult {
+    const successes = Math.min(Math.max(0, difficulty), diceCount);
+    const rolls = Array.from({ length: diceCount }, (_, index) =>
+      index < successes ? 6 : Math.floor(Math.random() * 5) + 1,
+    );
+    return {
+      rolls,
+      diceCount,
+      repeatPenalty: 0,
+      exhaustedPenalty: 0,
+      successes,
+      difficulty,
+      mos: 0,
+      tier: classifyMoS(0),
+    };
+  }
+
+  /** Publica e depois limpa o confronto de dados mostrado no HUD. */
+  private showDiceRoll(display: Omit<DiceRollDisplay, 'id'>) {
+    const id = ++this.diceRollSeq;
+    this.diceRoll = { id, ...display };
+    this.emitUIState();
+    this.time.delayedCall(1800, () => {
+      if (!this.isDestroyed && this.diceRoll?.id === id) {
+        this.diceRoll = null;
+        this.emitUIState();
+      }
+    });
+  }
+
   private addLog(
     message: string,
     tone: CombatLogEntry['tone'],
@@ -1563,11 +2257,13 @@ export class TacticalScene extends Phaser.Scene {
 
     const pendingReaction: PendingReaction | null = this.pendingReactionCtx
       ? {
+          id: this.pendingReactionCtx.id,
+          trigger: this.pendingReactionCtx.trigger,
           attackerId: this.pendingReactionCtx.attacker.stats.id,
           attackerName: this.pendingReactionCtx.attacker.stats.name,
           attackerRoll: this.pendingReactionCtx.attackerRoll,
           potentialDamage: this.pendingReactionCtx.potentialDamage,
-          canStandardReaction: this.player.stats.pa >= 1,
+          options: this.pendingReactionCtx.options,
         }
       : null;
 
@@ -1590,10 +2286,20 @@ export class TacticalScene extends Phaser.Scene {
       movementTilesPerPa: this.movementTilesPerPa,
       suppressionRecovery: this.suppressionRecovery,
       player: { ...this.player.stats },
+      pierceResilience: this.pierceResilience,
+      calledShot: this.calledShot,
       enemies: this.enemies.map((e) => ({ ...e.stats })),
+      initiative: this.initiativeEntries.map((entry) => ({
+        ...entry,
+        actor: { ...entry.actor, entityIds: [...entry.actor.entityIds] },
+        card: { ...entry.card },
+      })),
+      activeInitiativeId: this.activeInitiativeId,
       enemyClock: this.enemyClock,
       enemyClockMax: ENEMY_CLOCK_MAX,
       pendingReaction,
+      reactionAvailable: this.reactionAvailable,
+      diceRoll: this.diceRoll,
       hoveredTile: this.hoveredTile ? { ...this.hoveredTile } : null,
       hoveredCost,
       logs: [...this.logs],

@@ -182,13 +182,16 @@ function ImportPreview({ preview }: { preview: Preview }) {
         <PreviewStat label="PV" value={stats.maxPv} />
         <PreviewStat label="PM" value={stats.maxPm} />
         <PreviewStat label="PA" value={stats.maxPa} />
-        <PreviewStat label="Tiles/PA" value={loadout.movementTilesPerPa} />
+        <PreviewStat label="Espaços/PA" value={`1 + DES = ${loadout.movementTilesPerPa}`} />
         <PreviewStat label="Limiar" value={stats.arcaneLimit} />
         <PreviewStat
           label="Dados (corpo/mágia)"
-          value={`${stats.attribute + stats.attackBonus}/${
-            stats.attribute + stats.magicBonus
-          }`}
+          value={`${
+            stats.combatAttributeDice +
+            stats.combatSkillDice +
+            stats.combatSpecializationDice +
+            stats.attackBonus
+          }/${stats.attribute + stats.magicBonus}`}
         />
         <PreviewStat label="Defesa" value={`${stats.defenseDice}d6`} />
       </dl>

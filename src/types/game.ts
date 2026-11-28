@@ -4,6 +4,14 @@ import type {
   ImportedCharacterLoadout,
   ImportedSpellSummary,
 } from '@/types/characterImport';
+import type {
+  CombatEnemyState,
+  EnemyTier as CombatEnemyTier,
+  InitiativeEntry,
+  WeakPoint,
+} from '@/types/combat';
+
+export type EnemyTier = CombatEnemyTier;
 
 export type TurnPhase =
   | 'PLAYER_TURN'
@@ -19,12 +27,27 @@ export type ActionMode =
   | 'RUNA'
   | 'COMPLEX_ATTACK';
 
-export type EnemyTier = 'CAPANGA' | 'ELITE';
+/** Reações do Codex. Uma reação grátis por turno, fora da vez do jogador. */
+export type ReactionType =
+  | 'NONE'
+  | 'PARRY'
+  | 'COUNTERATTACK'
+  | 'PIVOT'
+  | 'RAISE_SHIELD'
+  | 'PROTECT'
+  | 'DUEL_MAGIC'
+  | 'OPPORTUNITY_ATTACK';
 
-export type DesperatePenalty =
-  | 'TAKE_DAMAGE'
-  | 'EXHAUSTED'
-  | 'ADVANCE_CLOCK';
+export type ReactionTrigger = 'ATTACK' | 'PROJECTILE_SPELL' | 'ENEMY_MOVE';
+
+export interface ReactionOption {
+  type: ReactionType;
+  label: string;
+  detail: string;
+  enabled: boolean;
+  /** Motivo curto quando a situação não permite esta reação. */
+  reason?: string;
+}
 
 export type MoSTier = 'FAIL' | 'PARTIAL' | 'BASIC' | 'CRITICAL';
 
@@ -45,27 +68,39 @@ export interface PlayerStats {
   arcaneHeat: number;      // Limiar Arcano atual (aumenta +1 por PM gasto)
   arcaneLimit: number;     // Limiar Máximo (ex: 7)
   magicLocked: boolean;    // Supressão: sem magias até o próximo turno
+  /** Pontos de Sujeito usados para ignorar resilience (1 SP por ataque). */
+  sp: number;
   attribute: number;
+  /** DES pura da ficha; define o deslocamento em grid: 1 + DES espaços por PA. */
+  destreza: number;
   attackBonus: number;
   magicBonus: number;
+  /** Pool físico = atributo da perícia + nível da perícia + especializações. */
+  combatSkillId: string;
+  combatSkillNome: string;
+  combatAttributeDice: number;
+  combatSkillDice: number;
+  combatSpecializationDice: number;
   defenseDice: number;
   exhausted: boolean;
   forcaBuffDice: number; // Bônus de Runa de Reforço: Força
 }
 
-export interface EnemyStats {
-  id: string;
-  name: string;
-  tier: EnemyTier;
+/**
+ * Estado do inimigo visto pela cena/HUD. `pv`/`maxPv` são apenas uma projeção
+ * do relógio (PV restante = relógio máximo - segmentos); a fonte da verdade é
+ * `clockSegments` de `CombatEnemyState`.
+ */
+export interface EnemyStats extends CombatEnemyState {
   pv: number;
   maxPv: number;
   pa: number;
-  maxPa: number; // Capanga = 1 | Elite = 4
+  maxPa: number;
   difficulty: number;
   attackDice: number;
   burningTurns: number; // Condição "Queimando" da Runa de Fogo
   numbedPA: number;     // Condição "Membros Adormecidos" da Runa de Gelo
-  rd: number;           // Redução de Dano: MoS Efetiva = MoS Bruta - RD
+  rd: number;           // RD visual legado; o pipeline usa innateArmor/resilience
 }
 
 export interface DiceRollResult {
@@ -80,11 +115,29 @@ export interface DiceRollResult {
 }
 
 export interface PendingReaction {
+  id: number;
+  trigger: ReactionTrigger;
   attackerId: string;
   attackerName: string;
-  attackerRoll: DiceRollResult;
+  attackerRoll: DiceRollResult | null;
   potentialDamage: number;
-  canStandardReaction: boolean;
+  /** Opções já filtradas pela situação; desabilitadas trazem o motivo. */
+  options: ReactionOption[];
+}
+
+/**
+ * Exibição transitória dos dados de um confronto. Não altera a resolução:
+ * a defesa do alvo é mostrada como dados apenas para comparação visual.
+ */
+export interface DiceRollDisplay {
+  id: number;
+  label: string;
+  attackerName: string;
+  attackerRoll: DiceRollResult;
+  defenderName: string;
+  defenderRoll: DiceRollResult | null;
+  result: string;
+  tone: CombatLogEntry['tone'];
 }
 
 export interface CombatLogEntry {
@@ -118,10 +171,11 @@ export interface GameCommands {
   endTurn: () => void;
   suppress: () => void;
   intervene: () => void;
-  resolveReaction: (
-    type: 'NONE' | 'STANDARD' | 'DESPERATE',
-    desperatePenalty?: DesperatePenalty,
-  ) => void;
+  /** Alterna o gasto de 1 SP para ignorar resilience no próximo ataque. */
+  togglePierceResilience: () => void;
+  /** Called shot contra pontos fracos (apenas ataques de jogadores). */
+  selectWeakPoint: (point: WeakPoint | null) => void;
+  resolveReaction: (type: ReactionType) => void;
   resetBattle: () => void;
   applyImportedCharacter: (loadout: ImportedCharacterLoadout) => void;
   // TODO(game): implementar quando existir grupo com múltiplos personagens.
@@ -143,12 +197,23 @@ export interface GameUIState {
   movementTilesPerPa: number;
   suppressionRecovery: number;
   player: PlayerStats;
+  /** 1 SP será gasto no próximo ataque para ignorar resilience. */
+  pierceResilience: boolean;
+  /** Ponto fraco escolhido para called shots; null = ataque normal. */
+  calledShot: WeakPoint | null;
   // TODO(game): o combate ainda não emite party; o HUD usa fallback com 1 membro.
   party?: PartyMemberSummary[];
   enemies: EnemyStats[];
+  /** Ordem agrupada de iniciativa e grupo ativo. */
+  initiative: InitiativeEntry[];
+  activeInitiativeId: string | null;
   enemyClock: number;
   enemyClockMax: number;
   pendingReaction: PendingReaction | null;
+  /** Uma reação grátis disponível; renovada no início do turno do jogador. */
+  reactionAvailable: boolean;
+  /** Animação curta dos dados do atacante contra o defensor. */
+  diceRoll: DiceRollDisplay | null;
   hoveredTile: GridPos | null;
   hoveredCost: number | null;
   logs: CombatLogEntry[];

@@ -1,3 +1,9 @@
+import {
+  getPericiaAtributo,
+  getPericiaNome,
+  normalizeSkillId,
+  PERICIAS_COMBATE,
+} from '@/data/pericias';
 import { RUNAS_DATABASE } from '@/data/runas';
 import type {
   ExternalAttributeKey,
@@ -84,12 +90,8 @@ export function mapExternalSheet(
   const maxPm = clamp(derived.pm + (modifierTotals.pm ?? 0), 0);
   const maxPa = clamp(derived.pa + (modifierTotals.pa ?? 0), 1, 8);
   const arcaneLimit = clamp(derived.limiar + (modifierTotals.limiar ?? 0), 1, 99);
-  // O primeiro valor de deslocamento da ficha é o(grid): espaços por PA de Mover.
-  const movementTilesPerPa = clamp(
-    derived.deslocamentoGrid + (modifierTotals.deslocamentoGrid ?? 0),
-    1,
-    8,
-  );
+  // Regra do Tactical: Mover cobre até 1 + DES espaços por 1 PA.
+  const movementTilesPerPa = clamp(1 + attributes.destreza, 1, 8);
   const suppressionRecovery = clamp(2 + keyValue, 2, 99);
 
   // O Tactical usa um único valor de atributo para testes físicos e mágicos.
@@ -170,6 +172,18 @@ export function mapExternalSheet(
       equipped: entry.equipped,
     }),
   );
+  const shieldEquipped = character.inventory.some(
+    (entry) =>
+      entry.equipped &&
+      /escudo|shield/i.test(
+        `${entry.itemId} ${entry.mods.join(' ')} ${entry.enchants.join(' ')}`,
+      ),
+  );
+  if (shieldEquipped) {
+    warnings.add(
+      'Escudo equipado: a RD do escudo fica disponível na reação Levantar escudo.',
+    );
+  }
   if (equipment.length > 0) {
     warnings.add(
       'Equipamentos foram importados como metadados; efeitos de itens ainda não alteram o combate.',
@@ -180,6 +194,65 @@ export function mapExternalSheet(
       'Classe, raça, nível e modificadores extras ficam como metadados até existirem regras no Tactical.',
     );
   }
+
+  // Pool de ataque físico: atributo da perícia + nível da perícia
+  // + 1d6 por especialização aplicável à arma em uso.
+  const skills: Record<string, number> = {};
+  for (const [skillId, value] of Object.entries(character.skills)) {
+    const id = normalizeSkillId(skillId);
+    skills[id] = Math.max(skills[id] ?? 0, value);
+  }
+
+  const equippedWeaponText = character.inventory
+    .filter((entry) => entry.equipped && !/escudo|shield/i.test(entry.itemId))
+    .map((entry) => `${entry.itemId} ${entry.mods.join(' ')} ${entry.enchants.join(' ')}`)
+    .join(' ')
+    .toLocaleLowerCase('pt-BR');
+
+  const WEAPON_SKILL_PATTERNS: { skillId: string; pattern: RegExp }[] = [
+    { skillId: 'precisao', pattern: /arco|besta|crossbow|bow|pistola|rifle|fuzil|gun/i },
+    { skillId: 'briga', pattern: /desarmado|unarmed|luva|garra|manopla|briga/i },
+    {
+      skillId: 'armas-brancas',
+      pattern: /espada|sword|adaga|dagger|machado|axe|lança|lanca|clava|mace|lamin/i,
+    },
+  ];
+  const weaponSkillId = WEAPON_SKILL_PATTERNS.find((entry) =>
+    entry.pattern.test(equippedWeaponText),
+  )?.skillId;
+  const combatSkillId =
+    weaponSkillId && (skills[weaponSkillId] ?? 0) > 0
+      ? weaponSkillId
+      : PERICIAS_COMBATE.reduce((best, id) =>
+          (skills[id] ?? 0) > (skills[best] ?? 0) ? id : best,
+        );
+
+  const atributoPericia = getPericiaAtributo(combatSkillId) ?? 'destreza';
+  const combatAttributeDice = attributes[atributoPericia];
+  const combatSkillDice = skills[combatSkillId] ?? 0;
+
+  const normalizeToken = (value: string) =>
+    value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLocaleLowerCase('pt-BR');
+  const tokens = (value: string) =>
+    normalizeToken(value).split(/[^a-z0-9]+/).filter((part) => part.length >= 4);
+  const weaponTokens = tokens(equippedWeaponText);
+  const combatSpecializationDice = character.specializations.filter((spec) => {
+    if (normalizeSkillId(spec.skillId) !== combatSkillId) return false;
+    if (weaponTokens.length === 0) return true;
+    const specTokens = tokens(spec.name);
+    return specTokens.some((part) =>
+      weaponTokens.some((weaponPart) => weaponPart.includes(part) || part.includes(weaponPart)),
+    );
+  }).length;
+
+  warnings.add(
+    `Ataque físico: ${getPericiaNome(combatSkillId)} ${combatSkillDice} + ${atributoPericia} ${combatAttributeDice}` +
+      `${combatSpecializationDice > 0 ? ` + ${combatSpecializationDice} de especialização` : ''}` +
+      ` = ${combatAttributeDice + combatSkillDice + combatSpecializationDice}d6.`,
+  );
 
   // Habilidades de classe não têm regra de combate no Tactical ainda: viram
   // possibilidades informativas no catálogo, sem afetar o resultado dos testes.
@@ -207,7 +280,7 @@ export function mapExternalSheet(
     .filter(([, value]) => value > 0)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 4)) {
-    addSheetAbility(skillId, 'pericia', `Perícia nível ${value}`);
+    addSheetAbility(skillId, 'pericia', `${getPericiaNome(skillId)} nível ${value}`);
   }
   if (abilities.length > 0) {
     warnings.add(
@@ -220,6 +293,8 @@ export function mapExternalSheet(
       name: character.name.trim() || 'Personagem importado',
       pv: maxPv,
       maxPv,
+      // RD base do escudo; usada apenas pela reação Levantar escudo.
+      shield: shieldEquipped ? 1 : 0,
       pm: maxPm,
       maxPm,
       pa: maxPa,
@@ -227,9 +302,16 @@ export function mapExternalSheet(
       arcaneHeat: 0,
       arcaneLimit,
       magicLocked: false,
+      sp: 2,
       attribute,
+      destreza: attributes.destreza,
       attackBonus: 0,
       magicBonus,
+      combatSkillId,
+      combatSkillNome: getPericiaNome(combatSkillId),
+      combatAttributeDice,
+      combatSkillDice,
+      combatSpecializationDice,
       defenseDice: Math.max(1, attributes.destreza),
       exhausted: false,
       forcaBuffDice: 0,
@@ -239,6 +321,8 @@ export function mapExternalSheet(
     abilities,
     movementTilesPerPa,
     suppressionRecovery,
+    skills,
+    specializations: character.specializations,
     metadata: {
       sourceName: character.name,
       sheetVersion: sheet.sheetVersion,

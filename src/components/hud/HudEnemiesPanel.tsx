@@ -1,13 +1,28 @@
 'use client';
 
-import { useGameState } from '@/state/gameStore';
+import { useGameCommands, useGameState } from '@/state/gameStore';
+import type { EnemyTier, WeakPoint } from '@/types/combat';
 
 import { HudMeter } from './HudMeter';
 import { HudTooltip } from './HudTooltip';
 
-/** Contatos inimigos compactos — substitui a lista antiga da sidebar. */
+const TIER_LABELS: Record<EnemyTier, string> = {
+  MOOK: 'Capanga',
+  ROOK: 'Padrão',
+  ELITE: 'Elite',
+  LENDARIO: 'Lendário',
+};
+
+const WEAK_POINT_LABELS: Record<WeakPoint, string> = {
+  head: 'Cabeça',
+  wings: 'Asas',
+  tail: 'Cauda',
+};
+
+/** Contatos inimigos: o relógio é a fonte da verdade, não PV. */
 export function HudEnemiesPanel() {
   const state = useGameState();
+  const commands = useGameCommands();
   const enemies = state?.enemies ?? [];
 
   return (
@@ -20,7 +35,7 @@ export function HudEnemiesPanel() {
           Contatos
         </h2>
         <span className="text-[10px] text-slate-600">
-          {enemies.filter((enemy) => enemy.pv > 0).length} ativos
+          {enemies.filter((enemy) => !enemy.defeated).length} ativos
         </span>
       </div>
 
@@ -29,7 +44,11 @@ export function HudEnemiesPanel() {
           <p className="text-[11px] text-slate-600">Carregando inimigos…</p>
         )}
         {enemies.map((enemy) => {
-          const alive = enemy.pv > 0;
+          const alive = !enemy.defeated;
+          const weakPoints = Object.entries(enemy.flags.weakPoints ?? {}).filter(
+            ([, value]) => typeof value === 'number' && value > 0,
+          ) as [WeakPoint, number][];
+
           return (
             <div
               key={enemy.id}
@@ -47,47 +66,99 @@ export function HudEnemiesPanel() {
                 >
                   {enemy.name}
                   <span className="ml-1 text-[9px] font-normal text-slate-500">
-                    {enemy.tier === 'ELITE' ? 'Elite' : 'Capanga'}
+                    {TIER_LABELS[enemy.tier]}
                   </span>
                 </p>
                 <span className="shrink-0 font-mono text-[10px] text-slate-500">
-                  {enemy.maxPa} PA
+                  {enemy.pa}/{enemy.maxPa} PA
                 </span>
               </div>
 
               <div className="mt-1">
                 <HudMeter
                   compact
-                  label="PV"
-                  value={enemy.pv}
-                  max={enemy.maxPv}
+                  label="Relógio"
+                  value={enemy.clockSegments}
+                  max={enemy.maxClockSegments}
                   tone="rose"
+                  note={`${enemy.maxClockSegments - enemy.clockSegments} segmento(s) restante(s) • pilha ${enemy.dicePool}d6`}
                 />
               </div>
 
-              {(enemy.rd > 0 || enemy.burningTurns > 0 || enemy.numbedPA > 0) && (
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {enemy.rd > 0 && (
-                    <HudTooltip
-                      label={`RD ${enemy.rd}`}
-                      details={['Redução de Dano: subtraia da MoS efetiva.']}
-                      side="right"
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {enemy.flags.resilience && (
+                  <HudTooltip
+                    label="Resilience"
+                    details={['Dano final dividido por 2 (mínimo 1).', '1 SP ignora neste ataque.']}
+                    side="right"
+                  >
+                    <span className="cursor-help rounded border border-amber-500/40 bg-amber-500/10 px-1 py-0.5 text-[9px] font-semibold text-amber-300">
+                      RES
+                    </span>
+                  </HudTooltip>
+                )}
+                {(enemy.flags.innateArmor ?? 0) > 0 && (
+                  <span className="rounded border border-slate-600 bg-slate-800 px-1 py-0.5 text-[9px] font-semibold text-slate-300">
+                    Armadura {enemy.flags.innateArmor}
+                  </span>
+                )}
+                {enemy.flags.soulShield && (
+                  <span className="rounded border border-sky-500/40 bg-sky-500/10 px-1 py-0.5 text-[9px] font-semibold text-sky-300">
+                    Soul Shield
+                  </span>
+                )}
+                {enemy.flags.bluntWeakness && (
+                  <span className="rounded border border-orange-500/40 bg-orange-500/10 px-1 py-0.5 text-[9px] font-semibold text-orange-300">
+                    Contundente ×2
+                  </span>
+                )}
+                {enemy.reactionsPerPlayer > 0 && (
+                  <span className="rounded border border-fuchsia-500/40 bg-fuchsia-500/10 px-1 py-0.5 text-[9px] font-semibold text-fuchsia-300">
+                    {enemy.reactionsPerPlayer} reação/jogador
+                  </span>
+                )}
+                {enemy.activatedPhases.length > 0 && (
+                  <span className="rounded border border-rose-500/40 bg-rose-500/10 px-1 py-0.5 text-[9px] font-semibold text-rose-300">
+                    Fases {enemy.activatedPhases.length}/{enemy.phases.length}
+                  </span>
+                )}
+                {enemy.burningTurns > 0 && (
+                  <span className="rounded border border-orange-500/40 bg-orange-500/10 px-1 py-0.5 text-[9px] font-semibold text-orange-300">
+                    🔥 {enemy.burningTurns}t
+                  </span>
+                )}
+                {enemy.numbedPA > 0 && (
+                  <span className="rounded border border-sky-500/40 bg-sky-500/10 px-1 py-0.5 text-[9px] font-semibold text-sky-300">
+                    ❄️ -{enemy.numbedPA} PA
+                  </span>
+                )}
+              </div>
+
+              {weakPoints.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                  <span className="text-[9px] uppercase tracking-wide text-slate-500">
+                    Called shot
+                  </span>
+                  {weakPoints.map(([point, bonus]) => (
+                    <button
+                      key={point}
+                      type="button"
+                      disabled={!alive || state?.phase !== 'PLAYER_TURN'}
+                      onClick={() =>
+                        commands?.selectWeakPoint(
+                          state?.calledShot === point ? null : point,
+                        )
+                      }
+                      aria-pressed={state?.calledShot === point}
+                      className={`rounded border px-1 py-0.5 text-[9px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-40 ${
+                        state?.calledShot === point
+                          ? 'border-amber-400/60 bg-amber-400/15 text-amber-200'
+                          : 'border-slate-700 bg-slate-800 text-slate-300'
+                      }`}
                     >
-                      <span className="cursor-help rounded border border-slate-700 bg-slate-800 px-1 py-0.5 text-[9px] font-semibold text-slate-300">
-                        RD {enemy.rd}
-                      </span>
-                    </HudTooltip>
-                  )}
-                  {enemy.burningTurns > 0 && (
-                    <span className="rounded border border-orange-500/40 bg-orange-500/10 px-1 py-0.5 text-[9px] font-semibold text-orange-300">
-                      🔥 {enemy.burningTurns}t
-                    </span>
-                  )}
-                  {enemy.numbedPA > 0 && (
-                    <span className="rounded border border-sky-500/40 bg-sky-500/10 px-1 py-0.5 text-[9px] font-semibold text-sky-300">
-                      ❄️ -{enemy.numbedPA} PA
-                    </span>
-                  )}
+                      {WEAK_POINT_LABELS[point]} +{bonus}d6
+                    </button>
+                  ))}
                 </div>
               )}
             </div>

@@ -7,6 +7,8 @@ interface HudPaTrackerProps {
   previewCost: number | null;
   /** Custo do caminho sob o cursor na grid, enviado por TacticalScene. */
   hoveredCost: number | null;
+  /** Deslocamento por PA (1 + DES), apenas para explicação no HUD. */
+  tilesPerPa: number;
 }
 
 export function HudPaTracker({
@@ -14,6 +16,7 @@ export function HudPaTracker({
   maxPa,
   previewCost,
   hoveredCost,
+  tilesPerPa,
 }: HudPaTrackerProps) {
   const preview = previewCost ?? hoveredCost;
   const previewedPa = preview === null ? pa : Math.max(0, pa - preview);
@@ -63,8 +66,8 @@ export function HudPaTracker({
         {previewCost !== null
           ? `Prévia: -${previewCost} PA`
           : hoveredCost !== null
-            ? `Mover até o cursor: ${hoveredCost} PA`
-            : 'Passe o mouse em uma ação para ver o custo.'}
+            ? `Mover até o cursor: ${hoveredCost} PA (até ${tilesPerPa} espaços/PA, sem penalidade)`
+            : `Mover: 1 PA = até ${tilesPerPa} espaços • repita sem penalidade`}
       </p>
     </div>
   );

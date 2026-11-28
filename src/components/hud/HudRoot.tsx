@@ -7,7 +7,9 @@ import { useGameCommands, useGameState } from '@/state/gameStore';
 import { activateHudAbility, buildAbilities } from './abilityCatalog';
 import { HudActionBar } from './HudActionBar';
 import { HudActionsManobrasPanel } from './HudActionsManobrasPanel';
+import { HudDiceRollOverlay } from './HudDiceRollOverlay';
 import { HudEnemiesPanel } from './HudEnemiesPanel';
+import { HudInitiativeStrip } from './HudInitiativeStrip';
 import { HudLogPanel } from './HudLogPanel';
 import { HudPartyPanel } from './HudPartyPanel';
 import { HudReactionPrompt } from './HudReactionPrompt';
@@ -82,7 +84,12 @@ export function HudRoot({ children }: HudRootProps) {
         <div className="min-w-0 space-y-3">
           <HudTopBar />
 
-          <div className="min-w-0">{children}</div>
+          <div className="relative min-w-0">
+            {children}
+            <HudInitiativeStrip />
+            <HudDiceRollOverlay />
+            <HudLogPanel />
+          </div>
 
           {isFinished && (
             <button
@@ -106,7 +113,6 @@ export function HudRoot({ children }: HudRootProps) {
           <HudActionsManobrasPanel />
           <HudPartyPanel />
           <HudEnemiesPanel />
-          <HudLogPanel />
         </aside>
       </div>
 

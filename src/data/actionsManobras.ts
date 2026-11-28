@@ -11,8 +11,7 @@ export type AcaoComando =
   | 'MOVE'
   | 'BASIC_ATTACK'
   | 'COMPLEX_ATTACK'
-  | 'SUPPRESS'
-  | 'STANDARD_REACTION';
+  | 'SUPPRESS';
 
 export type AcaoCategoria =
   | 'Ações'
@@ -61,7 +60,7 @@ export const ACOES_MANOBRAS: AcaoManobra[] = [
     nome: 'Mover',
     categoria: 'Já no Tactical',
     custo: '1 PA',
-    efeito: 'Cada PA move o personagem pelo valor de deslocamento da ficha (1 + DES no grid).',
+    efeito: '1 PA move até 1 + DES espaços no grid. A ação pode ser repetida sem penalidade.',
     implementada: true,
     comando: 'MOVE',
   },
@@ -93,13 +92,13 @@ export const ACOES_MANOBRAS: AcaoManobra[] = [
     comando: 'SUPPRESS',
   },
   {
-    id: 'tactical-reacao-padrao',
-    nome: 'Reação padrão (simplificada)',
+    id: 'tactical-reacao',
+    nome: 'Reação (uma por turno)',
     categoria: 'Já no Tactical',
-    custo: '1 PA',
-    efeito: 'No prompt de reação, rola defesa e reduz o dano pelos sucessos obtidos.',
+    custo: '1 reação grátis / turno',
+    efeito:
+      'Ao ser atacado, sofrer projétil mágico ou ver um inimigo se mover ao seu alcance, escolha Aparar, Contra-Ataque, Pivô, Levantar escudo, Proteger, Duelo de magia ou Ataque de oportunidade conforme a situação.',
     implementada: true,
-    comando: 'STANDARD_REACTION',
   },
 
   // Ações do Codex.
@@ -133,14 +132,35 @@ export const ACOES_MANOBRAS: AcaoManobra[] = [
     comando: 'SUPPRESS',
   },
 
-  // Reações (fora da vez, uma por turno).
-  codex('aparar', 'Aparar', 'Reações', '1 PA', 'Cancela sucessos inimigos 1 a 1 e concede 1 RD no ataque.', '(DES ou FOR) + Luta/Armas vs. ataque'),
-  codex('ataque-oportunidade', 'Ataque de oportunidade', 'Reações', '1 PA', 'Um ataque normal quando o inimigo vira as costas ou faz ação vulnerável.'),
-  codex('contra-ataque', 'Contra-ataque', 'Reações', '1 PA', 'Se o teste for maior, causa dano igual à Margem de Sucesso.', 'Seu ataque vs. ataque inimigo'),
-  codex('pivo', 'Pivô', 'Reações', '1 PA', 'Move-se lateralmente; o atacante sofre -1d6 neste ataque.'),
-  codex('duelo-magia', 'Duelo de magia', 'Reações', '1 PA', 'Se vencer, anula a magia inimiga e acerta o conjurador.', 'Sua magia vs. magia inimiga'),
-  codex('proteger', 'Proteger', 'Reações', '1 PA', 'Intercepta ataque contra aliado adjacente e divide o dano.'),
-  codex('levantar-escudo', 'Levantar escudo', 'Reações', '1 PA', 'Dobra a RD do escudo contra este ataque.'),
+  // Reações (fora da vez, uma por turno). No Tactical são grátis, uma por turno.
+  {
+    ...codex('aparar', 'Aparar', 'Reações', '1 PA', 'Cancela sucessos inimigos 1 a 1 e concede 1 RD no ataque.', '(DES ou FOR) + Briga/Armas Brancas vs. ataque'),
+    implementada: true,
+  },
+  {
+    ...codex('ataque-oportunidade', 'Ataque de oportunidade', 'Reações', '1 PA', 'Um ataque normal quando o inimigo vira as costas ou faz ação vulnerável.'),
+    implementada: true,
+  },
+  {
+    ...codex('contra-ataque', 'Contra-ataque', 'Reações', '1 PA', 'Se o teste for maior, causa dano igual à Margem de Sucesso.', 'Seu ataque vs. ataque inimigo'),
+    implementada: true,
+  },
+  {
+    ...codex('pivo', 'Pivô', 'Reações', '1 PA', 'Move-se lateralmente; o atacante sofre -1d6 neste ataque.'),
+    implementada: true,
+  },
+  {
+    ...codex('duelo-magia', 'Duelo de magia', 'Reações', '1 PA', 'Se vencer, anula a magia inimiga e acerta o conjurador.', 'Sua magia vs. magia inimiga'),
+    implementada: true,
+  },
+  {
+    ...codex('proteger', 'Proteger', 'Reações', '1 PA', 'Intercepta ataque contra aliado adjacente e divide o dano.'),
+    implementada: true,
+  },
+  {
+    ...codex('levantar-escudo', 'Levantar escudo', 'Reações', '1 PA', 'Dobra a RD do escudo contra este ataque.'),
+    implementada: true,
+  },
 
   // Manobras defensivas e utilitárias.
   codex('recuar', 'Recuar', 'Defensivas e utilitárias', '1 PA', '-1d6 em ataques de oportunidade; +1 PA fica imune até seu turno.'),
@@ -160,8 +180,8 @@ export const ACOES_MANOBRAS: AcaoManobra[] = [
   codex('preparar-acao', 'Preparar ação', 'Interação e perícias', '1 PA', 'Gasta o PA agora e executa a ação como reação quando o gatilho ocorrer.'),
 
   // Manobras ofensivas.
-  codex('desarmar', 'Desarmar', 'Ofensivas', '1 PA + ataque', 'O item cai; ajustes de tamanho e número de mãos modificam o teste.', 'Atletismo/Luta vs. Atletismo/Luta/Subterfúgio'),
-  codex('agarrar', 'Agarrar', 'Ofensivas', '1 PA', 'Alvo fica agarrado e com deslocamento zero.', 'Luta + FOR vs. ataque do alvo'),
+  codex('desarmar', 'Desarmar', 'Ofensivas', '1 PA + ataque', 'O item cai; ajustes de tamanho e número de mãos modificam o teste.', 'Atletismo/Briga vs. Atletismo/Briga/Subterfúgio'),
+  codex('agarrar', 'Agarrar', 'Ofensivas', '1 PA', 'Alvo fica agarrado e com deslocamento zero.', 'Briga + FOR vs. ataque do alvo'),
   codex('escapar', 'Escapar', 'Ofensivas', '1 PA', 'Tenta romper o agarrão.', 'Briga + FOR vs. agarrador'),
   codex('empurrar', 'Empurrar', 'Ofensivas', '1 PA + ataque', 'MoS 2+ desequilibra; MoS 4+ derruba.', 'FOR + Atletismo vs. ataque do alvo'),
   codex('investida', 'Investida', 'Ofensivas', '1 PA + ataque', 'Requer 2 espaços/3m de movimento: +1d6 no ataque e -1d6 na defesa.'),

@@ -1,3 +1,4 @@
+import { normalizeSkillId } from '@/data/pericias';
 import {
   EXTERNAL_SHEET_CURRENT_VERSION,
   EXTERNAL_SHEET_FORMAT_VERSION,
@@ -355,6 +356,18 @@ function stringArray(
   });
 }
 
+/** Normaliza IDs de perícias: "luta" e "briga" viram a mesma perícia. */
+function normalizeSkillRecord(source: unknown): Record<string, number> {
+  const raw = numberRecord(source, 'ficha.character.skills');
+  const result: Record<string, number> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const id = normalizeSkillId(key);
+    // Se a ficha trouxer ambos os nomes, preserva o maior valor.
+    result[id] = Math.max(result[id] ?? 0, value);
+  }
+  return result;
+}
+
 function numberRecord(
   source: unknown,
   path: string,
@@ -511,7 +524,7 @@ function normalizeCharacter(value: unknown): ExternalCharacter {
       'skillDistributionId',
       'ficha.character.skillDistributionId',
     ),
-    skills: numberRecord(raw.skills, 'ficha.character.skills'),
+    skills: normalizeSkillRecord(raw.skills),
     specializations: requiredArray(
       raw,
       'specializations',
