@@ -132,6 +132,28 @@ describe('iniciativa agrupada', () => {
     expect(isPlayerEntry(null)).toBe(false);
   });
 
+  it('inclui aliados como cartas azuis separadas do jogador', () => {
+    const actors = groupInitiativeActors(
+      players,
+      enemies,
+      [{ id: 'ally-1', name: 'Escudeiro' }],
+    );
+    const ally = actors.find((actor) => actor.kind === 'ALLY');
+
+    expect(actors).toHaveLength(8);
+    expect(ally).toMatchObject({
+      id: 'ally:ally-1',
+      label: 'Escudeiro',
+      entityIds: ['ally-1'],
+    });
+
+    const entries = dealInitiative(players, enemies, seededRng(7), [
+      { id: 'ally-1', name: 'Escudeiro' },
+    ]);
+    expect(entries).toHaveLength(8);
+    expect(entries.filter((entry) => entry.actor.kind === 'ALLY')).toHaveLength(1);
+  });
+
   it('não cria entradas quando não há jogadores nem inimigos vivos', () => {
     const entries = dealInitiative([], [enemy('morto', 'MOOK', true)], seededRng(1));
     expect(entries).toEqual([]);

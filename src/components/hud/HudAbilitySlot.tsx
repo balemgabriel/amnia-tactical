@@ -77,7 +77,12 @@ export function HudAbilitySlot({
         onMouseLeave={() => onPreviewChange(null)}
         onFocus={() => onPreviewChange(ability.paCost)}
         onBlur={() => onPreviewChange(null)}
-        onClick={() => activateHudAbility(ability, commands)}
+        onClick={(event) => {
+          activateHudAbility(ability, commands);
+          // Sem o blur, o Enter seguinte repetiria a habilidade clicada em vez
+          // de acionar o atalho global de "Encerrar Turno".
+          event.currentTarget.blur();
+        }}
         className={`relative flex h-14 flex-col items-center justify-center rounded-lg border text-center outline-none transition sm:h-16 ${
           wide ? 'w-20 sm:w-24' : 'w-14 sm:w-16'
         } ${TONE_CLASSES[ability.tone]} ${

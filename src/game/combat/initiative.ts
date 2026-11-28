@@ -56,6 +56,7 @@ export function shuffle<T>(items: readonly T[], rng: () => number = Math.random)
 export function groupInitiativeActors(
   players: readonly { id: string; name: string }[],
   enemies: readonly CombatEnemyState[],
+  allies: readonly { id: string; name: string }[] = [],
 ): InitiativeActor[] {
   const actors: InitiativeActor[] = players.map((player) => ({
     id: `player:${player.id}`,
@@ -64,6 +65,16 @@ export function groupInitiativeActors(
     entityIds: [player.id],
     icon: '🧙',
   }));
+
+  for (const ally of allies) {
+    actors.push({
+      id: `ally:${ally.id}`,
+      kind: 'ALLY',
+      label: ally.name,
+      entityIds: [ally.id],
+      icon: '🤝',
+    });
+  }
 
   const alive = enemies.filter((enemy) => !enemy.defeated);
   const byTier = (tier: 'MOOK' | 'ROOK') =>
@@ -118,8 +129,9 @@ export function dealInitiative(
   players: readonly { id: string; name: string }[],
   enemies: readonly CombatEnemyState[],
   rng: () => number = Math.random,
+  allies: readonly { id: string; name: string }[] = [],
 ): InitiativeEntry[] {
-  const actors = groupInitiativeActors(players, enemies);
+  const actors = groupInitiativeActors(players, enemies, allies);
   const deck = shuffle(buildDeck(true), rng);
   const entries: InitiativeEntry[] = actors.map((actor, index) => {
     const card = deck[index % deck.length];

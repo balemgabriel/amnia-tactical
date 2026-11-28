@@ -232,3 +232,12 @@ export const ACOES_CATEGORIAS: AcaoCategoria[] = [
   'Agarrão',
   'Descanso',
 ];
+
+/** Catálogo usado em combate: manobras de Descanso (PD) ficam fora. */
+export const ACOES_MANOBRAS_COMBATE: AcaoManobra[] = ACOES_MANOBRAS.filter(
+  (entry) => entry.categoria !== 'Descanso',
+);
+
+export const ACOES_CATEGORIAS_COMBATE: AcaoCategoria[] = ACOES_CATEGORIAS.filter(
+  (categoria) => categoria !== 'Descanso',
+);

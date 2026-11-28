@@ -48,6 +48,16 @@ export function manhattanDistance(a: GridPos, b: GridPos): number {
   return Math.abs(a.col - b.col) + Math.abs(a.row - b.row);
 }
 
+/** Distância em tabs: 1 para qualquer uma das 8 casas vizinhas, incluindo diagonais. */
+export function chebyshevDistance(a: GridPos, b: GridPos): number {
+  return Math.max(Math.abs(a.col - b.col), Math.abs(a.row - b.row));
+}
+
+/** Corpo a corpo cobre as 8 casas ao redor, não apenas as 4 ortogonais. */
+export function isMeleeAdjacent(a: GridPos, b: GridPos): boolean {
+  return chebyshevDistance(a, b) === 1;
+}
+
 export function posKey(pos: GridPos): string {
   return `${pos.col},${pos.row}`;
 }

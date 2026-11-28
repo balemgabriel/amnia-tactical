@@ -4,6 +4,7 @@ import { useGameState } from '@/state/gameStore';
 
 import { buildAbilityGroups } from './abilityCatalog';
 import { HudAbilitySlot } from './HudAbilitySlot';
+import { HudManobraQuickPanel } from './HudManobraQuickPanel';
 import { HudPaTracker } from './HudPaTracker';
 
 interface HudActionBarProps {
@@ -70,6 +71,10 @@ export function HudActionBar({
                 />
               ))}
             </div>
+            <p className="mb-1 mt-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+              Manobras &amp; ações
+            </p>
+            <HudManobraQuickPanel />
           </div>
         </div>
 
@@ -77,7 +82,8 @@ export function HudActionBar({
           Atalhos: <span className="text-slate-400">1-3 ações</span>,{' '}
           <span className="text-slate-400">4+ runas/magias</span>,{' '}
           <span className="text-slate-400">Q/E utilitários</span>,{' '}
-          <span className="text-slate-400">Esc fecha o card</span>,{' '}
+          <span className="text-slate-400">grupos abrem manobras</span>,{' '}
+          <span className="text-slate-400">Esc fecha cards</span>,{' '}
           <span className="text-slate-400">Enter encerra</span>.
         </p>
       </div>

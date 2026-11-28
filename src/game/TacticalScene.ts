@@ -28,9 +28,11 @@ import type {
 } from '@/types/characterImport';
 import {
   GRID_SIZE,
+  chebyshevDistance,
   gridToIso,
   type IsoOrigin,
   isoToGrid,
+  isMeleeAdjacent,
   manhattanDistance,
   posKey,
   TILE_HEIGHT,
@@ -423,7 +425,7 @@ export class TacticalScene extends Phaser.Scene {
       (enemy) =>
         enemy.stats.id !== target.stats.id &&
         enemy.stats.tier === 'MOOK' &&
-        manhattanDistance(enemy.pos, target.pos) === 1,
+        isMeleeAdjacent(enemy.pos, target.pos),
     )?.stats.id;
   }
 
@@ -1333,8 +1335,8 @@ export class TacticalScene extends Phaser.Scene {
       this.addLog('PA insuficiente (Ataque Básico = 1 PA).', 'error');
       return;
     }
-    if (manhattanDistance(this.player.pos, target.pos) !== 1) {
-      this.addLog('Inimigo fora de alcance (alcance 1).', 'error');
+    if (!isMeleeAdjacent(this.player.pos, target.pos)) {
+      this.addLog('Inimigo fora de alcance corpo a corpo (inclui diagonais).', 'error');
       return;
     }
 
@@ -1371,8 +1373,8 @@ export class TacticalScene extends Phaser.Scene {
       this.addLog('PA insuficiente (Golpe Sísmico = 2 PA).', 'error');
       return;
     }
-    if (manhattanDistance(this.player.pos, target.pos) !== 1) {
-      this.addLog('Inimigo fora de alcance (alcance 1).', 'error');
+    if (!isMeleeAdjacent(this.player.pos, target.pos)) {
+      this.addLog('Inimigo fora de alcance corpo a corpo (inclui diagonais).', 'error');
       return;
     }
 
@@ -1847,8 +1849,8 @@ export class TacticalScene extends Phaser.Scene {
         continue;
       }
 
-      const dist = manhattanDistance(enemy.pos, this.player.pos);
-      if (dist > 1) {
+      const inMelee = isMeleeAdjacent(enemy.pos, this.player.pos);
+      if (!inMelee) {
         const obstacles = this.getObstaclesFor(enemy.pos);
         const adjacent = getFreeAdjacentTiles(this.player.pos, obstacles);
 
@@ -1878,7 +1880,7 @@ export class TacticalScene extends Phaser.Scene {
 
       // Inimigo já engajado pode reposicionar-se: isso dispara oportunidade.
       if (
-        dist === 1 &&
+        inMelee &&
         enemy.attacksThisTurn === 1 &&
         enemy.stats.pa > 0 &&
         !enemy.flankedThisTurn
@@ -2069,8 +2071,10 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   private recomputeReachable() {
-    // O Map interno guarda custo em PA; o pathfinding trabalha em tiles.
-    const maxTiles = this.player.stats.pa * this.movementTilesPerPa;
+    // Cada clique em Mover gasta 1 PA e cobre até `movementTilesPerPa` espaços.
+    // O highlight mostra apenas o alcance deste próximo PA, não o total acumulado.
+    const maxTiles =
+      this.player.stats.pa > 0 ? this.movementTilesPerPa : 0;
     const tiles = getReachableTiles(
       this.player.pos,
       maxTiles,
@@ -2099,10 +2103,39 @@ export class TacticalScene extends Phaser.Scene {
   private redrawOverlays() {
     this.highlightGraphics.clear();
     if (this.phase === 'PLAYER_TURN') {
+      // Ameaça inimiga: alcance imediato (corpo a corpo ou projétil), em vermelho fraco.
+      for (const enemy of this.getAliveEnemies()) {
+        const isRanged =
+          enemy.stats.tier === 'ELITE' && enemy.attacksThisTurn === 1;
+        const range = isRanged ? 3 : 1;
+        for (let row = 0; row < GRID_SIZE; row++) {
+          for (let col = 0; col < GRID_SIZE; col++) {
+            const d = chebyshevDistance(enemy.pos, { col, row });
+            if (d === 0 || d > range) continue;
+            if (
+              this.blocked[row][col] ||
+              this.findAliveEnemyAt({ col, row }) ||
+              (this.player.pos.col === col && this.player.pos.row === row)
+            ) {
+              continue;
+            }
+            this.drawIsoDiamond(
+              this.highlightGraphics,
+              col,
+              row,
+              0xef4444,
+              0.1,
+              0xf87171,
+              0.3,
+            );
+          }
+        }
+      }
+
       if (this.actionMode === 'MOVE') {
         for (const key of this.reachableTiles.keys()) {
           const [col, row] = key.split(',').map(Number);
-          this.drawIsoDiamond(this.highlightGraphics, col, row, 0x0ea5e9, 0.28, 0x38bdf8, 0.9);
+          this.drawIsoDiamond(this.highlightGraphics, col, row, 0x22c55e, 0.3, 0x4ade80, 0.95);
         }
       } else if (this.actionMode === 'RUNA') {
         const runa = this.availableRunas.find((r) => r.id === this.selectedRunaId);
@@ -2131,8 +2164,7 @@ export class TacticalScene extends Phaser.Scene {
         const color = this.actionMode === 'COMPLEX_ATTACK' ? 0xf59e0b : 0xef4444;
         for (let row = 0; row < GRID_SIZE; row++) {
           for (let col = 0; col < GRID_SIZE; col++) {
-            const d = manhattanDistance(this.player.pos, { col, row });
-            if (d === 1 && !this.blocked[row][col]) {
+            if (isMeleeAdjacent(this.player.pos, { col, row }) && !this.blocked[row][col]) {
               this.drawIsoDiamond(this.highlightGraphics, col, row, color, 0.3, color, 0.95);
             }
           }

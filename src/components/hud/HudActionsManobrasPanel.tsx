@@ -3,12 +3,13 @@
 import { useMemo, useState } from 'react';
 
 import {
-  ACOES_CATEGORIAS,
-  ACOES_MANOBRAS,
-  type AcaoComando,
+  ACOES_CATEGORIAS_COMBATE,
+  ACOES_MANOBRAS_COMBATE,
   type AcaoManobra,
 } from '@/data/actionsManobras';
 import { useGameCommands, useGameState } from '@/state/gameStore';
+
+import { applyAcaoManobra } from './manobrasView';
 
 /** Catálogo do Codex: ações implementadas viram botão; demais são referência. */
 export function HudActionsManobrasPanel() {
@@ -18,24 +19,24 @@ export function HudActionsManobrasPanel() {
 
   const { grouped, total, implemented } = useMemo(() => {
     const term = filter.trim().toLocaleLowerCase('pt-BR');
-    const matching = ACOES_MANOBRAS.filter((entry) =>
+    const matching = ACOES_MANOBRAS_COMBATE.filter((entry) =>
       `${entry.nome} ${entry.efeito} ${entry.teste ?? ''}`
         .toLocaleLowerCase('pt-BR')
         .includes(term),
     );
     return {
-      grouped: ACOES_CATEGORIAS.map((categoria) => ({
+      grouped: ACOES_CATEGORIAS_COMBATE.map((categoria) => ({
         categoria,
         entries: matching.filter((entry) => entry.categoria === categoria),
       })).filter((group) => group.entries.length > 0),
-      total: ACOES_MANOBRAS.length,
-      implemented: ACOES_MANOBRAS.filter((entry) => entry.implementada).length,
+      total: ACOES_MANOBRAS_COMBATE.length,
+      implemented: ACOES_MANOBRAS_COMBATE.filter((entry) => entry.implementada).length,
     };
   }, [filter]);
 
-  function handleUse(entry: AcaoManobra) {
-    if (!commands || !entry.comando || state?.phase !== 'PLAYER_TURN') return;
-    applyCommand(entry.comando, commands);
+  function handleUse(entry: AcaoManobra, button: HTMLButtonElement) {
+    applyAcaoManobra(entry, commands, state);
+    button.blur();
   }
 
   return (
@@ -88,7 +89,7 @@ export function HudActionsManobrasPanel() {
                   {entry.implementada && entry.comando ? (
                     <button
                       type="button"
-                      onClick={() => handleUse(entry)}
+                      onClick={(event) => handleUse(entry, event.currentTarget)}
                       disabled={state?.phase !== 'PLAYER_TURN'}
                       className="mt-1 rounded border border-emerald-500/50 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300 hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-40"
                     >
@@ -113,18 +114,3 @@ export function HudActionsManobrasPanel() {
   );
 }
 
-function applyCommand(
-  comando: AcaoComando,
-  commands: NonNullable<ReturnType<typeof useGameCommands>>,
-) {
-  switch (comando) {
-    case 'MOVE':
-    case 'BASIC_ATTACK':
-    case 'COMPLEX_ATTACK':
-      commands.setActionMode(comando);
-      break;
-    case 'SUPPRESS':
-      commands.suppress();
-      break;
-  }
-}

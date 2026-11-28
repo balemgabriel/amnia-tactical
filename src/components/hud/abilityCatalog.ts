@@ -110,8 +110,8 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
       icon: '⚔',
       shortcut: '2',
       paCost: 1,
-      range: 'Adjacente',
-      effect: 'Golpe básico corpo a corpo. Sucessos em 6 definem o dano.',
+      range: 'Adjacente (8 dirs)',
+      effect: 'Golpe básico corpo a corpo, incluindo diagonais. Sucessos em 6 definem o dano.',
       status: resolveStatus({
         state,
         paCost: 1,
@@ -126,8 +126,8 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
       icon: '◈',
       shortcut: '3',
       paCost: 2,
-      range: 'Adjacente',
-      effect: 'Golpe complexo de 2 PA com dano ampliado por MoS.',
+      range: 'Adjacente (8 dirs)',
+      effect: 'Golpe complexo de 2 PA, incluindo diagonais, com dano ampliado por MoS.',
       status: resolveStatus({
         state,
         paCost: 2,
