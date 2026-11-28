@@ -1,0 +1,64 @@
+'use client';
+
+interface HudMeterProps {
+  label: string;
+  value: number;
+  max: number;
+  tone: 'emerald' | 'purple' | 'amber' | 'rose' | 'sky';
+  shield?: number;
+  compact?: boolean;
+  note?: string;
+}
+
+const BAR_CLASSES: Record<HudMeterProps['tone'], string> = {
+  emerald: 'bg-emerald-500',
+  purple: 'bg-purple-500',
+  amber: 'bg-amber-400',
+  rose: 'bg-rose-500',
+  sky: 'bg-sky-500',
+};
+
+export function HudMeter({
+  label,
+  value,
+  max,
+  tone,
+  shield = 0,
+  compact = false,
+  note,
+}: HudMeterProps) {
+  const safeMax = Math.max(1, max);
+  const ratio = Math.min(100, Math.max(0, (value / safeMax) * 100));
+
+  return (
+    <div className={compact ? 'space-y-1' : 'space-y-1.5'}>
+      <div className="flex items-baseline justify-between gap-2 text-[11px]">
+        <span className="font-semibold uppercase tracking-wide text-slate-400">
+          {label}
+        </span>
+        <span className="font-mono text-slate-200">
+          {value}/{max}
+          {shield > 0 && (
+            <span className="ml-1 text-sky-300">+{shield} escudo</span>
+          )}
+        </span>
+      </div>
+      <div
+        className={`relative w-full overflow-hidden rounded-full bg-slate-800 ${
+          compact ? 'h-1.5' : 'h-2.5'
+        }`}
+        role="meter"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={safeMax}
+        aria-valuenow={value}
+      >
+        <div
+          className={`h-full rounded-full transition-[width] duration-200 ${BAR_CLASSES[tone]}`}
+          style={{ width: `${ratio}%` }}
+        />
+      </div>
+      {note && <p className="text-[10px] text-slate-500">{note}</p>}
+    </div>
+  );
+}

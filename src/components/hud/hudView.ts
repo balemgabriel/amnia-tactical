@@ -1,0 +1,92 @@
+import type { Runa } from '@/data/runas';
+import type { PartyMemberSummary, PlayerStats } from '@/types/game';
+
+export interface HudCondition {
+  id: string;
+  label: string;
+  tone: 'danger' | 'warning' | 'info' | 'success';
+  hint: string;
+}
+
+/** Condições derivadas dos stats já existentes — nenhuma regra nova é criada aqui. */
+export function getPlayerConditions(player: PlayerStats): HudCondition[] {
+  const conditions: HudCondition[] = [];
+
+  if (player.arcaneHeat > player.arcaneLimit) {
+    conditions.push({
+      id: 'overcharge',
+      label: 'Sobrecarga',
+      tone: 'danger',
+      hint: `Limiar ${player.arcaneHeat}/${player.arcaneLimit}: testes físicos sofrem -2d6 e a Mácula foi disparada.`,
+    });
+  }
+  if (player.magicLocked) {
+    conditions.push({
+      id: 'suppressed',
+      label: 'Suprimido',
+      tone: 'info',
+      hint: 'Supressão ativa: sem magias até o próximo turno.',
+    });
+  }
+  if (player.exhausted) {
+    conditions.push({
+      id: 'exhausted',
+      label: 'Exausto',
+      tone: 'warning',
+      hint: 'Exausto: -1d6 em testes físicos.',
+    });
+  }
+  if (player.forcaBuffDice > 0) {
+    conditions.push({
+      id: 'strength',
+      label: `Força +${player.forcaBuffDice}d6`,
+      tone: 'success',
+      hint: 'Runa de Reforço ativa: bônus de dados em testes de Força.',
+    });
+  }
+
+  return conditions;
+}
+
+/** Enquanto o combate não emite `party`, o HUD mostra o jogador atual com segurança. */
+export function getPartyFallback(player: PlayerStats): PartyMemberSummary[] {
+  return [
+    {
+      id: 'player',
+      name: player.name,
+      pv: player.pv,
+      maxPv: player.maxPv,
+      shield: player.shield,
+      isActive: true,
+      conditions: getPlayerConditions(player).map((condition) => condition.label),
+      // TODO(assets): usar retrato real quando `portraitUrl` existir no snapshot.
+    },
+  ];
+}
+
+/** Alcance legível para o tooltip; o combate continua usando sua própria validação. */
+export function describeRuneRange(runa: Runa): string {
+  const alcance = runa.efeitos.find((efeito) => efeito.tipo === 'ALCANCE');
+  if (alcance?.tipo === 'ALCANCE') {
+    return `${alcance.distancia} m`;
+  }
+
+  const area = runa.efeitos.find((efeito) => efeito.tipo === 'AREA');
+  if (area?.tipo === 'AREA') {
+    return `Área de ${area.raio}m`;
+  }
+
+  if (runa.circulo === 'Reforço' || runa.nome === 'Cura') {
+    return 'Tile do conjurador';
+  }
+
+  return '3 tiles (combate)';
+}
+
+/** Resumo curto para o slot; o tooltip mostra `runa.descricao` completa. */
+export function describeRuneEffect(runa: Runa): string {
+  const firstSentence = runa.descricao.split('.')[0]?.trim() ?? runa.nome;
+  return firstSentence.length > 58
+    ? `${firstSentence.slice(0, 55)}…`
+    : firstSentence;
+}

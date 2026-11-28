@@ -1,0 +1,214 @@
+/**
+ * Catálogo estático das possibilidades publicadas em
+ * https://amnia-rpg-v2.vercel.app/codex#/regras-acoes-manobras
+ *
+ * Isto é dados puros: nenhuma regra de combate é executada aqui.
+ * `implementada` diferencia o que o Tactical já sabe fazer do que é apenas
+ * referência de regra para futuras implementações.
+ */
+
+export type AcaoComando =
+  | 'MOVE'
+  | 'BASIC_ATTACK'
+  | 'COMPLEX_ATTACK'
+  | 'SUPPRESS'
+  | 'STANDARD_REACTION';
+
+export type AcaoCategoria =
+  | 'Ações'
+  | 'Reações'
+  | 'Defensivas e utilitárias'
+  | 'Interação e perícias'
+  | 'Ofensivas'
+  | 'Modificadores de ataque'
+  | 'Manobras de save'
+  | 'Agarrão'
+  | 'Descanso'
+  | 'Já no Tactical';
+
+export interface AcaoManobra {
+  id: string;
+  nome: string;
+  categoria: AcaoCategoria;
+  custo: string;
+  teste?: string;
+  efeito: string;
+  implementada: boolean;
+  comando?: AcaoComando;
+}
+
+const codex = (
+  id: string,
+  nome: string,
+  categoria: AcaoCategoria,
+  custo: string,
+  efeito: string,
+  teste?: string,
+): AcaoManobra => ({
+  id,
+  nome,
+  categoria,
+  custo,
+  efeito,
+  ...(teste ? { teste } : {}),
+  implementada: false,
+});
+
+export const ACOES_MANOBRAS: AcaoManobra[] = [
+  // Já implementadas no Tactical (inclui as equivalências diretas do Codex).
+  {
+    id: 'tactical-mover',
+    nome: 'Mover',
+    categoria: 'Já no Tactical',
+    custo: '1 PA',
+    efeito: 'Cada PA move o personagem pelo valor de deslocamento da ficha (1 + DES no grid).',
+    implementada: true,
+    comando: 'MOVE',
+  },
+  {
+    id: 'tactical-ataque-basico',
+    nome: 'Ataque básico',
+    categoria: 'Já no Tactical',
+    custo: '1 PA',
+    efeito: 'Ataque corpo a corpo adjacente com repetição penalizada.',
+    implementada: true,
+    comando: 'BASIC_ATTACK',
+  },
+  {
+    id: 'tactical-ataque-complexo',
+    nome: 'Golpe complexo (Sísmico)',
+    categoria: 'Já no Tactical',
+    custo: '2 PA',
+    efeito: 'Ataque adjacente com dano ampliado pela Margem de Sucesso.',
+    implementada: true,
+    comando: 'COMPLEX_ATTACK',
+  },
+  {
+    id: 'tactical-supressao',
+    nome: 'Supressão',
+    categoria: 'Já no Tactical',
+    custo: '1 PA',
+    efeito: 'Recupera o Limiar em 2 + atributo-chave e bloqueia magias até o próximo turno.',
+    implementada: true,
+    comando: 'SUPPRESS',
+  },
+  {
+    id: 'tactical-reacao-padrao',
+    nome: 'Reação padrão (simplificada)',
+    categoria: 'Já no Tactical',
+    custo: '1 PA',
+    efeito: 'No prompt de reação, rola defesa e reduz o dano pelos sucessos obtidos.',
+    implementada: true,
+    comando: 'STANDARD_REACTION',
+  },
+
+  // Ações do Codex.
+  codex(
+    'acoes-menores',
+    'Ações menores',
+    'Ações',
+    '2 grátis / turno',
+    'Sacar, guardar item, abrir porta. Ações extras custam 1 PA.',
+  ),
+  {
+    ...codex(
+      'movimento-codex',
+      'Movimento (Codex)',
+      'Ações',
+      '1 PA',
+      'Deslocamento em grid = 1 + DES; no Teatro da Mente = 3 + DES metros.',
+    ),
+    implementada: true,
+    comando: 'MOVE',
+  },
+  {
+    ...codex(
+      'supressao-codex',
+      'Supressão (Codex)',
+      'Ações',
+      '1 PA',
+      'Recupera Limiar em 2 + atributo-chave; não lança magias neste turno.',
+    ),
+    implementada: true,
+    comando: 'SUPPRESS',
+  },
+
+  // Reações (fora da vez, uma por turno).
+  codex('aparar', 'Aparar', 'Reações', '1 PA', 'Cancela sucessos inimigos 1 a 1 e concede 1 RD no ataque.', '(DES ou FOR) + Luta/Armas vs. ataque'),
+  codex('ataque-oportunidade', 'Ataque de oportunidade', 'Reações', '1 PA', 'Um ataque normal quando o inimigo vira as costas ou faz ação vulnerável.'),
+  codex('contra-ataque', 'Contra-ataque', 'Reações', '1 PA', 'Se o teste for maior, causa dano igual à Margem de Sucesso.', 'Seu ataque vs. ataque inimigo'),
+  codex('pivo', 'Pivô', 'Reações', '1 PA', 'Move-se lateralmente; o atacante sofre -1d6 neste ataque.'),
+  codex('duelo-magia', 'Duelo de magia', 'Reações', '1 PA', 'Se vencer, anula a magia inimiga e acerta o conjurador.', 'Sua magia vs. magia inimiga'),
+  codex('proteger', 'Proteger', 'Reações', '1 PA', 'Intercepta ataque contra aliado adjacente e divide o dano.'),
+  codex('levantar-escudo', 'Levantar escudo', 'Reações', '1 PA', 'Dobra a RD do escudo contra este ataque.'),
+
+  // Manobras defensivas e utilitárias.
+  codex('recuar', 'Recuar', 'Defensivas e utilitárias', '1 PA', '-1d6 em ataques de oportunidade; +1 PA fica imune até seu turno.'),
+  codex('desvio', 'Desvio', 'Defensivas e utilitárias', '1 PA', '-1d6 no próximo ataque; +1 PA reduz todos os ataques até seu turno.'),
+  codex('esconder', 'Esconder', 'Defensivas e utilitárias', '1 PA', 'Fica oculto até atacar.', 'Furtividade + DES vs. Percepção + INT'),
+  codex('procurar', 'Procurar', 'Defensivas e utilitárias', '1 PA', 'Localiza criatura escondida.', 'Investigação + PER vs. Furtividade + DES'),
+  codex('finta', 'Finta', 'Defensivas e utilitárias', '1 PA', 'Próximo ataque contra o alvo ganha +1d6 e +1 dano.', 'Subterfúgio + CAR vs. Introspecção + INT'),
+  codex('intimidar', 'Intimidar', 'Defensivas e utilitárias', '1 PA', 'Alvo fica intimado enquanto você estiver visível.', 'Intimidação + FOR vs. CAR + VON'),
+  codex('provocar', 'Provocar', 'Defensivas e utilitárias', '1 PA', 'Alvo sofre -1d6 em ataques contra outros.', 'Intimidação + CAR vs. VON + INT'),
+
+  // Interação e perícias.
+  codex('analisar-criatura', 'Analisar criatura', 'Interação e perícias', '1 PA', 'Cada sucesso revela uma informação: defesa, habilidade ou atributo.', 'Natureza/Ocultismo/Religião, DC 4'),
+  codex('acalmar-animal', 'Acalmar animal', 'Interação e perícias', '1 PA', 'MoS 2+ prejudica; MoS 4+ encanta.', 'Animais + CAR vs. INT + VON'),
+  codex('investigar', 'Investigar', 'Interação e perícias', '1 PA', 'Encontra compartimentos, mecanismos ou objetos escondidos.', 'Investigação + INT, DC 3-5'),
+  codex('medicina', 'Medicina', 'Interação e perícias', '1 PA', 'Cura temporária, estabiliza sangramento ou ferimento grave.', 'Medicina + INT'),
+  codex('saltar', 'Saltar', 'Interação e perícias', '1 PA', 'Cada sucesso acima de 4 adiciona 1 metro ao salto.', 'FOR + Atletismo'),
+  codex('preparar-acao', 'Preparar ação', 'Interação e perícias', '1 PA', 'Gasta o PA agora e executa a ação como reação quando o gatilho ocorrer.'),
+
+  // Manobras ofensivas.
+  codex('desarmar', 'Desarmar', 'Ofensivas', '1 PA + ataque', 'O item cai; ajustes de tamanho e número de mãos modificam o teste.', 'Atletismo/Luta vs. Atletismo/Luta/Subterfúgio'),
+  codex('agarrar', 'Agarrar', 'Ofensivas', '1 PA', 'Alvo fica agarrado e com deslocamento zero.', 'Luta + FOR vs. ataque do alvo'),
+  codex('escapar', 'Escapar', 'Ofensivas', '1 PA', 'Tenta romper o agarrão.', 'Briga + FOR vs. agarrador'),
+  codex('empurrar', 'Empurrar', 'Ofensivas', '1 PA + ataque', 'MoS 2+ desequilibra; MoS 4+ derruba.', 'FOR + Atletismo vs. ataque do alvo'),
+  codex('investida', 'Investida', 'Ofensivas', '1 PA + ataque', 'Requer 2 espaços/3m de movimento: +1d6 no ataque e -1d6 na defesa.'),
+  codex('atropelar', 'Atropelar', 'Ofensivas', '1 PA + ataque', 'Tenta agarrar e derrubar no mesmo teste.', 'FOR + Atletismo vs. ataque do alvo'),
+
+  // Modificadores (acumuláveis, 1 PA cada).
+  codex('ataque-pesado', 'Ataque pesado', 'Modificadores de ataque', '1 PA', '+1 de dano base.'),
+  codex('estender', 'Estender', 'Modificadores de ataque', '1 PA', 'Mais alcance sem sofrer oportunidade; -1 de dano.'),
+  codex('varrer', 'Varrer', 'Modificadores de ataque', '1 PA', 'Atinge vários alvos; -1 de dano por alvo extra.'),
+  codex('mirar', 'Mirar', 'Modificadores de ataque', '1 PA', '+1d6 no próximo ataque à distância (máximo 2 usos).'),
+
+  // Manobras de save (quando o ataque acerta).
+  codex('expor', 'Expor', 'Manobras de save', '1 PA', 'Alvo recebe +1d6 em ataques contra ele até seu próximo turno.'),
+  codex('atingir-tendoes', 'Atingir tendões', 'Manobras de save', '1 PA', 'Alvo fica lento: mover custa +1 PA.'),
+  codex('impedir', 'Impedir', 'Manobras de save', '1 PA', 'Alvo fica impedido (-1d6 em ataques).'),
+  codex('derrubar', 'Derrubar', 'Manobras de save', '1 PA', 'Alvo cai e fica prostrado.'),
+
+  // Agarrão (exige estar agarrando).
+  codex('escudo-humano', 'Escudo humano', 'Agarrão', '2 PA + reação', 'O alvo agarrado recebe o ataque no seu lugar.'),
+  codex('restringir', 'Restringir', 'Agarrão', '2 PA', 'Alvo sofre -1d6 em ataques e ataques contra ele ganham +1d6.'),
+  codex('colidir', 'Colidir', 'Agarrão', '1 PA', 'Dano = FOR + 2, ignorando RD.', 'FOR + Atletismo vs. ataque do alvo'),
+  codex('arremessar', 'Arremessar', 'Agarrão', '1 PA', 'Joga o alvo longe conforme a diferença de sucessos.', 'FOR + Atletismo vs. ataque do alvo'),
+
+  // Descanso (fora de combate; PD em vez de PA).
+  codex('descanso-estudar', 'Estudar', 'Descanso', '1 PD', '+1 em uma perícia até o próximo descanso.'),
+  codex('descanso-aquecimento', 'Aquecimento', 'Descanso', '1 PD', '+1 em testes físicos.'),
+  codex('descanso-descansar', 'Descansar', 'Descanso', '1 PD', 'Recupera 6 PV.'),
+  codex('descanso-meditacao', 'Meditação', 'Descanso', '1 PD', '+5 na defesa mental até o próximo descanso.'),
+  codex('descanso-ritual', 'Preparar ritual', 'Descanso', '1 PD', 'Vantagem em um tipo de ocultismo ou religião.'),
+  codex('descanso-curar', 'Curar ferimentos', 'Descanso', '2 PD', 'Teste de Medicina + INT, DC 2: cura 4 PV + 2 por sucesso extra.'),
+  codex('descanso-afiar', 'Afiar arma', 'Descanso', '2 PD', '+1 de dano base da arma corpo a corpo.'),
+  codex('descanso-limpar', 'Limpar arma', 'Descanso', '2 PD', '+2 na rolagem da arma.'),
+  codex('descanso-refeicao', 'Preparar refeição', 'Descanso', '2 PD', 'Reduz estresse e dá vantagem física por uma cena.'),
+  codex('descanso-bebida', 'Preparar bebida', 'Descanso', '2 PD', 'Recupera metade do Ímpeto.'),
+  codex('descanso-pesquisa', 'Pesquisa', 'Descanso', '2 PD', '+2 dados em testes de um conhecimento.'),
+  codex('descanso-meditacao-limpa', 'Meditação (limpar)', 'Descanso', '2 PD', 'Remove uma condição mental ou Mácula Arcana.'),
+];
+
+export const ACOES_CATEGORIAS: AcaoCategoria[] = [
+  'Já no Tactical',
+  'Ações',
+  'Reações',
+  'Defensivas e utilitárias',
+  'Interação e perícias',
+  'Ofensivas',
+  'Modificadores de ataque',
+  'Manobras de save',
+  'Agarrão',
+  'Descanso',
+];

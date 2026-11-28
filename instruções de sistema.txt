@@ -1,0 +1,97 @@
+=== SISTEMA DE AÇÕES ===
+- Cada personagem tem 4 PA (Pontos de Ação) por turno
+- PA NÃO acumulam entre turnos (resetam a 4 no início do turno)
+- Ações básicas custam 1 PA: mover 1 tile, ataque básico, usar magia
+- Ações complexas podem custar 2+ PA
+- Inimigos podem ter 1-4 PA dependendo do tipo (capanga=1, elite=4)
+
+=== REAÇÕES (ações fora do turno) ===
+- Reação Padrão: custa 1 PA, precisa ter PA disponível
+- Reação Desesperada: pode fazer com 0 PA, mas sofre penalidade 
+  (1 dano OU condição Exausto OU avança Relógio do inimigo)
+- Incentiva jogadores a guardar 1 PA como "reserva defensiva"
+
+=== PENALIDADE DE AÇÕES REPETIDAS ===
+- 1ª ação do tipo: normal
+- 2ª ação do mesmo tipo: -1d6 nos dados
+- 3ª ação do mesmo tipo: -2d6
+- 4ª ação do mesmo tipo: -3d6
+- Incentiva variedade de ações
+
+=== RESOLUÇÃO DE AÇÕES (MoS - Margem de Sucesso) ===
+- Sistema de dice stacking com d6
+- Jogador rola Xd6 (atributo + bônus)
+- Cada 6 no dado = 1 sucesso
+- MoS = sucessos obtidos - dificuldade do alvo
+- MoS negativa = falha
+- MoS 0 = sucesso parcial
+- MoS 1-2 = sucesso básico
+- MoS 3+ = sucesso forte/crítico
+- MoS também determina DANO causado em inimigos
+
+=== SISTEMA DE MAGIA ===
+PM (Pontos de Mana):
+- Recuperados no início do turno (ex: 5 PM)
+- Cada magia custa X PM
+- NÃO acumulam entre turnos
+
+Limiar Arcano (barra de calor):
+- Cada PM gasto aumenta o Limiar em +1
+- Limiar NÃO reseta automaticamente entre turnos
+- Cada personagem tem Limiar Máximo (ex: 7)
+- Só resfria com Ação de Supressão
+
+Sobrecarga Arcana:
+- Ativada quando Limiar > Limiar Máximo
+- Jogador CONTINUA podendo usar magias
+- Mas cada magia pode ativar MÁCULA
+
+Mácula (consequência):
+- Cada magia tem Dificuldade de Mácula (ex: DIF 5)
+- Jogador rola dados de resistência (geralmente 2d6 em Sobrecarga)
+- Se falhar: dano = Dificuldade - sucessos obtidos
+- Exemplo: DIF 5, rola 2d6 e tira 1 sucesso → sofre 4 de dano
+
+Ação de Supressão:
+- Custa 1 PA
+- Zera PM e resfria Limiar para 0
+- Jogador não pode usar magias até próximo turno
+- Dilema tático: suprimir agora (seguro) ou arriscar Mácula
+
+=== INIMIGOS ===
+- Capanga: morre com qualquer MoS > 0
+- Padrão: tem 2-3 Ferimentos Estruturais
+- Elite: tem 4-5 Ferimentos Estruturais + RD (Redução de Dano)
+- Chefe: tem Relógio de Catástrofe (timer de 8-10 passos)
+- RD reduz a MoS efetiva: MoS Efetiva = MoS Bruta - RD
+
+=== RELÓGIO DE CATÁSTROFE ===
+- Timer visual (ex: 10 passos)
+- Avança automaticamente X passos por turno
+- Se chegar no máximo: ataque devastador do chefe
+- Jogadores podem gastar PA em "Ações de Intervenção" para remover passos
+- Falhar em Intervenção = Relógio avança mais
+
+=== CONDIÇÕES ===
+Estados aplicáveis a personagens:
+- Sobrecarregado (-2 dados em testes físicos)
+- Sangrando (perde PV por turno)
+- Exausto (penalidade até próximo turno)
+- Atordoado, Queimando, Controlado, etc.
+
+=== PRIORIDADES DE IMPLEMENTAÇÃO ===
+1. Grid isométrico 10x10 com clique para mover
+2. Sistema de turnos (jogador 4 PA → inimigo X PA)
+3. Rolagem de dados d6 e cálculo de MoS
+4. Stats: PV, PM, Limiar com UI visual
+5. Sistema de magias via JSON (tags: DANO, AREA, CONDICAO, etc.)
+6. Sobrecarga Arcana e Mácula automáticas
+7. Relógio de Catástrofe visual
+8. Condições aplicáveis
+
+=== TECNOLOGIA ===
+- Phaser 3.80
+- TypeScript
+- Next.js 14 (App Router)
+- Tailwind CSS
+- Rodar no Vercel

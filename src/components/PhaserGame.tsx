@@ -1,0 +1,93 @@
+'use client';
+
+import type Phaser from 'phaser';
+import { useEffect, useRef } from 'react';
+
+import { useGameStore } from '@/state/gameStore';
+import type { GameCommands } from '@/types/game';
+
+/** Mantido como alias para compatibilidade com imports antigos. */
+export type GameController = GameCommands;
+
+/**
+ * Ponte React ↔ Phaser. Ela não conhece componentes do HUD:
+ * apenas publica snapshots no store e registra os comandos da cena.
+ */
+export function PhaserGame() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { publishState, registerCommands } = useGameStore();
+  const publishStateRef = useRef(publishState);
+  const registerCommandsRef = useRef(registerCommands);
+
+  publishStateRef.current = publishState;
+  registerCommandsRef.current = registerCommands;
+
+  useEffect(() => {
+    let isCancelled = false;
+    let game: Phaser.Game | null = null;
+
+    async function initPhaser() {
+      const phaserModule = await import('phaser');
+      // Phaser 3.80 publica exports nomeados no bundle ESM; alguns bundlers
+      // entregam um `default` via interop. Suporta os dois sem mudar regras.
+      const PhaserLib =
+        (phaserModule as { default?: typeof import('phaser') }).default ??
+        phaserModule;
+      const { BootScene } = await import('@/game/BootScene');
+      const { TacticalScene } = await import('@/game/TacticalScene');
+
+      if (isCancelled || !containerRef.current) return;
+
+      const bootScene = new BootScene();
+      const tacticalScene = new TacticalScene((nextState) => {
+        publishStateRef.current(nextState);
+      });
+
+      game = new PhaserLib.Game({
+        type: PhaserLib.AUTO,
+        parent: containerRef.current,
+        width: 860,
+        height: 540,
+        backgroundColor: '#020617',
+        pixelArt: true,
+        scale: {
+          mode: PhaserLib.Scale.FIT,
+          autoCenter: PhaserLib.Scale.CENTER_BOTH,
+        },
+        scene: [bootScene, tacticalScene],
+      });
+
+      registerCommandsRef.current({
+        setActionMode: (mode) => tacticalScene.setActionMode(mode),
+        selectRuna: (runaId) => tacticalScene.selectRuna(runaId),
+        selectAbility: (abilityId) => tacticalScene.selectAbility(abilityId),
+        setRuneInvestment: (runaId, pm) =>
+          tacticalScene.setRuneInvestment(runaId, pm),
+        clearAbility: () => tacticalScene.clearAbility(),
+        endTurn: () => tacticalScene.endPlayerTurn(),
+        suppress: () => tacticalScene.suppress(),
+        intervene: () => tacticalScene.intervene(),
+        resolveReaction: (type, penalty) =>
+          tacticalScene.resolveReaction(type, penalty),
+        resetBattle: () => tacticalScene.resetBattle(),
+        applyImportedCharacter: (loadout) =>
+          tacticalScene.applyImportedCharacter(loadout),
+      });
+    }
+
+    initPhaser();
+
+    return () => {
+      isCancelled = true;
+      game?.destroy(true);
+      game = null;
+    };
+  }, []);
+
+  return (
+    <div
+      ref={containerRef}
+      className="aspect-[860/540] w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-950 shadow-2xl"
+    />
+  );
+}
