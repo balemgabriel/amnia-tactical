@@ -96,7 +96,8 @@ const DEFAULT_PLAYER_STATS: PlayerStats = {
   arcaneHeat: 0,
   arcaneLimit: 7,
   magicLocked: false,
-  sp: 2,
+  impetus: 2,
+  maxImpetus: 2,
   attribute: 4,
   destreza: 2,
   attackBonus: 2,
@@ -202,8 +203,6 @@ export class TacticalScene extends Phaser.Scene {
   private initiativeEntries: InitiativeEntry[] = [];
   private activeInitiativeId: string | null = null;
   private initiativeRound = 1;
-  /** 1 SP gasta no próximo ataque para ignorar resilience. */
-  private pierceResilience = false;
   /** Called shot ativo; o bônus só vale contra inimigo com esse ponto fraco. */
   private calledShot: WeakPoint | null = null;
   private pendingReactionCtx: PendingReactionContext | null = null;
@@ -302,7 +301,6 @@ export class TacticalScene extends Phaser.Scene {
     this.initiativeRound = 1;
     this.turnNumber = 1;
     this.activeInitiativeId = null;
-    this.pierceResilience = false;
     this.calledShot = null;
     this.pendingReactionCtx = null;
     this.reactionAvailable = true;
@@ -674,23 +672,6 @@ export class TacticalScene extends Phaser.Scene {
     this.advanceInitiative();
   }
 
-  /** Alterna o gasto de 1 SP para ignorar resilience no próximo ataque. */
-  public togglePierceResilience() {
-    if (this.phase !== 'PLAYER_TURN') return;
-    if (!this.pierceResilience && this.player.stats.sp <= 0) {
-      this.addLog('SP insuficiente para ignorar resilience.', 'error');
-    } else {
-      this.pierceResilience = !this.pierceResilience;
-      this.addLog(
-        this.pierceResilience
-          ? '1 SP reservado: próximo ataque ignora resilience.'
-          : 'Gasto de SP cancelado.',
-        'player',
-      );
-    }
-    this.emitUIState();
-  }
-
   /** Escolhe o ponto fraco para called shots de ataques físicos. */
   public selectWeakPoint(point: WeakPoint | null) {
     if (this.phase !== 'PLAYER_TURN') return;
@@ -774,7 +755,6 @@ export class TacticalScene extends Phaser.Scene {
     this.player.stats.pm = this.player.stats.maxPm;
     this.player.stats.magicLocked = false;
     this.reactionAvailable = true;
-    this.pierceResilience = false;
     this.contextTarget = null;
 
     this.addLog(
@@ -1796,14 +1776,6 @@ export class TacticalScene extends Phaser.Scene {
           ? 'CONTUNDENTE'
           : 'CORTE';
 
-    let spentSp = false;
-    if (this.pierceResilience && this.player.stats.sp > 0) {
-      this.player.stats.sp -= 1;
-      spentSp = true;
-      this.pierceResilience = false;
-      this.addLog('1 SP gasto: resilience ignorada neste ataque.', 'player');
-    }
-
     const { state: nextState, resolution } = applyAttackToEnemy(state, {
       mos: roll.mos,
       weaponDamage,
@@ -1812,7 +1784,6 @@ export class TacticalScene extends Phaser.Scene {
       tier: state.tier,
       flags: state.flags,
       resilienceActive: hasResilience(state),
-      spentSpToIgnoreResilience: spentSp,
       soulShieldTargetId:
         state.flags.soulShield && !state.defeated
           ? this.findAdjacentMookId(target)
@@ -2467,7 +2438,6 @@ export class TacticalScene extends Phaser.Scene {
       movementTilesPerPa: this.movementTilesPerPa,
       suppressionRecovery: this.suppressionRecovery,
       player: { ...this.player.stats },
-      pierceResilience: this.pierceResilience,
       calledShot: this.calledShot,
       enemies: this.enemies.map((e) => ({ ...e.stats })),
       initiative: this.initiativeEntries.map((entry) => ({

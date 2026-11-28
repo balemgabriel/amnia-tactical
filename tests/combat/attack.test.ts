@@ -105,27 +105,18 @@ describe('pipeline de ataque (9 etapas)', () => {
     expect(blunt.steps.some((step) => step.includes('contundente x2'))).toBe(true);
   });
 
-  it('5/9: resilience divide por 2 (mínimo 1) e 1 SP mantém o dano integral', () => {
+  it('5/9: resilience divide por 2 (mínimo 1)', () => {
     const state = makeState({ flags: { resilience: true } });
     const normal = resolveAttack(paramsFor(state, { mos: 6, weaponDamage: 3 }));
-    const pierced = resolveAttack(
-      paramsFor(state, {
-        mos: 6,
-        weaponDamage: 3,
-        resilienceActive: true,
-        spentSpToIgnoreResilience: true,
-      }),
-    );
     const minimum = resolveAttack(
       paramsFor(state, { mos: 1, weaponDamage: 0, resilienceActive: true }),
     );
 
     expect(normal.rawDamage).toBe(9);
     expect(normal.finalDamage).toBe(4);
-    expect(pierced.finalDamage).toBe(9);
     expect(minimum.rawDamage).toBe(1);
     expect(minimum.finalDamage).toBe(1);
-    expect(pierced.steps.some((step) => step.includes('1 SP'))).toBe(true);
+    expect(normal.steps.some((step) => step.includes('Resilience'))).toBe(true);
   });
 
   it('6/9: conversão em segmentos é configurável', () => {

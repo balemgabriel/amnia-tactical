@@ -79,8 +79,9 @@ export interface PlayerStats {
   arcaneHeat: number;      // Limiar Arcano atual (aumenta +1 por PM gasto)
   arcaneLimit: number;     // Limiar Máximo (ex: 7)
   magicLocked: boolean;    // Supressão: sem magias até o próximo turno
-  /** Pontos de Sujeito usados para ignorar resilience (1 SP por ataque). */
-  sp: number;
+  /** Pontos de Ímpeto: recurso próprio, exibido como barra vermelha. */
+  impetus: number;
+  maxImpetus: number;
   attribute: number;
   /** DES pura da ficha; define o deslocamento em grid: 1 + DES espaços por PA. */
   destreza: number;
@@ -182,8 +183,6 @@ export interface GameCommands {
   endTurn: () => void;
   suppress: () => void;
   intervene: () => void;
-  /** Alterna o gasto de 1 SP para ignorar resilience no próximo ataque. */
-  togglePierceResilience: () => void;
   /** Called shot contra pontos fracos (apenas ataques de jogadores). */
   selectWeakPoint: (point: WeakPoint | null) => void;
   resolveReaction: (type: ReactionType) => void;
@@ -213,8 +212,6 @@ export interface GameUIState {
   movementTilesPerPa: number;
   suppressionRecovery: number;
   player: PlayerStats;
-  /** 1 SP será gasto no próximo ataque para ignorar resilience. */
-  pierceResilience: boolean;
   /** Ponto fraco escolhido para called shots; null = ataque normal. */
   calledShot: WeakPoint | null;
   // TODO(game): o combate ainda não emite party; o HUD usa fallback com 1 membro.

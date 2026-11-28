@@ -200,8 +200,6 @@ export interface AttackParams {
   flags: EnemyFlags;
   /** Resilience efetiva do estado atual do inimigo. */
   resilienceActive: boolean;
-  /** 1 SP gasta para ignorar resilience neste ataque. */
-  spentSpToIgnoreResilience?: boolean;
   /** Id do mook adjacente calculado pela cena/grid para soul shield. */
   soulShieldTargetId?: string;
   /** Fator padrão: 1 segmento por ponto de dano. */

@@ -103,15 +103,10 @@ export function resolveAttack(params: AttackParams): AttackResolution {
     } = ${rawDamage}.`,
   );
 
-  const pierced = params.spentSpToIgnoreResilience === true;
   let finalDamage = rawDamage;
   if (params.resilienceActive && rawDamage > 0) {
-    finalDamage = pierced ? rawDamage : Math.max(1, Math.floor(rawDamage / 2));
-    steps.push(
-      pierced
-        ? '5/9 Resilience ignorada com 1 SP: dano integral.'
-        : `5/9 Resilience: ${rawDamage} → ${finalDamage}.`,
-    );
+    finalDamage = Math.max(1, Math.floor(rawDamage / 2));
+    steps.push(`5/9 Resilience: ${rawDamage} → ${finalDamage}.`);
   } else {
     steps.push('5/9 Sem resilience ativa: dano integral.');
   }
