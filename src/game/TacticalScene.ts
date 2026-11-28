@@ -4,6 +4,11 @@ import { RUNAS_DATABASE, type Runa } from '@/data/runas';
 import { EXAMPLE_ENEMIES } from '@/data/enemies';
 import { TEXTURE_KEYS } from '@/game/assets';
 import {
+  availableEnemySecrets,
+  describeEnemySecret,
+  nextEnemySecret,
+} from '@/game/combat/analysis';
+import {
   applyAttackToEnemy,
   cloneEnemyState,
   createEnemyState,
@@ -47,7 +52,9 @@ import {
 } from '@/game/pathfinding';
 import type {
   ActionMode,
+  BoardContextTarget,
   CombatLogEntry,
+  EnemySecretKind,
   DiceRollDisplay,
   DiceRollResult,
   EnemyStats,
@@ -206,6 +213,10 @@ export class TacticalScene extends Phaser.Scene {
 
   private hoveredTile: GridPos | null = null;
   private reachableTiles = new Map<string, number>();
+  /** Card do botão direito; posição em proporção do canvas para o HUD. */
+  private contextTarget: BoardContextTarget | null = null;
+  /** Informações secretas já reveladas por "Analisar criatura". */
+  private revealedSecrets = new Map<string, EnemySecretKind[]>();
 
   private logs: CombatLogEntry[] = [];
   private logCounter = 1;
@@ -225,6 +236,8 @@ export class TacticalScene extends Phaser.Scene {
   create() {
     this.isDestroyed = false;
     this.origin = { x: this.scale.width / 2, y: 120 };
+    // O botão direito abre o card do HUD em vez do menu nativo do navegador.
+    this.input.mouse?.disableContextMenu();
 
     this.highlightGraphics = this.add.graphics().setDepth(4);
     this.pathGraphics = this.add.graphics().setDepth(5);
@@ -295,6 +308,8 @@ export class TacticalScene extends Phaser.Scene {
     this.reactionAvailable = true;
     this.reactionSeq = 0;
     this.hoveredTile = null;
+    this.contextTarget = null;
+    this.revealedSecrets.clear();
     this.logs = [];
 
     const baseStats = this.importedLoadout?.stats ?? DEFAULT_PLAYER_STATS;
@@ -655,6 +670,7 @@ export class TacticalScene extends Phaser.Scene {
 
   public endPlayerTurn() {
     if (this.phase !== 'PLAYER_TURN') return;
+    this.contextTarget = null;
     this.advanceInitiative();
   }
 
@@ -759,6 +775,7 @@ export class TacticalScene extends Phaser.Scene {
     this.player.stats.magicLocked = false;
     this.reactionAvailable = true;
     this.pierceResilience = false;
+    this.contextTarget = null;
 
     this.addLog(
       `--- Turno #${this.initiativeRound} | ${this.player.stats.maxPa} PA e PM restaurados (não acumulam). Limiar Arcano permanece em ${this.player.stats.arcaneHeat}. ---`,
@@ -816,6 +833,112 @@ export class TacticalScene extends Phaser.Scene {
     }
 
     this.emitUIState();
+  }
+
+  /** Fecha o card do botão direito sem alterar nenhuma ação do combate. */
+  public closeContextMenu() {
+    if (!this.contextTarget) return;
+    this.contextTarget = null;
+    this.emitUIState();
+  }
+
+  /** Ataque básico imediato a partir do card de contexto. */
+  public attackEnemy(enemyId: string) {
+    if (this.phase !== 'PLAYER_TURN') return;
+    const target = this.findAliveEnemyById(enemyId);
+    this.contextTarget = null;
+    if (!target) {
+      this.addLog('Alvo indisponível para ataque.', 'error');
+      this.emitUIState();
+      return;
+    }
+    this.actionMode = 'BASIC_ATTACK';
+    this.tryPlayerBasicAttack(target);
+    this.emitUIState();
+  }
+
+  /**
+   * Analisar criatura: 1 PA e um teste simples (1 sucesso = acerto).
+   * Cada acerto revela uma informação ainda desconhecida da criatura.
+   */
+  public analyzeEnemy(enemyId: string) {
+    if (this.phase !== 'PLAYER_TURN' || this.player.stats.pa < 1) return;
+    const target = this.enemies.find((enemy) => enemy.stats.id === enemyId);
+    this.contextTarget = null;
+    if (!target) {
+      this.addLog('Alvo indisponível para análise.', 'error');
+      this.emitUIState();
+      return;
+    }
+
+    this.player.stats.pa -= 1;
+    const skillDice =
+      this.importedLoadout?.skills['arcanismo'] ??
+      this.importedLoadout?.skills['ocultismo'] ??
+      this.importedLoadout?.skills['religiao'] ??
+      0;
+    const roll = rollDicePool({
+      baseDice: this.player.stats.attribute + this.player.stats.magicBonus + skillDice,
+      difficulty: 1,
+      repeatPenalty: getRepeatPenaltyDice(this.actionCounts.RUNA),
+      exhaustedPenalty: this.player.stats.exhausted ? 1 : 0,
+    });
+
+    if (roll.mos < 0) {
+      this.addLog(
+        `Análise de ${target.stats.name} falhou (MoS ${roll.mos}). Nenhuma informação revelada.`,
+        'error',
+        roll,
+      );
+      this.showDiceRoll({
+        label: 'Analisar criatura',
+        attackerName: this.player.stats.name,
+        attackerRoll: roll,
+        defenderName: target.stats.name,
+        defenderRoll: null,
+        result: `Falha • MoS ${roll.mos}`,
+        tone: 'error',
+      });
+      return;
+    }
+
+    const known = this.revealedSecrets.get(enemyId) ?? [];
+    const secret = nextEnemySecret(target.stats, known);
+    if (!secret) {
+      this.addLog(
+        `Análise de ${target.stats.name} concluída: todas as informações disponíveis já foram reveladas.`,
+        'player',
+        roll,
+      );
+      this.showDiceRoll({
+        label: 'Analisar criatura',
+        attackerName: this.player.stats.name,
+        attackerRoll: roll,
+        defenderName: target.stats.name,
+        defenderRoll: null,
+        result: 'Nenhuma nova informação',
+        tone: 'player',
+      });
+      return;
+    }
+
+    const available = availableEnemySecrets(target.stats);
+    this.revealedSecrets.set(enemyId, [...known, secret]);
+    const detail = describeEnemySecret(target.stats, secret);
+    this.addLog(
+      `Análise revelou sobre ${target.stats.name}: ${detail}.`,
+      'player',
+      roll,
+    );
+    this.showDiceRoll({
+      label: 'Analisar criatura',
+      attackerName: this.player.stats.name,
+      attackerRoll: roll,
+      defenderName: target.stats.name,
+      defenderRoll: null,
+      result: `Revelado (${known.length + 1}/${available.length}) • ${detail}`,
+      tone: 'player',
+    });
   }
 
   /** Uma reação grátis por turno; as opções dependem do gatilho e do personagem. */
@@ -1253,6 +1376,28 @@ export class TacticalScene extends Phaser.Scene {
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.phase !== 'PLAYER_TURN') return;
       const tile = isoToGrid(pointer.worldX, pointer.worldY, this.origin);
+
+      if (pointer.rightButtonDown() || pointer.button === 2) {
+        if (!tile) {
+          this.closeContextMenu();
+          return;
+        }
+        const enemy = this.findAliveEnemyAt(tile);
+        this.contextTarget = {
+          tile: { ...tile },
+          enemyId: enemy?.stats.id ?? null,
+          xRatio: Phaser.Math.Clamp(pointer.worldX / this.scale.width, 0, 1),
+          yRatio: Phaser.Math.Clamp(pointer.worldY / this.scale.height, 0, 1),
+        };
+        this.emitUIState();
+        return;
+      }
+
+      // Clique esquerdo fecha o card antes de executar qualquer ação no tile.
+      if (this.contextTarget) {
+        this.contextTarget = null;
+        this.emitUIState();
+      }
       if (!tile) return;
       this.handleTileClick(tile);
     });
@@ -2051,6 +2196,10 @@ export class TacticalScene extends Phaser.Scene {
     );
   }
 
+  private findAliveEnemyById(enemyId: string): EnemyEntity | undefined {
+    return this.getAliveEnemies().find((enemy) => enemy.stats.id === enemyId);
+  }
+
   private getObstaclesFor(movingUnitPos: GridPos): GridObstacles {
     const occupiedKeys = new Set<string>();
     if (
@@ -2334,6 +2483,13 @@ export class TacticalScene extends Phaser.Scene {
       diceRoll: this.diceRoll,
       hoveredTile: this.hoveredTile ? { ...this.hoveredTile } : null,
       hoveredCost,
+      contextTarget: this.contextTarget ? { ...this.contextTarget } : null,
+      revealedSecrets: Object.fromEntries(
+        [...this.revealedSecrets.entries()].map(([id, secrets]) => [
+          id,
+          [...secrets],
+        ]),
+      ),
       logs: [...this.logs],
     });
   }

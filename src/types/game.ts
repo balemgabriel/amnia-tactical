@@ -56,6 +56,17 @@ export interface GridPos {
   row: number;
 }
 
+/** Informações que "Analisar criatura" pode revelar sobre um inimigo. */
+export type EnemySecretKind = 'RESISTANCE' | 'WEAKNESS' | 'SPECIAL_ATTACK';
+
+/** Alvo do clique direito no tabuleiro, em coordenadas relativas ao canvas. */
+export interface BoardContextTarget {
+  tile: GridPos;
+  enemyId: string | null;
+  xRatio: number;
+  yRatio: number;
+}
+
 export interface PlayerStats {
   name: string;
   pv: number;
@@ -176,6 +187,11 @@ export interface GameCommands {
   /** Called shot contra pontos fracos (apenas ataques de jogadores). */
   selectWeakPoint: (point: WeakPoint | null) => void;
   resolveReaction: (type: ReactionType) => void;
+  /** Menu de contexto: ataque básico imediato contra a criatura apontada. */
+  attackEnemy: (enemyId: string) => void;
+  /** Analisar criatura: 1 PA, um acerto revela uma informação secreta. */
+  analyzeEnemy: (enemyId: string) => void;
+  closeContextMenu: () => void;
   resetBattle: () => void;
   applyImportedCharacter: (loadout: ImportedCharacterLoadout) => void;
   // TODO(game): implementar quando existir grupo com múltiplos personagens.
@@ -216,5 +232,9 @@ export interface GameUIState {
   diceRoll: DiceRollDisplay | null;
   hoveredTile: GridPos | null;
   hoveredCost: number | null;
+  /** Card aberto pelo botão direito; null quando não há alvo selecionado. */
+  contextTarget: BoardContextTarget | null;
+  /** Segredos já revelados por análise, indexados por id de inimigo. */
+  revealedSecrets: Record<string, EnemySecretKind[]>;
   logs: CombatLogEntry[];
 }

@@ -70,6 +70,9 @@ export function PhaserGame() {
         togglePierceResilience: () => tacticalScene.togglePierceResilience(),
         selectWeakPoint: (point) => tacticalScene.selectWeakPoint(point),
         resolveReaction: (type) => tacticalScene.resolveReaction(type),
+        attackEnemy: (enemyId) => tacticalScene.attackEnemy(enemyId),
+        analyzeEnemy: (enemyId) => tacticalScene.analyzeEnemy(enemyId),
+        closeContextMenu: () => tacticalScene.closeContextMenu(),
         resetBattle: () => tacticalScene.resetBattle(),
         applyImportedCharacter: (loadout) =>
           tacticalScene.applyImportedCharacter(loadout),

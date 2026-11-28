@@ -21,20 +21,28 @@ export function HudPaTracker({
   const preview = previewCost ?? hoveredCost;
   const previewedPa = preview === null ? pa : Math.max(0, pa - preview);
   const safeMax = Math.max(1, maxPa);
+  const previewText =
+    previewCost !== null
+      ? `Prévia: -${previewCost} PA`
+      : hoveredCost !== null
+        ? `Mover até o cursor: ${hoveredCost} PA (até ${tilesPerPa} espaços/PA)`
+        : `Mover: 1 PA = até ${tilesPerPa} espaços • repita sem penalidade`;
 
   return (
-    <div className="flex min-w-[9.5rem] flex-col gap-1.5">
+    // Largura fixa: a prévia no hover não pode redimensionar a coluna do grid,
+    // senão as ações ao lado “pulam” quando o tooltip aparece.
+    <div className="flex w-48 shrink-0 flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
           Pontos de Ação
         </span>
-        <span className="font-mono text-sm font-bold text-amber-300">
+        <span className="font-mono text-sm font-bold text-emerald-300">
           {pa}/{maxPa}
         </span>
       </div>
 
       <div
-        className="flex gap-1.5"
+        className="flex items-center gap-2"
         role="meter"
         aria-label="Pontos de Ação"
         aria-valuemin={0}
@@ -47,27 +55,25 @@ export function HudPaTracker({
           return (
             <span
               key={index}
-              className={`h-7 w-7 rounded-md border text-center text-[11px] font-bold leading-6 transition-colors ${
+              className={`h-3.5 w-3.5 rounded-full border transition-colors ${
                 filled
-                  ? 'border-amber-300/60 bg-amber-400 text-slate-950'
+                  ? 'border-emerald-300 bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.55)]'
                   : spending
-                    ? 'border-rose-400/70 bg-rose-500/20 text-rose-300'
-                    : 'border-slate-700 bg-slate-800 text-slate-600'
+                    ? 'border-rose-400 bg-rose-500/40'
+                    : 'border-slate-600 bg-slate-700'
               }`}
               aria-hidden="true"
-            >
-              {index + 1}
-            </span>
+            />
           );
         })}
       </div>
 
-      <p className="min-h-4 text-[10px] text-slate-500" aria-live="polite">
-        {previewCost !== null
-          ? `Prévia: -${previewCost} PA`
-          : hoveredCost !== null
-            ? `Mover até o cursor: ${hoveredCost} PA (até ${tilesPerPa} espaços/PA, sem penalidade)`
-            : `Mover: 1 PA = até ${tilesPerPa} espaços • repita sem penalidade`}
+      <p
+        className="h-4 truncate text-[10px] text-slate-500"
+        title={previewText}
+        aria-live="polite"
+      >
+        {previewText}
       </p>
     </div>
   );

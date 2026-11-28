@@ -7,11 +7,11 @@ import { useGameCommands, useGameState } from '@/state/gameStore';
 import { activateHudAbility, buildAbilities } from './abilityCatalog';
 import { HudActionBar } from './HudActionBar';
 import { HudActionsManobrasPanel } from './HudActionsManobrasPanel';
+import { HudBoardSidePanel } from './HudBoardSidePanel';
+import { HudContextMenu } from './HudContextMenu';
 import { HudDiceRollOverlay } from './HudDiceRollOverlay';
-import { HudEnemiesPanel } from './HudEnemiesPanel';
 import { HudInitiativeStrip } from './HudInitiativeStrip';
 import { HudLogPanel } from './HudLogPanel';
-import { HudPartyPanel } from './HudPartyPanel';
 import { HudReactionPrompt } from './HudReactionPrompt';
 import { HudRuneCard } from './HudRuneCard';
 import { HudTopBar } from './HudTopBar';
@@ -57,6 +57,12 @@ export function HudRoot({ children }: HudRootProps) {
         return;
       }
 
+      if (event.key === 'Escape' && state?.contextTarget && commands) {
+        event.preventDefault();
+        commands.closeContextMenu();
+        return;
+      }
+
       if (event.key === 'Escape' && state?.activeAbilityId && commands) {
         event.preventDefault();
         commands.clearAbility();
@@ -87,6 +93,12 @@ export function HudRoot({ children }: HudRootProps) {
           <div className="relative min-w-0">
             {children}
             <HudInitiativeStrip />
+            <HudBoardSidePanel />
+            {state?.contextTarget && (
+              <HudContextMenu
+                key={`${state.contextTarget.tile.col}:${state.contextTarget.tile.row}:${state.contextTarget.enemyId ?? ''}`}
+              />
+            )}
             <HudDiceRollOverlay />
             <HudLogPanel />
           </div>
@@ -111,8 +123,6 @@ export function HudRoot({ children }: HudRootProps) {
 
         <aside className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-3 xl:max-h-[calc(100vh-1.5rem)] xl:overflow-y-auto">
           <HudActionsManobrasPanel />
-          <HudPartyPanel />
-          <HudEnemiesPanel />
         </aside>
       </div>
 

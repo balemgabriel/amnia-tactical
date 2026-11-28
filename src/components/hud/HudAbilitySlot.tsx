@@ -35,12 +35,15 @@ interface HudAbilitySlotProps {
   ability: HudAbility;
   onPreviewChange: (paCost: number | null) => void;
   wide?: boolean;
+  /** Quadrado pequeno para a barra de magias/itens. */
+  compact?: boolean;
 }
 
 export function HudAbilitySlot({
   ability,
   onPreviewChange,
   wide = false,
+  compact = false,
 }: HudAbilitySlotProps) {
   const commands = useGameCommands();
   const enabled = isAbilityEnabled(ability);
@@ -83,8 +86,10 @@ export function HudAbilitySlot({
           // de acionar o atalho global de "Encerrar Turno".
           event.currentTarget.blur();
         }}
-        className={`relative flex h-14 flex-col items-center justify-center rounded-lg border text-center outline-none transition sm:h-16 ${
-          wide ? 'w-20 sm:w-24' : 'w-14 sm:w-16'
+        className={`relative flex flex-col items-center justify-center rounded-lg border text-center outline-none transition ${
+          compact
+            ? 'h-10 w-10'
+            : `h-14 sm:h-16 ${wide ? 'w-20 sm:w-24' : 'w-14 sm:w-16'}`
         } ${TONE_CLASSES[ability.tone]} ${
           selected
             ? 'ring-2 ring-white/70 ring-offset-2 ring-offset-slate-900'
@@ -95,15 +100,24 @@ export function HudAbilitySlot({
             : 'cursor-not-allowed opacity-45'
         }`}
       >
-        <span className="absolute right-1 top-0.5 font-mono text-[9px] font-bold text-slate-400">
+        <span
+          className={`absolute font-mono font-bold text-slate-400 ${
+            compact ? 'right-0.5 top-0 text-[8px]' : 'right-1 top-0.5 text-[9px]'
+          }`}
+        >
           {ability.shortcut}
         </span>
-        <span className="text-xl leading-none sm:text-2xl" aria-hidden="true">
+        <span
+          className={`leading-none ${compact ? 'text-base' : 'text-xl sm:text-2xl'}`}
+          aria-hidden="true"
+        >
           {ability.icon}
         </span>
-        <span className="mt-0.5 max-w-full truncate px-0.5 text-[9px] font-semibold">
-          {ability.label}
-        </span>
+        {!compact && (
+          <span className="mt-0.5 max-w-full truncate px-0.5 text-[9px] font-semibold">
+            {ability.label}
+          </span>
+        )}
       </button>
     </HudTooltip>
   );

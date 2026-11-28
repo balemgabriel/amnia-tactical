@@ -1,5 +1,6 @@
 'use client';
 
+import { describeEnemySecret } from '@/game/combat/analysis';
 import { useGameCommands, useGameState } from '@/state/gameStore';
 import type { EnemyTier, WeakPoint } from '@/types/combat';
 
@@ -45,6 +46,7 @@ export function HudEnemiesPanel() {
         )}
         {enemies.map((enemy) => {
           const alive = !enemy.defeated;
+          const revealed = new Set(state?.revealedSecrets?.[enemy.id] ?? []);
           const weakPoints = Object.entries(enemy.flags.weakPoints ?? {}).filter(
             ([, value]) => typeof value === 'number' && value > 0,
           ) as [WeakPoint, number][];
@@ -86,10 +88,10 @@ export function HudEnemiesPanel() {
               </div>
 
               <div className="mt-1.5 flex flex-wrap gap-1">
-                {enemy.flags.resilience && (
+                {revealed.has('RESISTANCE') && enemy.flags.resilience && (
                   <HudTooltip
                     label="Resilience"
-                    details={['Dano final dividido por 2 (mínimo 1).', '1 SP ignora neste ataque.']}
+                    details={[describeEnemySecret(enemy, 'RESISTANCE')]}
                     side="right"
                   >
                     <span className="cursor-help rounded border border-amber-500/40 bg-amber-500/10 px-1 py-0.5 text-[9px] font-semibold text-amber-300">
@@ -97,27 +99,38 @@ export function HudEnemiesPanel() {
                     </span>
                   </HudTooltip>
                 )}
-                {(enemy.flags.innateArmor ?? 0) > 0 && (
+                {revealed.has('RESISTANCE') && (enemy.flags.innateArmor ?? 0) > 0 && (
                   <span className="rounded border border-slate-600 bg-slate-800 px-1 py-0.5 text-[9px] font-semibold text-slate-300">
                     Armadura {enemy.flags.innateArmor}
                   </span>
                 )}
-                {enemy.flags.soulShield && (
+                {revealed.has('RESISTANCE') && enemy.flags.soulShield && (
                   <span className="rounded border border-sky-500/40 bg-sky-500/10 px-1 py-0.5 text-[9px] font-semibold text-sky-300">
                     Soul Shield
                   </span>
                 )}
-                {enemy.flags.bluntWeakness && (
+                {revealed.has('WEAKNESS') && enemy.flags.bluntWeakness && (
                   <span className="rounded border border-orange-500/40 bg-orange-500/10 px-1 py-0.5 text-[9px] font-semibold text-orange-300">
                     Contundente ×2
                   </span>
+                )}
+                {revealed.has('SPECIAL_ATTACK') && (
+                  <HudTooltip
+                    label="Ataque especial"
+                    details={[describeEnemySecret(enemy, 'SPECIAL_ATTACK')]}
+                    side="right"
+                  >
+                    <span className="cursor-help rounded border border-rose-500/40 bg-rose-500/10 px-1 py-0.5 text-[9px] font-semibold text-rose-300">
+                      Esp
+                    </span>
+                  </HudTooltip>
                 )}
                 {enemy.reactionsPerPlayer > 0 && (
                   <span className="rounded border border-fuchsia-500/40 bg-fuchsia-500/10 px-1 py-0.5 text-[9px] font-semibold text-fuchsia-300">
                     {enemy.reactionsPerPlayer} reação/jogador
                   </span>
                 )}
-                {enemy.activatedPhases.length > 0 && (
+                {revealed.has('SPECIAL_ATTACK') && enemy.activatedPhases.length > 0 && (
                   <span className="rounded border border-rose-500/40 bg-rose-500/10 px-1 py-0.5 text-[9px] font-semibold text-rose-300">
                     Fases {enemy.activatedPhases.length}/{enemy.phases.length}
                   </span>
@@ -134,7 +147,7 @@ export function HudEnemiesPanel() {
                 )}
               </div>
 
-              {weakPoints.length > 0 && (
+              {revealed.has('WEAKNESS') && weakPoints.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-1">
                   <span className="text-[9px] uppercase tracking-wide text-slate-500">
                     Called shot
