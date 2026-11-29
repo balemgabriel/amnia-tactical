@@ -162,17 +162,41 @@ export const ACOES_MANOBRAS: AcaoManobra[] = [
     implementada: true,
   },
 
-  // Manobras defensivas e utilitárias.
-  codex('recuar', 'Recuar', 'Defensivas e utilitárias', '1 PA', '-1d6 em ataques de oportunidade; +1 PA fica imune até seu turno.'),
-  codex('desvio', 'Desvio', 'Defensivas e utilitárias', '1 PA', '-1d6 no próximo ataque; +1 PA reduz todos os ataques até seu turno.'),
-  codex('esconder', 'Esconder', 'Defensivas e utilitárias', '1 PA', 'Fica oculto até atacar.', 'Furtividade + DES vs. Percepção + INT'),
-  codex('procurar', 'Procurar', 'Defensivas e utilitárias', '1 PA', 'Localiza criatura escondida.', 'Investigação + PER vs. Furtividade + DES'),
-  codex('finta', 'Finta', 'Defensivas e utilitárias', '1 PA', 'Próximo ataque contra o alvo ganha +1d6 e +1 dano.', 'Subterfúgio + CAR vs. Introspecção + INT'),
-  codex('intimidar', 'Intimidar', 'Defensivas e utilitárias', '1 PA', 'Alvo fica intimado enquanto você estiver visível.', 'Intimidação + FOR vs. CAR + VON'),
-  codex('provocar', 'Provocar', 'Defensivas e utilitárias', '1 PA', 'Alvo sofre -1d6 em ataques contra outros.', 'Intimidação + CAR vs. VON + INT'),
+  // Manobras defensivas e utilitárias (efeitos em game/combat/maneuvers.ts).
+  {
+    ...codex('recuar', 'Recuar', 'Defensivas e utilitárias', '1 PA', '1 PA: fica imune ao dano até o próximo turno.'),
+    implementada: true,
+  },
+  {
+    ...codex('desvio', 'Desvio', 'Defensivas e utilitárias', '1 PA', '1 PA: +1d6 de defesa contra ataques até o próximo turno.'),
+    implementada: true,
+  },
+  {
+    ...codex('esconder', 'Esconder', 'Defensivas e utilitárias', '1 PA', '1 PA: fica oculto (+2 de dificuldade nos ataques inimigos) até atacar.'),
+    implementada: true,
+  },
+  {
+    ...codex('procurar', 'Procurar', 'Defensivas e utilitárias', '1 PA', '1 PA: revela uma informação da criatura mais próxima.', 'Investigação + PER vs. Furtividade + DES'),
+    implementada: true,
+  },
+  {
+    ...codex('finta', 'Finta', 'Defensivas e utilitárias', '1 PA', '1 PA: +1d6 e +1 de dano no próximo ataque contra o alvo.', 'Subterfúgio + CAR vs. Introspecção + INT'),
+    implementada: true,
+  },
+  {
+    ...codex('intimidar', 'Intimidar', 'Defensivas e utilitárias', '1 PA', '1 PA: alvo sofre -1d6 em ataques até o próximo turno.', 'Intimidação + FOR vs. CAR + VON'),
+    implementada: true,
+  },
+  {
+    ...codex('provocar', 'Provocar', 'Defensivas e utilitárias', '1 PA', '1 PA: alvo sofre -1d6 em ataques e você ganha +1d6 de defesa.', 'Intimidação + CAR vs. VON + INT'),
+    implementada: true,
+  },
 
   // Interação e perícias.
-  codex('analisar-criatura', 'Analisar criatura', 'Interação e perícias', '1 PA', 'Cada sucesso revela uma informação: defesa, habilidade ou atributo.', 'Natureza/Ocultismo/Religião, DC 4'),
+  {
+    ...codex('analisar-criatura', 'Analisar criatura', 'Interação e perícias', '1 PA', 'Cada sucesso revela uma informação: defesa, habilidade ou atributo.', 'Natureza/Ocultismo/Religião, DC 4'),
+    implementada: true,
+  },
   codex('acalmar-animal', 'Acalmar animal', 'Interação e perícias', '1 PA', 'MoS 2+ prejudica; MoS 4+ encanta.', 'Animais + CAR vs. INT + VON'),
   codex('investigar', 'Investigar', 'Interação e perícias', '1 PA', 'Encontra compartimentos, mecanismos ou objetos escondidos.', 'Investigação + INT, DC 3-5'),
   codex('medicina', 'Medicina', 'Interação e perícias', '1 PA', 'Cura temporária, estabiliza sangramento ou ferimento grave.', 'Medicina + INT'),

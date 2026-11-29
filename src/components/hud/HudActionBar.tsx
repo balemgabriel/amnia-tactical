@@ -41,7 +41,7 @@ export function HudActionBar({
   const magicBar = [...runes, ...spells];
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 px-3 pb-3">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 px-3 pb-3">
       <div className="pointer-events-auto w-[min(44rem,100%)]">
         <HudRuneCard />
       </div>
@@ -112,7 +112,7 @@ export function HudActionBar({
         </p>
       </section>
 
-      <div className="pointer-events-auto lg:fixed lg:bottom-3 lg:right-3">
+      <div className="pointer-events-auto absolute bottom-3 right-3">
         <HudEndTurnButton />
       </div>
     </div>

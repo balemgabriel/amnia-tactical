@@ -5,11 +5,11 @@ import { useEffect, useRef, useState } from 'react';
 import { describeEnemySecret } from '@/game/combat/analysis';
 import { useGameCommands, useGameState } from '@/state/gameStore';
 
+import { HudManeuverList } from './HudManeuverList';
 import {
-  applyAcaoManobra,
+  getGrupoManobras,
   getManobrasDoGrupo,
   MANOBRA_QUICK_GROUPS,
-  podeUsarManobra,
 } from './manobrasView';
 
 type Section = 'root' | 'manobras' | 'inspecionar';
@@ -19,7 +19,7 @@ export function HudContextMenu() {
   const state = useGameState();
   const commands = useGameCommands();
   const [section, setSection] = useState<Section>('root');
-  const [openGroupId, setOpenGroupId] = useState<string | null>(null);
+  const [groupId, setGroupId] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -41,11 +41,11 @@ export function HudContextMenu() {
   const revealed = enemy ? (state.revealedSecrets[enemy.id] ?? []) : [];
   const canSpendPa = state.player.pa >= 1;
   const flipX = contextTarget.xRatio > 0.68;
-  const flipY = contextTarget.yRatio > 0.62;
+  const activeGroup = groupId ? getGrupoManobras(groupId) : null;
 
   function goTo(next: Section) {
     setSection(next);
-    setOpenGroupId(null);
+    setGroupId(null);
   }
 
   return (
@@ -56,20 +56,24 @@ export function HudContextMenu() {
       onContextMenu={(event) => event.preventDefault()}
       style={{
         left: `${contextTarget.xRatio * 100}%`,
-        top: `${contextTarget.yRatio * 100}%`,
+        // Card sempre acima da base de ações, nunca sobre os botões de PA.
+        bottom: '15rem',
       }}
-      className={`absolute z-40 w-[17rem] max-w-[calc(100%-1rem)] hud-panel p-2 ${
+      // z-45: acima da base (z-40), abaixo do prompt de reação (z-50).
+      className={`pointer-events-auto absolute z-[45] w-[17rem] max-w-[calc(100%-1rem)] hud-panel p-2 ${
         flipX ? '-translate-x-full' : 'translate-x-2'
-      } ${flipY ? '-translate-y-full' : 'translate-y-2'}`}
+      }`}
     >
       <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-800 pb-2">
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-wide text-slate-300">
             {section === 'root'
               ? 'Ações sobre o alvo'
-              : section === 'manobras'
-                ? 'Usar manobras'
-                : 'Inspecionar'}
+              : activeGroup
+                ? activeGroup.label
+                : section === 'manobras'
+                  ? 'Usar manobras'
+                  : 'Inspecionar'}
           </p>
           <p className="truncate text-[10px] text-slate-500">
             {enemy ? enemy.name : `Tile ${contextTarget.tile.col},${contextTarget.tile.row}`}
@@ -88,7 +92,7 @@ export function HudContextMenu() {
         </button>
       </div>
 
-      <div className="max-h-[min(24rem,60vh)] space-y-1 overflow-y-auto pr-0.5">
+      <div className="max-h-[min(12rem,42vh)] space-y-1 overflow-y-auto pr-0.5">
         {section === 'root' && (
           <>
             <MenuButton
@@ -99,6 +103,7 @@ export function HudContextMenu() {
               onClick={() => {
                 if (!enemy) return;
                 commands?.attackEnemy(enemy.id);
+                commands?.closeContextMenu();
               }}
             />
             <MenuButton
@@ -118,23 +123,39 @@ export function HudContextMenu() {
 
         {section === 'manobras' && (
           <div className="space-y-1">
-            {MANOBRA_QUICK_GROUPS.map((group) => {
-              const open = group.id === openGroupId;
-              const entries = open ? getManobrasDoGrupo(group.id) : [];
-              return (
-                <div key={group.id}>
+            {activeGroup ? (
+              <>
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    setGroupId(null);
+                    event.currentTarget.blur();
+                  }}
+                  className="w-full rounded border border-slate-800 px-2 py-1 text-[10px] font-semibold text-slate-400 hover:border-slate-600 hover:text-slate-200"
+                >
+                  ‹ Todas as manobras
+                </button>
+                <HudManeuverList
+                  entries={getManobrasDoGrupo(activeGroup.id)}
+                  state={state}
+                  commands={commands}
+                  targetEnemyId={enemy?.id}
+                  compact
+                  onUsed={() => commands?.closeContextMenu()}
+                />
+              </>
+            ) : (
+              <>
+                {MANOBRA_QUICK_GROUPS.map((group) => (
                   <button
+                    key={group.id}
                     type="button"
-                    aria-expanded={open}
+                    aria-haspopup="dialog"
                     onClick={(event) => {
-                      setOpenGroupId(open ? null : group.id);
+                      setGroupId(group.id);
                       event.currentTarget.blur();
                     }}
-                    className={`flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-[11px] outline-none transition focus-visible:ring-2 focus-visible:ring-amber-300 ${
-                      open
-                        ? 'border-amber-400/60 bg-amber-400/10 text-amber-200'
-                        : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-600'
-                    }`}
+                    className="flex w-full items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-1.5 text-left text-[11px] outline-none transition hover:border-amber-400/60 hover:bg-amber-400/10 focus-visible:ring-2 focus-visible:ring-amber-300"
                   >
                     <span aria-hidden="true">{group.icon}</span>
                     <span className="flex-1">{group.label}</span>
@@ -142,51 +163,10 @@ export function HudContextMenu() {
                       {getManobrasDoGrupo(group.id).length}
                     </span>
                   </button>
-
-                  {open && (
-                    <div className="ml-3 mt-1 space-y-1 border-l border-slate-800 pl-2">
-                      {entries.map((entry) => {
-                        const usable = podeUsarManobra(entry, state);
-                        return (
-                          <div
-                            key={entry.id}
-                            className="rounded border border-slate-800 bg-slate-900/60 px-1.5 py-1"
-                          >
-                            <div className="flex items-baseline justify-between gap-2">
-                              <span className="text-[10px] font-semibold text-slate-200">
-                                {entry.nome}
-                              </span>
-                              <span className="font-mono text-[9px] text-slate-500">
-                                {entry.custo}
-                              </span>
-                            </div>
-                            {entry.comando ? (
-                              <button
-                                type="button"
-                                disabled={!usable}
-                                onClick={(event) => {
-                                  applyAcaoManobra(entry, commands, state);
-                                  commands?.closeContextMenu();
-                                  event.currentTarget.blur();
-                                }}
-                                className="mt-0.5 rounded border border-emerald-500/50 bg-emerald-500/10 px-1.5 text-[9px] font-bold text-emerald-300 hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-40"
-                              >
-                                Usar
-                              </button>
-                            ) : (
-                              <p className="mt-0.5 text-[9px] uppercase text-slate-600">
-                                Regra de referência
-                              </p>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-            <BackButton onClick={() => goTo('root')} />
+                ))}
+                <BackButton onClick={() => goTo('root')} />
+              </>
+            )}
           </div>
         )}
 
@@ -210,6 +190,7 @@ export function HudContextMenu() {
                     disabled={!canSpendPa}
                     onClick={(event) => {
                       commands?.analyzeEnemy(enemy.id);
+                      commands?.closeContextMenu();
                       event.currentTarget.blur();
                     }}
                     className="mt-2 w-full rounded-lg border border-sky-500/60 bg-sky-500/15 px-2 py-1.5 text-[11px] font-bold text-sky-200 hover:bg-sky-500/25 disabled:cursor-not-allowed disabled:opacity-40"

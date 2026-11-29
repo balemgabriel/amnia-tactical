@@ -20,7 +20,8 @@ interface HudRootProps {
 }
 
 /**
- * Compõe topo / tabuleiro / base / lateral.
+ * Uma única tela: tabuleiro como fundo e HUD sobreposto (Baldur's Gate 3).
+ * Wrappers são pointer-events-none; cada painel/botão habilita o ponteiro.
  * Estado de hover e atalhos são locais da UI — nunca alteram regras de combate.
  */
 export function HudRoot({ children }: HudRootProps) {
@@ -50,10 +51,7 @@ export function HudRoot({ children }: HudRootProps) {
       // Enquanto há um card de dados aberto, só a decisão do overlay vale:
       // R re-rola e Enter/Escape confirmam. Nenhuma outra ação é disparada.
       if (state?.diceRoll && commands) {
-        if (
-          event.key.toLowerCase() === 'r' &&
-          state.diceRoll.decision
-        ) {
+        if (event.key.toLowerCase() === 'r' && state.diceRoll.decision) {
           event.preventDefault();
           commands.rerollFailedDice();
           return;
@@ -103,43 +101,41 @@ export function HudRoot({ children }: HudRootProps) {
 
   return (
     <>
-      <div className="mx-auto w-full max-w-[1400px]">
-        <div className="min-w-0 space-y-3">
-          <HudTopBar />
+      <div className="relative h-full w-full overflow-hidden">
+        {children}
 
-          <div className="relative min-w-0">
-            {children}
-            <HudInitiativeStrip />
-            <HudBoardSidePanel />
-            {state?.contextTarget && (
-              <HudContextMenu
-                key={`${state.contextTarget.tile.col}:${state.contextTarget.tile.row}:${state.contextTarget.enemyId ?? ''}`}
-              />
-            )}
-            <HudDiceRollOverlay />
-            <HudLogPanel />
+        <div className="pointer-events-none absolute left-2 top-2 z-30 w-[min(30rem,calc(100%-1rem))]">
+          <div className="pointer-events-auto">
+            <HudTopBar />
           </div>
-
-          {isFinished && (
-            <button
-              type="button"
-              onClick={() => commands?.resetBattle()}
-              className="hud-seal w-full px-3 py-2 text-sm hover:brightness-110"
-            >
-              Reiniciar combate
-            </button>
-          )}
-
         </div>
-      </div>
 
-      {/* Base fixa no rodapé (PA, ações, magias, manobras, encerrar turno). */}
-      <HudActionBar
-        previewCost={previewCost}
-        onPreviewChange={setPreviewCost}
-      />
-      {/* Reserva o espaço da base para o fim da página não ficar escondido. */}
-      <div aria-hidden="true" className="h-56" />
+        <HudInitiativeStrip />
+        <HudBoardSidePanel />
+        {state?.contextTarget && (
+          <HudContextMenu
+            key={`${state.contextTarget.tile.col}:${state.contextTarget.tile.row}:${state.contextTarget.enemyId ?? ''}`}
+          />
+        )}
+        <HudDiceRollOverlay />
+        <HudLogPanel />
+
+        {isFinished && (
+          <button
+            type="button"
+            onClick={() => commands?.resetBattle()}
+            className="hud-seal pointer-events-auto absolute bottom-28 left-1/2 z-40 -translate-x-1/2 px-3 py-2 text-sm hover:brightness-110"
+          >
+            Reiniciar combate
+          </button>
+        )}
+
+        {/* Base fixa DENTRO da tela de jogo, nunca embaixo do tabuleiro. */}
+        <HudActionBar
+          previewCost={previewCost}
+          onPreviewChange={setPreviewCost}
+        />
+      </div>
 
       <HudReactionPrompt />
     </>

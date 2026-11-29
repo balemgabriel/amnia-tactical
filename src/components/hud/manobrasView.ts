@@ -3,6 +3,7 @@ import {
   type AcaoCategoria,
   type AcaoManobra,
 } from '@/data/actionsManobras';
+import { getManeuverPaCost, getManeuverRule } from '@/game/combat/maneuvers';
 import type { GameCommands, GameUIState } from '@/types/game';
 
 export interface ManobraQuickGroup {
@@ -12,14 +13,14 @@ export interface ManobraQuickGroup {
   categorias: AcaoCategoria[];
 }
 
-/** Grupos compactos exibidos em "Ações rápidas". Descanso fica de fora. */
+/** Categorias compactas exibidas na base e no menu de botão direito. Descanso fica de fora. */
 export const MANOBRA_QUICK_GROUPS: ManobraQuickGroup[] = [
-  { id: 'basicas', label: 'Básicas', icon: '⚔', categorias: ['Já no Tactical'] },
+  { id: 'basicas', label: 'Manobras Básicas', icon: '⚔', categorias: ['Já no Tactical'] },
   { id: 'acoes', label: 'Ações', icon: '◈', categorias: ['Ações'] },
   { id: 'reacoes', label: 'Reações', icon: '⌁', categorias: ['Reações'] },
   {
     id: 'defensivas',
-    label: 'Defensivas',
+    label: 'Manobras Defensivas',
     icon: '⛨',
     categorias: ['Defensivas e utilitárias'],
   },
@@ -29,14 +30,19 @@ export const MANOBRA_QUICK_GROUPS: ManobraQuickGroup[] = [
     icon: '⌕',
     categorias: ['Interação e perícias'],
   },
-  { id: 'ofensivas', label: 'Ofensivas', icon: '⚡', categorias: ['Ofensivas'] },
+  { id: 'ofensivas', label: 'Manobras Ofensivas', icon: '⚡', categorias: ['Ofensivas'] },
   {
     id: 'modificadores',
-    label: 'Modificadores',
+    label: 'Modificadores de ataque',
     icon: '✚',
     categorias: ['Modificadores de ataque'],
   },
-  { id: 'save', label: 'Save', icon: '✖', categorias: ['Manobras de save'] },
+  {
+    id: 'save',
+    label: 'Manobras de Save',
+    icon: '✖',
+    categorias: ['Manobras de save'],
+  },
   { id: 'agarrao', label: 'Agarrão', icon: '⛓', categorias: ['Agarrão'] },
 ];
 
@@ -47,24 +53,50 @@ export function getManobrasDoGrupo(groupId: string): AcaoManobra[] {
   return ACOES_MANOBRAS_COMBATE.filter((entry) => categorias.has(entry.categoria));
 }
 
+export function getGrupoManobras(id: string): ManobraQuickGroup | null {
+  return MANOBRA_QUICK_GROUPS.find((group) => group.id === id) ?? null;
+}
+
+/** PA necessários para habilitar o botão; null quando a regra não é executável. */
+export function custoManobra(entry: AcaoManobra): number | null {
+  const ruleCost = getManeuverPaCost(entry.id);
+  if (ruleCost !== null) return ruleCost;
+  const match = /^(\d+)\s+PA\b/.exec(entry.custo);
+  return match ? Number(match[1]) : null;
+}
+
+/** Só manobras com efeito no motor (ou comando direto) recebem botão "Usar". */
 export function podeUsarManobra(
   entry: AcaoManobra,
   state: GameUIState | null,
 ): boolean {
-  return Boolean(entry.comando) && state?.phase === 'PLAYER_TURN';
+  if (state?.phase !== 'PLAYER_TURN') return false;
+  if (!entry.comando && !getManeuverRule(entry.id)) return false;
+  const cost = custoManobra(entry);
+  return cost === null || (state.player.pa ?? 0) >= cost;
 }
 
 export function applyAcaoManobra(
   entry: AcaoManobra,
   commands: GameCommands | null,
   state: GameUIState | null,
+  targetEnemyId?: string,
 ): void {
-  if (!commands || !podeUsarManobra(entry, state) || !entry.comando) return;
+  if (!commands || !podeUsarManobra(entry, state)) return;
 
-  const comando = entry.comando;
-  if (comando === 'MOVE' || comando === 'BASIC_ATTACK' || comando === 'COMPLEX_ATTACK') {
-    commands.setActionMode(comando);
-  } else if (comando === 'SUPPRESS') {
-    commands.suppress();
+  if (entry.comando) {
+    switch (entry.comando) {
+      case 'MOVE':
+      case 'BASIC_ATTACK':
+      case 'COMPLEX_ATTACK':
+        commands.setActionMode(entry.comando);
+        break;
+      case 'SUPPRESS':
+        commands.suppress();
+        break;
+    }
+    return;
   }
+
+  commands.useManeuver(entry.id, targetEnemyId);
 }

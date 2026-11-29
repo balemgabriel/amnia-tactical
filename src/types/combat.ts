@@ -47,6 +47,7 @@ export interface EnemyPhaseTrigger {
 
 export interface TierProfile {
   clock: { min: number; max: number; default: number };
+  /** Base fixa por tier: 3 / 5 / 7 / 9. Bônus de fase fica em `bonusDice`. */
   dicePool: { min: number; max: number; default: number };
   baseDamage: number;
   specialBaseDamage?: number;
@@ -71,7 +72,7 @@ export const TIER_PROFILES: Record<EnemyTier, TierProfile> = {
   },
   ROOK: {
     clock: { min: 4, max: 6, default: 5 },
-    dicePool: { min: 4, max: 4, default: 4 },
+    dicePool: { min: 5, max: 5, default: 5 },
     baseDamage: 2,
     actions: 1,
     specialsPerCombat: 1,
@@ -81,7 +82,7 @@ export const TIER_PROFILES: Record<EnemyTier, TierProfile> = {
   },
   ELITE: {
     clock: { min: 8, max: 8, default: 8 },
-    dicePool: { min: 6, max: 7, default: 6 },
+    dicePool: { min: 7, max: 7, default: 7 },
     baseDamage: 3,
     actions: 2,
     specialsPerCombat: 0,
@@ -97,7 +98,7 @@ export const TIER_PROFILES: Record<EnemyTier, TierProfile> = {
   },
   LENDARIO: {
     clock: { min: 12, max: 16, default: 14 },
-    dicePool: { min: 8, max: 10, default: 9 },
+    dicePool: { min: 9, max: 9, default: 9 },
     baseDamage: 4,
     specialBaseDamage: 5,
     actions: 2,

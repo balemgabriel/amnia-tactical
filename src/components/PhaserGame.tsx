@@ -4,6 +4,7 @@ import type Phaser from 'phaser';
 import { useEffect, useRef } from 'react';
 
 import { useGameStore } from '@/state/gameStore';
+import type { ImportedCharacterLoadout } from '@/types/characterImport';
 import type { GameCommands } from '@/types/game';
 
 /** Mantido como alias para compatibilidade com imports antigos. */
@@ -13,7 +14,12 @@ export type GameController = GameCommands;
  * Ponte React ↔ Phaser. Ela não conhece componentes do HUD:
  * apenas publica snapshots no store e registra os comandos da cena.
  */
-export function PhaserGame() {
+export function PhaserGame({
+  initialLoadout = null,
+}: {
+  /** Ficha escolhida no menu; aplicada a cada montagem da cena (StrictMode seguro). */
+  initialLoadout?: ImportedCharacterLoadout | null;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { publishState, registerCommands } = useGameStore();
   const publishStateRef = useRef(publishState);
@@ -42,6 +48,8 @@ export function PhaserGame() {
       const tacticalScene = new TacticalScene((nextState) => {
         publishStateRef.current(nextState);
       });
+      // A cena ainda não tem `tweens`/`add`; o loadout entra antes do create().
+      tacticalScene.setInitialLoadout(initialLoadout);
 
       game = new PhaserLib.Game({
         type: PhaserLib.AUTO,
@@ -57,7 +65,7 @@ export function PhaserGame() {
         scene: [bootScene, tacticalScene],
       });
 
-      registerCommandsRef.current({
+      const commands: GameCommands = {
         setActionMode: (mode) => tacticalScene.setActionMode(mode),
         selectRuna: (runaId) => tacticalScene.selectRuna(runaId),
         selectAbility: (abilityId) => tacticalScene.selectAbility(abilityId),
@@ -73,11 +81,14 @@ export function PhaserGame() {
         rerollFailedDice: () => tacticalScene.rerollFailedDice(),
         confirmDiceRoll: () => tacticalScene.confirmDiceRoll(),
         useClassAbility: () => tacticalScene.useClassAbility(),
+        useManeuver: (maneuverId, targetEnemyId) =>
+          tacticalScene.useManeuver(maneuverId, targetEnemyId),
         closeContextMenu: () => tacticalScene.closeContextMenu(),
         resetBattle: () => tacticalScene.resetBattle(),
         applyImportedCharacter: (loadout) =>
           tacticalScene.applyImportedCharacter(loadout),
-      });
+      };
+      registerCommandsRef.current(commands);
     }
 
     initPhaser();
@@ -87,12 +98,12 @@ export function PhaserGame() {
       game?.destroy(true);
       game = null;
     };
-  }, []);
+  }, [initialLoadout]);
 
   return (
     <div
       ref={containerRef}
-      className="hud-board aspect-[860/540] max-h-[calc(100vh-400px)] min-h-[320px] w-full overflow-hidden bg-slate-950"
+      className="hud-board absolute inset-0 h-full w-full overflow-hidden bg-slate-950"
     />
   );
 }

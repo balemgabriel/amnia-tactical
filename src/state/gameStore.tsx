@@ -18,6 +18,7 @@ interface GameStoreValue {
   commands: GameCommands | null;
   publishState: (state: GameUIState) => void;
   registerCommands: (commands: GameCommands) => void;
+  clearCommands: () => void;
 }
 
 const GameStoreContext = createContext<GameStoreValue | null>(null);
@@ -38,9 +39,19 @@ export function GameStoreProvider({ children }: { children: ReactNode }) {
     setCommands(nextCommands);
   }, []);
 
+  const clearCommands = useCallback(() => {
+    setCommands(null);
+  }, []);
+
   const value = useMemo<GameStoreValue>(
-    () => ({ state, commands, publishState, registerCommands }),
-    [state, commands, publishState, registerCommands],
+    () => ({
+      state,
+      commands,
+      publishState,
+      registerCommands,
+      clearCommands,
+    }),
+    [state, commands, publishState, registerCommands, clearCommands],
   );
 
   return (

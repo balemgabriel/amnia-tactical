@@ -19,6 +19,18 @@ export function weakPointBonusDice(
 }
 
 /**
+ * A defesa do alvo é uma dificuldade (sucessos necessários), não uma rolagem
+ * independente. Nunca fabricar dados "6" para representá-la: isso fazia o
+ * Tirano Lendário parecer sempre tirar dois 6 em apenas quatro dados.
+ */
+export function defenseDisplay(difficulty: number) {
+  return {
+    defenderRoll: null,
+    defenderDifficulty: Math.max(0, Math.round(difficulty)),
+  } as const;
+}
+
+/**
  * Pipeline determinístico de ataque contra um inimigo de relógio.
  * Não altera estados: recebe MoS/flags e devolve todos os passos executados.
  */

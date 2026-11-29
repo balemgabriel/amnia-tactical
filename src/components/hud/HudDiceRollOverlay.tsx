@@ -22,6 +22,8 @@ interface DiceColumnProps {
   rolling: boolean;
   tick: number;
   tone: 'attacker' | 'defender';
+  /** Meta de sucessos quando a defesa é uma dificuldade, não uma rolagem. */
+  difficulty?: number;
   /** Dados que acabaram de ser re-rolados pelo Ímpeto do Perfeccionista. */
   highlightedIndices?: number[];
 }
@@ -33,6 +35,7 @@ function DiceColumn({
   rolling,
   tick,
   tone,
+  difficulty,
   highlightedIndices = [],
 }: DiceColumnProps) {
   const accent =
@@ -74,6 +77,10 @@ function DiceColumn({
               </span>
             )}
           </>
+        ) : difficulty !== undefined ? (
+          <span className="rounded border border-dashed border-slate-500 bg-slate-900/70 px-2 py-1 text-[10px] font-semibold text-slate-300">
+            Meta: {difficulty} sucesso{difficulty === 1 ? '' : 's'}
+          </span>
         ) : (
           <span className="text-[11px] text-slate-600">sem rolagem</span>
         )}
@@ -172,6 +179,7 @@ export function HudDiceRollOverlay() {
             rolling={rolling}
             tick={tick}
             tone="defender"
+            difficulty={roll.defenderDifficulty ?? roll.attackerRoll.difficulty}
           />
         </div>
 

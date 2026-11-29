@@ -44,6 +44,30 @@ export function getPlayerConditions(player: PlayerStats): HudCondition[] {
       hint: 'Runa de Reforço ativa: bônus de dados em testes de Força.',
     });
   }
+  if (player.classImmuneToDamage) {
+    conditions.push({
+      id: 'maneuver-recular',
+      label: 'Imune',
+      tone: 'success',
+      hint: 'Recuar: dano anulado até o próximo turno.',
+    });
+  }
+  if (player.classHidden) {
+    conditions.push({
+      id: 'maneuver-esconder',
+      label: 'Oculto',
+      tone: 'info',
+      hint: `Esconder: ataques inimigos sofrem +${player.classEnemyDifficulty ?? 0} de dificuldade até você atacar.`,
+    });
+  }
+  if ((player.classDefenseDice ?? 0) > 0) {
+    conditions.push({
+      id: 'maneuver-defesa',
+      label: `Defesa +${player.classDefenseDice}d6`,
+      tone: 'success',
+      hint: 'Desvio/Provocar: dados extras em defesa e reações até o próximo turno.',
+    });
+  }
 
   return conditions;
 }

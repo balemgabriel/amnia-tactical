@@ -20,6 +20,14 @@ interface Preview {
   source: ParsedExternalSheet['source'];
 }
 
+interface ImportCharacterPanelProps {
+  /** Menu inicial abre o painel já expandido. */
+  initiallyOpen?: boolean;
+  /** No menu, a ficha entra na arena em vez de falar com a cena ainda inexistente. */
+  onApply?: (loadout: ImportedCharacterLoadout) => void;
+  applyLabel?: string;
+}
+
 const SOURCE_LABELS: Record<ParsedExternalSheet['source'], string> = {
   code: 'código colado',
   json: 'JSON',
@@ -28,7 +36,11 @@ const SOURCE_LABELS: Record<ParsedExternalSheet['source'], string> = {
 };
 
 /** UI pura do DOM: parse/validação/mapeamento ficam em módulos fora de Phaser. */
-export function ImportCharacterPanel() {
+export function ImportCharacterPanel({
+  initiallyOpen = false,
+  onApply,
+  applyLabel = 'Usar no combate',
+}: ImportCharacterPanelProps) {
   const commands = useGameCommands();
   const [raw, setRaw] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -67,13 +79,19 @@ export function ImportCharacterPanel() {
   }, [prepare]);
 
   function handleApply() {
-    if (!preview || !commands) return;
+    if (!preview) return;
+    if (onApply) {
+      onApply(preview.loadout);
+      setAppliedName(preview.loadout.stats.name);
+      return;
+    }
+    if (!commands) return;
     commands.applyImportedCharacter(preview.loadout);
     setAppliedName(preview.loadout.stats.name);
   }
 
   return (
-    <details className="hud-panel mx-auto w-full max-w-[1400px]">
+    <details open={initiallyOpen} className="hud-panel mx-auto w-full max-w-[1400px]">
       <summary className="cursor-pointer list-none px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-amber-300">
         Importar ficha do Amnia v2
         <span className="ml-2 font-mono text-[10px] normal-case text-slate-600">
@@ -112,12 +130,12 @@ export function ImportCharacterPanel() {
           <button
             type="button"
             onClick={handleApply}
-            disabled={!preview || !commands}
+            disabled={!preview || (!commands && !onApply)}
             className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-500"
           >
-            Usar no combate
+            {applyLabel}
           </button>
-          {!commands && (
+          {!commands && !onApply && (
             <span className="text-[11px] text-slate-500">
               Aguarde o tabuleiro inicializar…
             </span>

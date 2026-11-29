@@ -113,6 +113,10 @@ export interface PlayerStats {
   /** Alvo marcado por Atirador de Elite / Jogo da Caça / Olho do General. */
   classMarkedEnemyId?: string | null;
   classMarkedDice?: number;
+  /** Manobras defensivas: efeitos temporários até o próximo turno do jogador. */
+  classImmuneToDamage?: boolean;
+  classHidden?: boolean;
+  classEnemyDifficulty?: number;
 }
 
 /**
@@ -130,6 +134,7 @@ export interface EnemyStats extends CombatEnemyState {
   burningTurns: number; // Condição "Queimando" da Runa de Fogo
   numbedPA: number;     // Condição "Membros Adormecidos" da Runa de Gelo
   rd: number;           // RD visual legado; o pipeline usa innateArmor/resilience
+  maneuverAttackPenalty?: number; // -d6 em ataques por Intimidar/Provocar
 }
 
 export interface DiceRollResult {
@@ -165,8 +170,9 @@ export interface DiceRollDecision {
 }
 
 /**
- * Exibição dos dados de um confronto. A defesa do alvo é mostrada como dados
- * apenas para comparação visual; a resolução permanece no pipeline de ataque.
+ * Exibição dos dados de um confronto. A defesa é uma dificuldade (número de
+ * sucessos necessários), não uma rolagem independente: por isso ela é mostrada
+ * como meta, nunca como dados falsos. A resolução continua no pipeline de ataque.
  */
 export interface DiceRollDisplay {
   id: number;
@@ -175,6 +181,8 @@ export interface DiceRollDisplay {
   attackerRoll: DiceRollResult;
   defenderName: string;
   defenderRoll: DiceRollResult | null;
+  /** Meta de sucessos do defensor quando não há rolagem (ex.: ND do Tirano). */
+  defenderDifficulty?: number;
   result: string;
   tone: CombatLogEntry['tone'];
   /** Presente quando o overlay espera uma escolha do jogador. */
@@ -224,6 +232,8 @@ export interface GameCommands {
   confirmDiceRoll: () => void;
   /** Habilidade central da classe escolhida na ficha (ação com efeito). */
   useClassAbility: () => void;
+  /** Executa uma manobra do Codex; o alvo pode vir do clique direito. */
+  useManeuver: (maneuverId: string, targetEnemyId?: string) => void;
   closeContextMenu: () => void;
   resetBattle: () => void;
   applyImportedCharacter: (loadout: ImportedCharacterLoadout) => void;

@@ -13,7 +13,7 @@ import {
   getEnemySpecialDamage,
   hasResilience,
 } from '@/game/combat';
-import { EXAMPLE_ENEMIES } from '@/data/enemies';
+import { createExampleEnemyState, EXAMPLE_ENEMIES } from '@/data/enemies';
 
 function makeState(overrides: Partial<EnemyDefinition> = {}): CombatEnemyState {
   return createEnemyState({
@@ -36,20 +36,20 @@ describe('tiers e limites', () => {
     });
     expect(TIER_PROFILES.ROOK).toMatchObject({
       clock: { min: 4, max: 6, default: 5 },
-      dicePool: { min: 4, max: 4, default: 4 },
+      dicePool: { min: 5, max: 5, default: 5 },
       baseDamage: 2,
       actions: 1,
       specialsPerCombat: 1,
     });
     expect(TIER_PROFILES.ELITE).toMatchObject({
       clock: { min: 8, max: 8, default: 8 },
-      dicePool: { min: 6, max: 7, default: 6 },
+      dicePool: { min: 7, max: 7, default: 7 },
       baseDamage: 3,
       actions: 2,
     });
     expect(TIER_PROFILES.LENDARIO).toMatchObject({
       clock: { min: 12, max: 16, default: 14 },
-      dicePool: { min: 8, max: 10, default: 9 },
+      dicePool: { min: 9, max: 9, default: 9 },
       baseDamage: 4,
       specialBaseDamage: 5,
       actions: 2,
@@ -60,15 +60,30 @@ describe('tiers e limites', () => {
   it('clampa valores configuráveis para dentro do intervalo do tier', () => {
     expect(makeState({ tier: 'ROOK', maxClockSegments: 99, dicePool: 1 })).toMatchObject({
       maxClockSegments: 6,
-      dicePool: 4,
+      dicePool: 5,
     });
     expect(makeState({ tier: 'ROOK', maxClockSegments: 1, dicePool: 99 })).toMatchObject({
       maxClockSegments: 4,
-      dicePool: 4,
+      dicePool: 5,
     });
     expect(makeState({ tier: 'LENDARIO', maxClockSegments: 99 }).maxClockSegments).toBe(16);
     expect(makeState({ tier: 'LENDARIO', maxClockSegments: 1 }).maxClockSegments).toBe(12);
+    expect(makeState({ tier: 'MOOK', dicePool: 99 }).dicePool).toBe(3);
     expect(makeState({ tier: 'ELITE', dicePool: 99 }).dicePool).toBe(7);
+    expect(makeState({ tier: 'LENDARIO', dicePool: 1 }).dicePool).toBe(9);
+  });
+
+  it('usa a progressão de dados 3 / 5 / 7 / 9 por tier', () => {
+    const progressao = [
+      ['capanga-sombrio', 3],
+      ['sentinela-rook', 5],
+      ['cavaleiro-elite', 7],
+      ['tirano-lendario', 9],
+    ] as const;
+
+    for (const [id, dados] of progressao) {
+      expect(getEnemyAttackDice(createExampleEnemyState(id))).toBe(dados);
+    }
   });
 
   it('inicia o relógio em zero e aplica resilience por tier', () => {

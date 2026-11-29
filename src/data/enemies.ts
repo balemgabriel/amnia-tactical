@@ -22,7 +22,7 @@ export const EXAMPLE_ENEMIES: EnemyDefinition[] = [
     name: 'Cavaleiro Elite',
     tier: 'ELITE',
     maxClockSegments: 8,
-    dicePool: 6,
+    dicePool: 7,
     flags: {
       resilience: true,
       weakPoints: { head: 1 },

@@ -96,6 +96,11 @@ export function getClockRatio(state: CombatEnemyState): number {
   return Math.min(1, Math.max(0, state.clockSegments / state.maxClockSegments));
 }
 
+/** Sucessos necessários para acertar o inimigo (dificuldade de defesa). */
+export function getEnemyDifficulty(state: CombatEnemyState): number {
+  return state.tier === 'LENDARIO' ? 2 : 1;
+}
+
 /** Dados de ataque do inimigo, incluindo bônus de fase e Joker. */
 export function getEnemyAttackDice(
   state: CombatEnemyState,
