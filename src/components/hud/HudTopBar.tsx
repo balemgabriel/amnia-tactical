@@ -47,16 +47,16 @@ export function HudTopBar() {
   return (
     <section
       aria-label="Status e turno"
-      className="rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-2.5 shadow-lg backdrop-blur md:px-4"
+      className="hud-panel px-3 py-2.5 md:px-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 items-center gap-2.5">
           {/* TODO(assets): retrato/emblema do personagem ativo. */}
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-base text-sky-300">
+          <div className="hud-portrait flex h-11 w-11 shrink-0 items-center justify-center text-xl text-sky-300">
             ⚔
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-slate-50">
+            <p className="truncate font-display text-base text-slate-50">
               {player?.name ?? 'Carregando personagem…'}
             </p>
             <p className="text-[11px] text-slate-500">
@@ -69,7 +69,7 @@ export function HudTopBar() {
 
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 ${PHASE_CLASSES[phase]}`}
+            className={`rounded-[3px] px-2.5 py-1 text-[11px] font-bold ring-1 ${PHASE_CLASSES[phase]}`}
           >
             {PHASE_LABELS[phase]}
           </span>
@@ -80,13 +80,13 @@ export function HudTopBar() {
             label="Relógio de Catástrofe"
             details={[
               'Avança 1 passo por turno inimigo.',
-              'Intervenção (1 PA) pode reduzir 2 passos.',
+              'Não há ação para reduzi-lo: planeje o combate antes da crise.',
             ]}
             footer="Ao chegar no máximo, a cena entra em crise."
           >
             <span
               tabIndex={0}
-              className="flex cursor-help items-center gap-1.5 rounded-full bg-slate-800 px-2.5 py-1 text-[11px] font-mono text-rose-300 outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+              className="flex cursor-help items-center gap-1.5 rounded-full bg-slate-800 px-2.5 py-1 text-[11px] font-mono text-rose-300 outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
               aria-label={`Relógio de Catástrofe: ${clock} de ${clockMax}`}
             >
               <span className="text-[10px] uppercase text-slate-400">Relógio</span>
@@ -142,7 +142,7 @@ export function HudTopBar() {
             >
               <span
                 tabIndex={0}
-                className={`cursor-help rounded border px-1.5 py-0.5 text-[10px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${CONDITION_CLASSES[condition.tone]}`}
+                className={`cursor-help rounded border px-1.5 py-0.5 text-[10px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${CONDITION_CLASSES[condition.tone]}`}
               >
                 {condition.label}
               </span>
@@ -155,8 +155,8 @@ export function HudTopBar() {
         {Array.from({ length: clockMax }).map((_, index) => (
           <span
             key={index}
-            className={`h-1.5 flex-1 rounded-full ${
-              index < clock ? 'bg-rose-500' : 'bg-slate-800'
+            className={`h-2 flex-1 rounded-[1px] ${
+              index < clock ? 'bg-rose-500 shadow-[0_0_6px_rgba(198,62,57,0.7)]' : 'bg-slate-800'
             }`}
           />
         ))}

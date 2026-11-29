@@ -11,14 +11,14 @@ export default function TacticalGamePage() {
       <main className="min-h-screen p-3 text-slate-100 md:p-5">
         <header className="mx-auto mb-3 flex w-full max-w-[1400px] flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-lg font-bold tracking-tight md:text-xl">
+            <h1 className="font-display text-xl tracking-wide text-amber-200 md:text-2xl">
               Amnia Tactical — Playtest Isométrico
             </h1>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-slate-400">
               Phaser 3.80 • Grid 10x10 • Runas &amp; Mácula • PA &amp; Reações
             </p>
           </div>
-          <p className="text-[11px] text-slate-600">
+          <p className="text-[11px] text-slate-500">
             Clique na grid para agir • tooltips mostram custo e efeito
           </p>
         </header>

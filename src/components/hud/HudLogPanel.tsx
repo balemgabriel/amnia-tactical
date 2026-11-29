@@ -56,7 +56,7 @@ export function HudLogPanel() {
         type="button"
         onClick={toggle}
         aria-label={`Abrir log de combate (${unread} novo(s))`}
-        className={`absolute bottom-2 left-2 z-30 flex items-center gap-1.5 rounded-full border border-slate-600/40 bg-slate-950/40 px-2 py-1 font-mono text-[10px] text-slate-300 backdrop-blur-sm transition hover:bg-slate-950/70 ${
+        className={`absolute bottom-2 left-2 z-30 flex items-center gap-1.5 hud-glass px-2 py-1 font-mono text-[10px] text-slate-300 backdrop-blur-sm transition hover:bg-slate-950/70 ${
           unread > 0 ? 'animate-pulse border-slate-400/60' : ''
         }`}
       >
@@ -76,7 +76,7 @@ export function HudLogPanel() {
   return (
     <section
       aria-label="Log de combate"
-      className="absolute bottom-2 left-2 z-30 flex max-h-[42%] w-[min(22rem,70%)] flex-col overflow-hidden rounded-lg border border-slate-600/40 bg-slate-950/55 shadow-xl backdrop-blur-sm"
+      className="absolute bottom-2 left-2 z-30 flex max-h-[42%] w-[min(22rem,70%)] flex-col overflow-hidden hud-glass"
     >
       <header className="flex shrink-0 items-center justify-between border-b border-slate-700/50 px-2 py-1">
         <span className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-widest text-slate-400">

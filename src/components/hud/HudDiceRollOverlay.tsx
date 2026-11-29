@@ -58,10 +58,10 @@ function DiceColumn({
                 <span
                   key={index}
                   aria-hidden="true"
-                  className={`flex h-6 w-6 items-center justify-center rounded border font-mono text-[11px] font-bold shadow ${
+                  className={`flex h-7 w-7 items-center justify-center rounded border font-mono text-[12px] font-bold shadow-md ${
                     highlighted
-                      ? 'border-rose-400 bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/60'
-                      : 'border-slate-600 bg-slate-900 text-slate-100'
+                      ? 'border-rose-400 bg-rose-200 text-rose-900 ring-1 ring-rose-400/60'
+                      : 'border-brass bg-slate-100 text-slate-950'
                   } ${rolling ? 'dice-rolling' : 'dice-settle'}`}
                 >
                   {faceFor(value, index, tick, rolling)}
@@ -144,7 +144,7 @@ export function HudDiceRollOverlay() {
       aria-live="polite"
       className="pointer-events-none absolute left-2 top-2 z-40 w-[min(24rem,68%)]"
     >
-      <div className="rounded-xl border border-slate-700 bg-slate-950/95 p-3 shadow-2xl backdrop-blur">
+      <div className="hud-panel p-3">
         <div className="flex items-baseline justify-between gap-2">
           <p className="truncate text-[11px] font-bold uppercase tracking-wide text-slate-200">
             {roll.label}

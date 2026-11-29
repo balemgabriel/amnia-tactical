@@ -48,7 +48,7 @@ export function PhaserGame() {
         parent: containerRef.current,
         width: 860,
         height: 540,
-        backgroundColor: '#020617',
+        backgroundColor: '#0e0b08',
         pixelArt: true,
         scale: {
           mode: PhaserLib.Scale.FIT,
@@ -66,13 +66,13 @@ export function PhaserGame() {
         clearAbility: () => tacticalScene.clearAbility(),
         endTurn: () => tacticalScene.endPlayerTurn(),
         suppress: () => tacticalScene.suppress(),
-        intervene: () => tacticalScene.intervene(),
         selectWeakPoint: (point) => tacticalScene.selectWeakPoint(point),
         resolveReaction: (type) => tacticalScene.resolveReaction(type),
         attackEnemy: (enemyId) => tacticalScene.attackEnemy(enemyId),
         analyzeEnemy: (enemyId) => tacticalScene.analyzeEnemy(enemyId),
         rerollFailedDice: () => tacticalScene.rerollFailedDice(),
         confirmDiceRoll: () => tacticalScene.confirmDiceRoll(),
+        useClassAbility: () => tacticalScene.useClassAbility(),
         closeContextMenu: () => tacticalScene.closeContextMenu(),
         resetBattle: () => tacticalScene.resetBattle(),
         applyImportedCharacter: (loadout) =>
@@ -92,7 +92,7 @@ export function PhaserGame() {
   return (
     <div
       ref={containerRef}
-      className="aspect-[860/540] w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-950 shadow-2xl"
+      className="hud-board aspect-[860/540] max-h-[calc(100vh-400px)] min-h-[320px] w-full overflow-hidden bg-slate-950"
     />
   );
 }

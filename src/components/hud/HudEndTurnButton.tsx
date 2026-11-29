@@ -27,16 +27,16 @@ export function HudEndTurnButton() {
         event.currentTarget.blur();
       }}
       aria-label={`Encerrar Turno, atalho Enter. ${hint}.`}
-      className={`flex h-20 min-w-[10rem] flex-col items-center justify-center rounded-xl border-2 px-3 outline-none transition ${
+      className={`flex h-20 min-w-[10rem] flex-col items-center justify-center px-3 outline-none transition ${
         enabled
-          ? 'border-amber-400 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 focus-visible:ring-2 focus-visible:ring-amber-300'
-          : 'cursor-not-allowed border-slate-700 bg-slate-800 text-slate-500'
+          ? 'hud-seal hover:brightness-110 focus-visible:ring-2 focus-visible:ring-amber-300'
+          : 'hud-seal-off cursor-not-allowed'
       }`}
     >
       <span aria-hidden="true" className="text-2xl leading-none">
         ⏭
       </span>
-      <span className="mt-1 text-xs font-bold uppercase tracking-wide">
+      <span className="mt-1 text-sm font-bold uppercase tracking-wide">
         Encerrar Turno
       </span>
       <span className="mt-0.5 font-mono text-[9px] text-current opacity-70">

@@ -39,7 +39,7 @@ export function HudInitiativeStrip() {
   if (entries.length === 0) return null;
 
   return (
-    <div className="absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-xl border border-slate-700/40 bg-slate-950/45 px-2 py-1.5 shadow-lg backdrop-blur-sm">
+    <div className="absolute left-1/2 top-2 z-20 -translate-x-1/2 hud-glass hud-glass-light px-2 py-1.5">
       <div className="mb-1 text-center text-[9px] font-bold uppercase tracking-[0.2em] text-slate-500">
         Iniciativa
       </div>
@@ -63,7 +63,7 @@ export function HudInitiativeStrip() {
               <span
                 tabIndex={0}
                 aria-label={`${entry.actor.label}, carta ${entry.card.label}${active ? ', ativo' : ''}`}
-                className="relative flex shrink-0 flex-col items-center gap-0.5 outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                className="relative flex shrink-0 flex-col items-center gap-0.5 outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
               >
                 <span
                   className={`flex items-center justify-center rounded-md border ${KIND_STYLES[entry.actor.kind]} ${

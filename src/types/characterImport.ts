@@ -202,6 +202,8 @@ export interface ImportedCharacterMetadata {
   level?: number;
   className?: string;
   classId?: string | null;
+  /** Id da habilidade central escolhida na ficha (uma por classe). */
+  classAbilityId?: string | null;
   ancestryId?: string | null;
   concept?: string;
   keyAttribute?: ExternalAttributeKey | null;

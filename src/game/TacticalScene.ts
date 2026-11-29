@@ -4,6 +4,11 @@ import { RUNAS_DATABASE, type Runa } from '@/data/runas';
 import { EXAMPLE_ENEMIES } from '@/data/enemies';
 import { TEXTURE_KEYS } from '@/game/assets';
 import {
+  formatClassAbilityCost,
+  getClassAbilityRule,
+  type ClassAbilityRule,
+} from '@/game/classAbilities';
+import {
   availableEnemySecrets,
   describeEnemySecret,
   nextEnemySecret,
@@ -66,6 +71,7 @@ import {
 import type {
   ActionMode,
   BoardContextTarget,
+  ClassAbilityView,
   CombatLogEntry,
   EnemySecretKind,
   DiceRollDecision,
@@ -236,6 +242,11 @@ export class TacticalScene extends Phaser.Scene {
   private carMagicRerollAvailable = true;
   /** Loadout já validado/mapeado fora da cena; null = playtest padrão. */
   private importedLoadout: ImportedCharacterLoadout | null = null;
+  /** Habilidade central escolhida na ficha: uma ação com efeito no combate. */
+  private classAbilityId: string | null = null;
+  private classAbilityRule: ClassAbilityRule | null = null;
+  private classAbilityUsedThisCombat = false;
+  private classAbilityUsedThisRound = false;
 
   private phase: TurnPhase = 'PLAYER_TURN';
   private turnNumber = 1;
@@ -283,6 +294,24 @@ export class TacticalScene extends Phaser.Scene {
     return this.player.stats.arcaneHeat > this.player.stats.arcaneLimit;
   }
 
+  /** Bônus da habilidade central duram até o próximo turno do jogador. */
+  private freshClassBuffs(): Partial<PlayerStats> {
+    return {
+      classAttackDice: 0,
+      classMagicDice: 0,
+      classDamage: 0,
+      classDefenseDice: 0,
+      classSaveDc: 0,
+      classDamageTaken: 0,
+      classMarkedEnemyId: null,
+      classMarkedDice: 0,
+    };
+  }
+
+  private clearClassBuffs() {
+    Object.assign(this.player.stats, this.freshClassBuffs());
+  }
+
   private get isRollPending(): boolean {
     return this.pendingPlayerRoll !== null;
   }
@@ -316,6 +345,13 @@ export class TacticalScene extends Phaser.Scene {
     this.selectedRunaId = this.availableRunas[0]?.id ?? '';
     this.availableSpells = this.importedLoadout?.spells ?? [];
     this.sheetAbilities = this.importedLoadout?.abilities ?? [];
+    this.classAbilityId = this.importedLoadout?.metadata.classAbilityId ?? null;
+    this.classAbilityRule = getClassAbilityRule(
+      this.classAbilityId,
+      this.importedLoadout?.metadata.classId,
+    );
+    this.classAbilityUsedThisCombat = false;
+    this.classAbilityUsedThisRound = false;
     // Deslocamento sempre derivado de DES: 1 PA cobre até 1 + DES espaços.
     this.movementTilesPerPa = Math.max(
       1,
@@ -377,6 +413,7 @@ export class TacticalScene extends Phaser.Scene {
       magicLocked: false,
       exhausted: false,
       forcaBuffDice: 0,
+      ...this.freshClassBuffs(),
     });
 
     const enemySpawns = [
@@ -811,6 +848,8 @@ export class TacticalScene extends Phaser.Scene {
     this.phase = 'PLAYER_TURN';
     this.actionMode = 'MOVE';
     this.resetActionCounts();
+    this.classAbilityUsedThisRound = false;
+    this.clearClassBuffs();
 
     this.player.stats.pa = this.player.stats.maxPa;
     this.player.stats.pm = this.player.stats.maxPm;
@@ -848,53 +887,190 @@ export class TacticalScene extends Phaser.Scene {
     this.emitUIState();
   }
 
-  /** Intervenção: 1 PA para tentar remover passos do Relógio de Catástrofe. */
-  public intervene() {
-    if (this.phase !== 'PLAYER_TURN' || this.isRollPending || this.player.stats.pa < 1) return;
+  /**
+   * Habilidade central da classe: ação com efeito imediato.
+   * A ficha escolhe uma entre as opções da classe na wiki; o custo e os
+   * efeitos vêm de `classAbilities.ts` (SP da wiki convertido para Ímpeto).
+   */
+  public useClassAbility() {
+    const rule = this.classAbilityRule;
+    if (!rule || this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
 
-    this.player.stats.pa -= 1;
-    const rollParams = {
-      baseDice: this.player.stats.attribute + this.player.stats.magicBonus,
-      difficulty: 1,
-      repeatPenalty: getRepeatPenaltyDice(this.actionCounts.RUNA),
-      exhaustedPenalty: this.player.stats.exhausted ? 1 : 0,
-    };
-    const roll = rollDicePool(rollParams);
+    const alreadyUsed =
+      rule.usesPer === 'round'
+        ? this.classAbilityUsedThisRound
+        : rule.usesPer !== null && this.classAbilityUsedThisCombat;
+    if (alreadyUsed) {
+      this.addLog(`${rule.name}: já usada neste ${rule.usesPer === 'round' ? 'turno' : 'combate'}.`, 'error');
+      this.emitUIState();
+      return;
+    }
+    if (
+      this.player.stats.pa < rule.paCost ||
+      this.player.stats.impetus < rule.impetusCost ||
+      (rule.pmCost !== undefined && this.player.stats.pm < rule.pmCost)
+    ) {
+      this.addLog(
+        `${rule.name}: recursos insuficientes (${formatClassAbilityCost(rule)}).`,
+        'error',
+      );
+      this.emitUIState();
+      return;
+    }
 
-    this.presentPlayerRoll({
-      label: 'Intervenção',
-      tone: 'player',
-      attackerName: this.player.stats.name,
-      defenderName: 'Relógio de Catástrofe',
-      rollParams,
-      roll,
-      defenderRoll: null,
-      describe: (final) =>
-        final.mos >= 0
-          ? {
-              result: `Removeu ${Math.min(this.enemyClock, 1 + (final.tier === 'CRITICAL' ? 1 : 0))} passo(s) do Relógio.`,
-              tone: 'player',
-            }
-          : { result: 'Falhou! O Relógio avança 1 passo.', tone: 'error' },
-      commit: (final) => {
-        if (final.mos >= 0) {
-          const removed = Math.min(
-            this.enemyClock,
-            1 + (final.tier === 'CRITICAL' ? 1 : 0),
+    this.player.stats.pa -= rule.paCost;
+    this.player.stats.impetus = spendImpetus(
+      this.player.stats.impetus,
+      rule.impetusCost,
+    );
+    if (rule.pmCost !== undefined) this.player.stats.pm -= rule.pmCost;
+    this.classAbilityUsedThisCombat = true;
+    this.classAbilityUsedThisRound = true;
+
+    // Fúria Arcana rola o d12 da wiki e aplica o efeito sorteado.
+    const effects =
+      rule.id === 'furia-arcana'
+        ? this.rollArcanaFuryEffects()
+        : rule.effects;
+    const applied = this.applyClassAbilityEffects(effects);
+
+    this.addLog(
+      `Habilidade central — ${rule.name} (${formatClassAbilityCost(rule)}): ` +
+        `${applied.length > 0 ? applied.join(' • ') : rule.effect}.`,
+      'player',
+    );
+    this.spawnFloatingText(this.player.pos, rule.name, 0xdcbc72);
+
+    if (this.getAliveEnemies().length === 0) {
+      this.phase = 'VICTORY';
+      this.player.stats.impetus = 0;
+      this.highlightGraphics.clear();
+      this.pathGraphics.clear();
+      this.addLog('Vitória! Todos os inimigos foram derrotados.', 'info');
+    }
+
+    this.recomputeReachable();
+    this.redrawOverlays();
+    this.emitUIState();
+  }
+
+  private rollArcanaFuryEffects(): ClassAbilityRule['effects'] {
+    const table: ClassAbilityRule['effects'][] = [
+      [{ kind: 'defenseDice', amount: 1 }],
+      [{ kind: 'saveDc', amount: 1 }, { kind: 'areaNumb', amount: 1, radius: 2 }],
+      [{ kind: 'attackDice', amount: 1 }, { kind: 'damage', amount: 1 }],
+      [{ kind: 'areaDamage', amount: 1, radius: 3 }],
+      [{ kind: 'saveDc', amount: 1 }],
+      [{ kind: 'defenseDice', amount: 2 }],
+      [{ kind: 'gainPA', amount: 1 }],
+      [{ kind: 'gainPA', amount: 1 }, { kind: 'attackDice', amount: 1 }],
+      [],
+      [{ kind: 'damageTaken', amount: -1 }],
+      [{ kind: 'attackDice', amount: 2 }],
+      [{ kind: 'attackDice', amount: 1 }, { kind: 'damage', amount: 1 }],
+    ];
+    const result = Phaser.Math.Between(1, 12) - 1;
+    this.addLog(`Fúria Arcana: d12 = ${result + 1}.`, 'arcane');
+    return table[result];
+  }
+
+  /** Aplica os efeitos primitivos da habilidade central no estado da cena. */
+  private applyClassAbilityEffects(
+    effects: ClassAbilityRule['effects'],
+  ): string[] {
+    const stats = this.player.stats;
+    const applied: string[] = [];
+
+    for (const effect of effects) {
+      switch (effect.kind) {
+        case 'attackDice':
+          stats.classAttackDice = (stats.classAttackDice ?? 0) + effect.amount;
+          applied.push(`${effect.amount >= 0 ? '+' : ''}${effect.amount}d6 em ataques`);
+          break;
+        case 'magicDice':
+          stats.classMagicDice = (stats.classMagicDice ?? 0) + effect.amount;
+          applied.push(`${effect.amount >= 0 ? '+' : ''}${effect.amount}d6 em magias`);
+          break;
+        case 'damage':
+          stats.classDamage = (stats.classDamage ?? 0) + effect.amount;
+          applied.push(`${effect.amount >= 0 ? '+' : ''}${effect.amount} de dano`);
+          break;
+        case 'defenseDice':
+          stats.classDefenseDice = (stats.classDefenseDice ?? 0) + effect.amount;
+          applied.push(`${effect.amount >= 0 ? '+' : ''}${effect.amount}d6 de defesa`);
+          break;
+        case 'saveDc':
+          stats.classSaveDc = (stats.classSaveDc ?? 0) + effect.amount;
+          applied.push(`${effect.amount >= 0 ? '+' : ''}${effect.amount} no SAVE DC`);
+          break;
+        case 'damageTaken':
+          stats.classDamageTaken = (stats.classDamageTaken ?? 0) + effect.amount;
+          applied.push(`${effect.amount >= 0 ? '+' : ''}${effect.amount} de dano recebido`);
+          break;
+        case 'gainPA':
+          stats.pa += effect.amount;
+          applied.push(`+${effect.amount} PA`);
+          break;
+        case 'gainPM':
+          stats.pm += effect.amount;
+          applied.push(`+${effect.amount} PM`);
+          break;
+        case 'healPV':
+          stats.pv = Math.min(stats.maxPv, stats.pv + effect.amount);
+          applied.push(`+${effect.amount} PV`);
+          break;
+        case 'gainImpetus': {
+          const before = stats.impetus;
+          stats.impetus = Math.min(
+            stats.maxImpetus,
+            stats.impetus + effect.amount,
           );
-          this.enemyClock = Math.max(0, this.enemyClock - removed);
-          this.addLog(
-            `Intervenção (1 PA) removeu ${removed} passo(s) do Relógio de Catástrofe.`,
-            'player',
-            final,
-          );
-          this.spawnFloatingText(this.player.pos, `-${removed} Relógio`, 0x38bdf8);
-        } else {
-          this.addLog('Intervenção falhou! O Relógio avança 1 passo.', 'error', final);
-          this.advanceEnemyClock(1);
+          applied.push(`+${stats.impetus - before} Ímpeto`);
+          break;
         }
-      },
-    });
+        case 'markEnemy': {
+          const target = this.getAliveEnemies().sort(
+            (a, b) =>
+              chebyshevDistance(this.player.pos, a.pos) -
+              chebyshevDistance(this.player.pos, b.pos),
+          )[0];
+          if (target) {
+            stats.classMarkedEnemyId = target.stats.id;
+            stats.classMarkedDice = effect.amount;
+            applied.push(`+${effect.amount}d6 contra ${target.stats.name}`);
+          }
+          break;
+        }
+        case 'areaDamage': {
+          const radius = effect.radius ?? 1;
+          const targets = this.getAliveEnemies().filter(
+            (enemy) => chebyshevDistance(this.player.pos, enemy.pos) <= radius,
+          );
+          for (const enemy of targets) {
+            this.applySegmentsToEnemy(enemy, effect.amount, 'Habilidade central');
+          }
+          applied.push(
+            `+${effect.amount} segmento(s) em ${targets.length} inimigo(s) (${radius} espaço(s))`,
+          );
+          break;
+        }
+        case 'areaNumb': {
+          const radius = effect.radius ?? 1;
+          const targets = this.getAliveEnemies().filter(
+            (enemy) => chebyshevDistance(this.player.pos, enemy.pos) <= radius,
+          );
+          for (const enemy of targets) {
+            enemy.stats.numbedPA = Math.max(enemy.stats.numbedPA, effect.amount);
+          }
+          applied.push(
+            `-${effect.amount} PA em ${targets.length} inimigo(s) (${radius} espaço(s))`,
+          );
+          break;
+        }
+      }
+    }
+
+    return applied;
   }
 
   /**
@@ -1178,7 +1354,7 @@ export class TacticalScene extends Phaser.Scene {
     switch (type) {
       case 'PARRY': {
         const parry = rollDicePool({
-          baseDice: this.player.stats.defenseDice,
+          baseDice: this.getDefenseDice(),
           difficulty: enemySuccesses,
           exhaustedPenalty,
         });
@@ -1197,7 +1373,7 @@ export class TacticalScene extends Phaser.Scene {
       }
       case 'COUNTERATTACK': {
         const counter = rollDicePool({
-          baseDice: this.getPhysicalAttackDice(),
+          baseDice: this.getPhysicalAttackDice(ctx.attacker.stats.id),
           difficulty: enemySuccesses,
           exhaustedPenalty,
         });
@@ -1312,7 +1488,7 @@ export class TacticalScene extends Phaser.Scene {
       }
       case 'OPPORTUNITY_ATTACK': {
         const attack = rollDicePool({
-          baseDice: this.getPhysicalAttackDice(),
+          baseDice: this.getPhysicalAttackDice(ctx.attacker.stats.id),
           difficulty: 1,
           exhaustedPenalty,
         });
@@ -1371,7 +1547,7 @@ export class TacticalScene extends Phaser.Scene {
         defenseRoll ??
         this.buildDefenseDisplayRoll(
           0,
-          Math.min(6, Math.max(2, this.player.stats.defenseDice)),
+          Math.min(6, Math.max(2, this.getDefenseDice())),
         ),
       result:
         result ??
@@ -1581,16 +1757,31 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   /** Pool físico do Codex: atributo + perícia + especialização aplicável. */
-  private getPhysicalAttackDice() {
+  private getPhysicalAttackDice(targetId?: string) {
     const stats = this.player.stats;
+    const markedDice =
+      targetId && stats.classMarkedEnemyId === targetId
+        ? (stats.classMarkedDice ?? 0)
+        : 0;
     return (
       stats.combatAttributeDice +
       stats.combatSkillDice +
       stats.combatSpecializationDice +
       stats.attackBonus +
-      stats.forcaBuffDice
+      stats.forcaBuffDice +
+      (stats.classAttackDice ?? 0) +
+      markedDice
     );
   }
+
+  private getDefenseDice() {
+    return this.player.stats.defenseDice + (this.player.stats.classDefenseDice ?? 0);
+  }
+
+  private getSaveDc() {
+    return this.player.stats.saveDc + (this.player.stats.classSaveDc ?? 0);
+  }
+
 
   private tryPlayerBasicAttack(target: EnemyEntity) {
     if (this.player.stats.pa < 1) {
@@ -1619,7 +1810,7 @@ export class TacticalScene extends Phaser.Scene {
 
     const rollParams = {
       baseDice:
-        this.getPhysicalAttackDice() +
+        this.getPhysicalAttackDice(target.stats.id) +
         this.getInitiativeBonusDice() +
         weakPointDice,
       difficulty: target.stats.difficulty,
@@ -1646,7 +1837,7 @@ export class TacticalScene extends Phaser.Scene {
           'Ataque Básico',
           'player',
           'BASIC_ATTACK',
-          0,
+          this.player.stats.classDamage ?? 0,
         ),
       commit: (final) =>
         this.commitAttackOutcome(
@@ -1655,7 +1846,7 @@ export class TacticalScene extends Phaser.Scene {
           'Ataque Básico',
           'player',
           'BASIC_ATTACK',
-          0,
+          this.player.stats.classDamage ?? 0,
         ),
     });
   }
@@ -1687,7 +1878,7 @@ export class TacticalScene extends Phaser.Scene {
 
     const rollParams = {
       baseDice:
-        this.getPhysicalAttackDice() +
+        this.getPhysicalAttackDice(target.stats.id) +
         2 +
         this.getInitiativeBonusDice() +
         weakPointDice,
@@ -1715,7 +1906,7 @@ export class TacticalScene extends Phaser.Scene {
           'Golpe Sísmico (2 PA)',
           'player',
           'COMPLEX_ATTACK',
-          0,
+          this.player.stats.classDamage ?? 0,
         ),
       commit: (final) =>
         this.commitAttackOutcome(
@@ -1724,7 +1915,7 @@ export class TacticalScene extends Phaser.Scene {
           'Golpe Sísmico (2 PA)',
           'player',
           'COMPLEX_ATTACK',
-          0,
+          this.player.stats.classDamage ?? 0,
         ),
     });
   }
@@ -1792,6 +1983,7 @@ export class TacticalScene extends Phaser.Scene {
       this.player.stats.attribute +
       this.player.stats.magicBonus +
       investedPm +
+      (this.player.stats.classMagicDice ?? 0) +
       this.getInitiativeBonusDice();
 
     this.player.stats.pa -= 1;
@@ -1883,7 +2075,14 @@ export class TacticalScene extends Phaser.Scene {
       ),
       magicTest: true,
       describe: (final) =>
-        this.describeAttackOutcome(target, final, castLabel, 'arcane', 'MAGIC', investedPm),
+        this.describeAttackOutcome(
+          target,
+          final,
+          castLabel,
+          'arcane',
+          'MAGIC',
+          investedPm + (this.player.stats.classDamage ?? 0),
+        ),
       commit: (final) => {
         const landed = final.mos - target.stats.rd >= 0;
         let resisted = false;
@@ -1893,11 +2092,11 @@ export class TacticalScene extends Phaser.Scene {
         if (landed && appliesDebuff(castRunes)) {
           const saveParams = {
             baseDice: Math.min(6, Math.max(2, target.stats.attackDice)),
-            difficulty: this.player.stats.saveDc,
+            difficulty: this.getSaveDc(),
           };
           const saveRoll = rollDicePool(saveParams);
           resisted = saveRoll.mos >= 0;
-          const saveDc = this.player.stats.saveDc;
+          const saveDc = this.getSaveDc();
 
           this.addLog(
             `SAVE de ${target.stats.name} (DIF ${saveDc}): ` +
@@ -1933,7 +2132,7 @@ export class TacticalScene extends Phaser.Scene {
           castLabel,
           'arcane',
           'MAGIC',
-          investedPm,
+          investedPm + (this.player.stats.classDamage ?? 0),
         );
       },
     });
@@ -2372,7 +2571,7 @@ export class TacticalScene extends Phaser.Scene {
           defenderName: this.player.stats.name,
           defenderRoll: this.buildDefenseDisplayRoll(
             1,
-            Math.min(6, Math.max(2, this.player.stats.defenseDice)),
+            Math.min(6, Math.max(2, this.getDefenseDice())),
           ),
           result: 'Ataque errado',
           tone: 'enemy',
@@ -2445,7 +2644,9 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   private damagePlayer(amount: number, label: string, color: number) {
-    this.player.stats.pv = Math.max(0, this.player.stats.pv - amount);
+    // Fúria Primal aumenta o dano recebido; o valor vem do efeito da habilidade.
+    const total = Math.max(0, amount + (this.player.stats.classDamageTaken ?? 0));
+    this.player.stats.pv = Math.max(0, this.player.stats.pv - total);
     const iso = gridToIso(this.player.pos.col, this.player.pos.row, this.origin);
     this.updateHpBar(
       this.player.hpBar,
@@ -2454,7 +2655,7 @@ export class TacticalScene extends Phaser.Scene {
       this.player.stats.pv,
       this.player.stats.maxPv,
     );
-    this.spawnFloatingText(this.player.pos, label, color);
+    this.spawnFloatingText(this.player.pos, total === amount ? label : `-${total} PV`, color);
   }
 
   private spawnFloatingText(pos: GridPos, text: string, color: number) {
@@ -2797,6 +2998,24 @@ export class TacticalScene extends Phaser.Scene {
         ? (this.reachableTiles.get(posKey(this.hoveredTile)) ?? null)
         : null;
 
+    const rule = this.classAbilityRule;
+    const classAbility: ClassAbilityView | null = rule
+      ? {
+          id: rule.id,
+          name: rule.name,
+          classId: rule.classId,
+          className: rule.className,
+          paCost: rule.paCost,
+          impetusCost: rule.impetusCost,
+          pmCost: rule.pmCost,
+          range: rule.range,
+          effect: rule.effect,
+          usesPer: rule.usesPer,
+          usedThisCombat: this.classAbilityUsedThisCombat,
+          usedThisRound: this.classAbilityUsedThisRound,
+        }
+      : null;
+
     this.onStateChange({
       phase: this.phase,
       turnNumber: this.turnNumber,
@@ -2808,6 +3027,7 @@ export class TacticalScene extends Phaser.Scene {
       runeInvestments: { ...this.runeInvestments },
       availableSpells: this.availableSpells,
       sheetAbilities: this.sheetAbilities,
+      classAbility,
       movementTilesPerPa: this.movementTilesPerPa,
       suppressionRecovery: this.suppressionRecovery,
       player: { ...this.player.stats },

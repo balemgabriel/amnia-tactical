@@ -1,0 +1,303 @@
+/*
+ * Tema Amnia — camada visual do HUD.
+ * Só estética: nenhuma regra de jogo depende deste arquivo.
+ * Importado em layout.tsx DEPOIS de globals.css, então vence os estilos do template.
+ * As cores do Tailwind (slate, sky, emerald...) são redefinidas em tailwind.config.ts.
+ */
+
+:root {
+  --ink: #14110e;
+  --ink-2: #1b1713;
+  --brass: #a98749;
+  --brass-hi: #dcbc72;
+  --brass-lo: #4d3d21;
+  --parch: #ece2c8;
+  --background: #14110e;
+  --foreground: #ece2c8;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .92 0 0 0 0 .84 0 0 0 0 .66 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.06'/%3E%3C/svg%3E");
+}
+
+html { color-scheme: dark; }
+
+body {
+  min-height: 100vh;
+  color: var(--parch);
+  font-family: var(--font-text), Georgia, serif;
+  font-synthesis: none;
+  background:
+    radial-gradient(1100px 620px at 50% -8%, #33281c 0%, transparent 62%),
+    radial-gradient(900px 500px at 50% 112%, #241a12 0%, transparent 60%),
+    var(--grain),
+    var(--ink);
+  background-attachment: fixed;
+}
+
+::selection { background: rgb(220 188 114 / .35); color: #fff7e0; }
+
+/* ---------- tipografia ---------- */
+
+/* Números e dados: humanista com algarismos tabulares, não monoespaçada. */
+.font-mono {
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: .01em;
+}
+
+/* Rótulos que o código escreve em CAIXA ALTA viram o display romano, em caixa normal. */
+body .uppercase {
+  text-transform: none;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: .035em;
+}
+h1, h2, h3, summary, button, .font-display {
+  font-family: var(--font-display), Georgia, serif;
+  letter-spacing: .02em;
+}
+button .font-mono, summary .font-mono { font-family: var(--font-text), Georgia, serif; }
+
+/* O texto miúdo do HUD (8–11px) fica pequeno demais nessa família: +1,5px. */
+.text-\[8px\]  { font-size: 9.5px; }
+.text-\[9px\]  { font-size: 10.5px; }
+.text-\[10px\] { font-size: 11.5px; }
+.text-\[11px\] { font-size: 12.5px; }
+
+/* Cantos retos: molduras de metal, não cartões de app. Pílulas (rounded-full) ficam. */
+.rounded-xl { border-radius: 4px; }
+.rounded-lg { border-radius: 3px; }
+.rounded-md, .rounded { border-radius: 2px; }
+
+/* ---------- molduras ---------- */
+
+/* Painel principal: ébano com filete interno de latão e cantoneiras. */
+.hud-panel {
+  --bracket: rgb(220 188 114 / .75);
+  border: 1px solid var(--brass-lo);
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--bracket), var(--bracket)) left 4px top 4px / 12px 1px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) left 4px top 4px / 1px 12px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) right 4px top 4px / 12px 1px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) right 4px top 4px / 1px 12px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) left 4px bottom 4px / 12px 1px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) left 4px bottom 4px / 1px 12px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) right 4px bottom 4px / 12px 1px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) right 4px bottom 4px / 1px 12px no-repeat,
+    linear-gradient(180deg, rgb(255 238 200 / .05), transparent 42%),
+    var(--grain),
+    #1b1713;
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / .65),
+    inset 0 0 0 2px rgb(169 135 73 / .30),
+    0 10px 26px rgb(0 0 0 / .5);
+}
+.hud-panel-alert {
+  border-color: var(--brass-hi);
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / .65),
+    inset 0 0 0 2px rgb(220 188 114 / .45),
+    0 0 36px rgb(217 129 46 / .28),
+    0 14px 40px rgb(0 0 0 / .7);
+}
+.hud-panel-arcane {
+  border-color: #5a4580;
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / .65),
+    inset 0 0 0 2px rgb(139 100 200 / .32),
+    0 0 28px rgb(121 77 178 / .22),
+    0 10px 26px rgb(0 0 0 / .5);
+}
+
+/* Camada translúcida sobre o tabuleiro (iniciativa, log, grupo). */
+.hud-glass {
+  background: linear-gradient(180deg, rgb(31 26 20 / .84), rgb(16 13 10 / .88));
+  border: 1px solid rgb(169 135 73 / .38);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / .5),
+    inset 0 1px 0 rgb(255 236 190 / .08),
+    0 6px 20px rgb(0 0 0 / .55);
+  backdrop-filter: blur(6px);
+}
+.hud-glass-light { background: rgb(20 16 12 / .58); }
+/* Painéis dentro do vidro não repetem a moldura. */
+.hud-glass .hud-panel {
+  background: rgb(0 0 0 / .22);
+  border-color: rgb(77 61 33 / .7);
+  box-shadow: none;
+}
+
+/* Moldura do tabuleiro Phaser. */
+.hud-board {
+  border: 3px double var(--brass);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 5px #1a1510,
+    0 0 0 6px var(--brass-lo),
+    0 20px 50px rgb(0 0 0 / .7);
+}
+
+.hud-portrait {
+  border: 1px solid var(--brass);
+  border-radius: 3px;
+  background: radial-gradient(circle at 50% 30%, #3a2e20, #14100c);
+  box-shadow:
+    inset 0 0 0 2px #0c0a08,
+    inset 0 0 0 3px rgb(169 135 73 / .5),
+    0 2px 6px rgb(0 0 0 / .6);
+  text-shadow: 0 0 12px currentColor;
+}
+
+/* ---------- medidores ---------- */
+
+.hud-track {
+  border: 1px solid var(--brass-lo);
+  border-radius: 2px;
+  background: #0b0907;
+  box-shadow: inset 0 1px 3px #000;
+}
+.hud-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 1px), rgb(0 0 0 / .45) calc(12.5% - 1px) 12.5%);
+}
+.hud-fill {
+  border-radius: 1px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .30), inset 0 -1px 0 rgb(0 0 0 / .35);
+}
+.hud-fill-emerald{background:linear-gradient(180deg,#a0cc99 0%,#61aa55 50%,#407038 100%)}
+.hud-fill-purple{background:linear-gradient(180deg,#ae94d1 0%,#794db2 50%,#503276 100%)}
+.hud-fill-amber{background:linear-gradient(180deg,#e3c482 0%,#d19d2e 50%,#8a681e 100%)}
+.hud-fill-rose{background:linear-gradient(180deg,#dd8b88 0%,#c63e39 50%,#822926 100%)}
+.hud-fill-sky{background:linear-gradient(180deg,#92b8d3 0%,#4a88b5 50%,#315a77 100%)}
+
+/* ---------- barra de ações ---------- */
+
+.hud-tint-sky    { --tint: 74 136 181; }
+.hud-tint-rose   { --tint: 198 62 57; }
+.hud-tint-amber  { --tint: 209 157 46; }
+.hud-tint-purple { --tint: 121 77 178; }
+.hud-tint-cyan   { --tint: 77 178 175; }
+.hud-tint-indigo { --tint: 79 82 176; }
+.hud-tint-slate  { --tint: 133 122 98; }
+
+/* Círculos de runa: cada círculo tem uma cor própria e estável. */
+.hud-circle-reforco     { --tint: 154 23 23;  --tint-text: #e39a98; }
+.hud-circle-elemento    { --tint: 182 70 29;  --tint-text: #e5a279; }
+.hud-circle-alteracao   { --tint: 23 93 154;  --tint-text: #8dbbe3; }
+.hud-circle-multiplicacao { --tint: 208 146 23; --tint-text: #e8c176; }
+.hud-circle-projecao    { --tint: 40 70 32;   --tint-text: #9dc18d; }
+.hud-circle-ilusao      { --tint: 121 47 145; --tint-text: #c79ad9; }
+.hud-circle-miscelaneas { --tint: 78 78 86;   --tint-text: #b6b6be; }
+.hud-circle-reforco,
+.hud-circle-elemento,
+.hud-circle-alteracao,
+.hud-circle-multiplicacao,
+.hud-circle-projecao,
+.hud-circle-ilusao,
+.hud-circle-miscelaneas { color: var(--tint-text); }
+
+.hud-slot {
+  --tint: 133 122 98;
+  border: 1px solid var(--brass-lo);
+  border-radius: 3px;
+  background:
+    radial-gradient(120% 90% at 50% 115%, rgb(var(--tint) / .34), transparent 62%),
+    linear-gradient(180deg, #2d261d, #16120e);
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / .7),
+    inset 0 1px 0 rgb(255 236 190 / .16),
+    0 2px 5px rgb(0 0 0 / .55);
+  text-shadow: 0 0 10px rgb(var(--tint) / .7);
+}
+.hud-slot:not([aria-disabled="true"]):hover { border-color: var(--brass-hi); }
+.hud-slot-on {
+  border-color: var(--brass-hi);
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / .7),
+    0 0 0 1px var(--brass-hi),
+    0 0 16px rgb(220 188 114 / .5);
+}
+
+/* Encerrar turno: selo dourado. */
+.hud-seal {
+  border: 1px solid #f0d58f;
+  border-radius: 4px;
+  color: #261b09;
+  background: linear-gradient(180deg, #e8cb83 0%, #c49a45 52%, #8f6b2b 100%);
+  box-shadow:
+    inset 0 0 0 1px rgb(60 40 10 / .55),
+    inset 0 1px 0 rgb(255 248 220 / .55),
+    0 0 18px rgb(220 188 114 / .3),
+    0 4px 10px rgb(0 0 0 / .55);
+  text-shadow: 0 1px 0 rgb(255 240 200 / .45);
+}
+.hud-seal-off {
+  border: 1px solid var(--brass-lo);
+  border-radius: 4px;
+  color: #6a604d;
+  background: linear-gradient(180deg, #27211a, #17130f);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .6);
+}
+
+/* ---------- dicas, rolagem de dados, rolagem de página ---------- */
+
+.hud-tip {
+  border: 1px solid var(--brass-lo);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #221c15, #120f0c);
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / .6),
+    inset 0 0 0 2px rgb(169 135 73 / .22),
+    0 10px 24px rgb(0 0 0 / .7);
+}
+.hud-tip-title {
+  font-family: var(--font-display), Georgia, serif;
+  color: var(--brass-hi);
+  letter-spacing: .03em;
+}
+
+@keyframes dice-tumble {
+  0%   { transform: translateY(0) rotate(0); }
+  25%  { transform: translateY(-3px) rotate(-14deg); }
+  50%  { transform: translateY(1px) rotate(10deg); }
+  75%  { transform: translateY(-2px) rotate(-6deg); }
+  100% { transform: translateY(0) rotate(0); }
+}
+@keyframes dice-pop {
+  0%   { transform: scale(1.35); }
+  60%  { transform: scale(.95); }
+  100% { transform: scale(1); }
+}
+.dice-rolling { animation: dice-tumble .32s ease-in-out infinite; }
+.dice-settle  { animation: dice-pop .22s ease-out; }
+
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary:hover { color: var(--brass-hi); }
+
+* { scrollbar-width: thin; scrollbar-color: #5a4a2b #14110e; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #14110e; }
+::-webkit-scrollbar-thumb { background: #5a4a2b; border-radius: 1px; border: 1px solid #14110e; }
+
+:where(a, button, [tabindex], summary):focus-visible {
+  outline: 2px solid var(--brass-hi);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dice-rolling, .dice-settle { animation: none; }
+  * { transition-duration: .01ms !important; }
+}
+
+/* Espaço de item vazio na base: encaixe fundo, sem brilho. */
+.hud-slot-empty {
+  display: block;
+  border: 1px solid rgb(77 61 33 / .7);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #0f0c09, #17130f);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / .8), inset 0 0 0 1px rgb(0 0 0 / .5);
+}

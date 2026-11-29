@@ -19,7 +19,7 @@ export function HudBoardSidePanel() {
   return (
     <aside
       aria-label="Grupo e contatos"
-      className={`absolute right-2 top-2 z-30 flex max-h-[calc(100%-1rem)] flex-col overflow-hidden rounded-xl border border-slate-700/50 bg-slate-950/80 shadow-xl backdrop-blur-sm transition-[width] duration-200 ${
+      className={`absolute right-2 top-2 z-30 flex max-h-[calc(100%-1rem)] flex-col overflow-hidden hud-glass transition-[width] duration-200 ${
         expanded ? 'w-[min(18rem,calc(100%-1rem))]' : 'w-12'
       }`}
     >
@@ -33,7 +33,7 @@ export function HudBoardSidePanel() {
           // Mantém o atalho Enter livre para “Encerrar Turno”.
           event.currentTarget.blur();
         }}
-        className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-slate-700/50 px-2 text-left outline-none transition hover:bg-slate-800/60 focus-visible:ring-2 focus-visible:ring-sky-400"
+        className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-slate-700/50 px-2 text-left outline-none transition hover:bg-slate-800/60 focus-visible:ring-2 focus-visible:ring-amber-300"
       >
         {expanded ? (
           <>

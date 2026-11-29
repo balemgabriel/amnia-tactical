@@ -37,7 +37,7 @@ export function HudReactionPrompt() {
       aria-modal="true"
       aria-labelledby="reaction-title"
     >
-      <div className="w-full max-w-md space-y-3 rounded-xl border-2 border-amber-400/70 bg-slate-900 p-4 shadow-2xl">
+      <div className="w-full max-w-md space-y-3 hud-panel hud-panel-alert p-4">
         <div>
           <div className="flex items-center justify-between gap-2">
             <h2 id="reaction-title" className="text-sm font-bold text-amber-300">

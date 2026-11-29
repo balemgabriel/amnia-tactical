@@ -46,7 +46,7 @@ export function HudManobraQuickPanel() {
               className={`flex min-w-[4.5rem] items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold uppercase tracking-wide outline-none transition ${
                 active
                   ? 'border-amber-400 bg-amber-400/15 text-amber-200'
-                  : 'border-slate-700 bg-slate-950/60 text-slate-400 hover:border-slate-500 hover:text-slate-200 focus-visible:ring-2 focus-visible:ring-sky-400'
+                  : 'border-slate-700 bg-slate-950/60 text-slate-400 hover:border-slate-500 hover:text-slate-200 focus-visible:ring-2 focus-visible:ring-amber-300'
               }`}
             >
               <span aria-hidden="true" className="text-xs">
@@ -59,7 +59,7 @@ export function HudManobraQuickPanel() {
       </div>
 
       {group && (
-        <div className="absolute left-0 top-full z-30 mt-2 w-[min(28rem,90vw)] rounded-xl border border-slate-700 bg-slate-950/95 p-2 shadow-2xl backdrop-blur">
+        <div className="absolute left-0 top-full z-30 mt-2 w-[min(28rem,90vw)] hud-panel p-2">
           <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-800 pb-2">
             <p className="text-[11px] font-bold uppercase tracking-wide text-slate-200">
               {group.label}

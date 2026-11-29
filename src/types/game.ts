@@ -103,6 +103,16 @@ export interface PlayerStats {
   defenseDice: number;
   exhausted: boolean;
   forcaBuffDice: number; // Bônus de Runa de Reforço: Força
+  /** Bônus temporários da habilidade central; zerados no início do turno. */
+  classAttackDice?: number;
+  classMagicDice?: number;
+  classDamage?: number;
+  classDefenseDice?: number;
+  classSaveDc?: number;
+  classDamageTaken?: number;
+  /** Alvo marcado por Atirador de Elite / Jogo da Caça / Olho do General. */
+  classMarkedEnemyId?: string | null;
+  classMarkedDice?: number;
 }
 
 /**
@@ -201,7 +211,6 @@ export interface GameCommands {
   clearAbility: () => void;
   endTurn: () => void;
   suppress: () => void;
-  intervene: () => void;
   /** Called shot contra pontos fracos (apenas ataques de jogadores). */
   selectWeakPoint: (point: WeakPoint | null) => void;
   resolveReaction: (type: ReactionType) => void;
@@ -213,11 +222,29 @@ export interface GameCommands {
   rerollFailedDice: () => void;
   /** Confirma o resultado final e aplica os efeitos do teste pendente. */
   confirmDiceRoll: () => void;
+  /** Habilidade central da classe escolhida na ficha (ação com efeito). */
+  useClassAbility: () => void;
   closeContextMenu: () => void;
   resetBattle: () => void;
   applyImportedCharacter: (loadout: ImportedCharacterLoadout) => void;
   // TODO(game): implementar quando existir grupo com múltiplos personagens.
   selectPartyMember?: (id: string) => void;
+}
+
+/** Habilidade central da classe, já convertida para uma ação do HUD. */
+export interface ClassAbilityView {
+  id: string;
+  name: string;
+  classId: string;
+  className: string;
+  paCost: number;
+  impetusCost: number;
+  pmCost?: number;
+  range: string;
+  effect: string;
+  usesPer: 'combat' | 'round' | 'scene' | null;
+  usedThisCombat: boolean;
+  usedThisRound: boolean;
 }
 
 export interface GameUIState {
@@ -232,6 +259,8 @@ export interface GameUIState {
   runeInvestments: Record<string, number>;
   availableSpells: ImportedSpellSummary[];
   sheetAbilities: ImportedAbilitySummary[];
+  /** null quando a ficha não escolheu uma habilidade central. */
+  classAbility: ClassAbilityView | null;
   movementTilesPerPa: number;
   suppressionRecovery: number;
   player: PlayerStats;

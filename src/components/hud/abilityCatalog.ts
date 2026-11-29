@@ -1,4 +1,5 @@
 import { RUNAS_DATABASE } from '@/data/runas';
+import { runeCircleTone, type RuneCircleTone } from '@/data/runeCircleColors';
 import { getRepeatPenaltyDice } from '@/game/dice';
 import type {
   ActionMode,
@@ -24,13 +25,15 @@ export type HudAbilityTone =
   | 'purple'
   | 'cyan'
   | 'indigo'
-  | 'slate';
+  | 'slate'
+  | RuneCircleTone;
 
 type HudAbilityAction =
   | { command: 'mode'; mode: ActionMode }
   | { command: 'rune'; runaId: string }
   | { command: 'ability'; abilityId: string }
-  | { command: 'suppress' | 'intervene' | 'endTurn' };
+  | { command: 'classAbility' }
+  | { command: 'suppress' | 'endTurn' };
 
 export interface HudAbility {
   id: string;
@@ -40,6 +43,7 @@ export interface HudAbility {
   shortcut: string;
   paCost: number;
   pmCost?: number;
+  impetusCost?: number;
   range: string;
   effect: string;
   requirements?: string;
@@ -61,8 +65,11 @@ interface AbilityStatusInput {
   state: GameUIState | null;
   paCost: number;
   pmCost?: number;
+  impetusCost?: number;
   selected?: boolean;
   locked?: boolean;
+  /** Habilidade central já usada no turno/combate. */
+  unavailable?: boolean;
   cooldown?: number;
 }
 
@@ -70,15 +77,21 @@ function resolveStatus({
   state,
   paCost,
   pmCost,
+  impetusCost,
   selected,
   locked,
+  unavailable,
   cooldown = 0,
 }: AbilityStatusInput): HudAbilityStatus {
   if (!state || state.phase !== 'PLAYER_TURN') return 'UNAVAILABLE';
+  if (unavailable) return 'UNAVAILABLE';
   if (locked) return 'LOCKED';
   if (cooldown > 0) return 'COOLDOWN';
   if (state.player.pa < paCost) return 'NO_PA';
   if (pmCost !== undefined && state.player.pm < pmCost) return 'NO_PM';
+  if (impetusCost !== undefined && state.player.impetus < impetusCost) {
+    return 'UNAVAILABLE';
+  }
   return selected ? 'SELECTED' : 'READY';
 }
 
@@ -120,23 +133,39 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
       tone: 'rose',
       action: { command: 'mode', mode: 'BASIC_ATTACK' },
     },
-    {
-      id: 'seismic',
-      label: 'Sísmico',
-      icon: '◈',
+  ];
+
+  // O slot 3 é a habilidade central da classe da ficha. Sem ficha importada
+  // (playtest) ou sem escolha de habilidade, ele nem aparece na barra.
+  const classAbility = state?.classAbility;
+  if (classAbility) {
+    const used =
+      classAbility.usesPer === 'round'
+        ? classAbility.usedThisRound
+        : classAbility.usesPer !== null && classAbility.usedThisCombat;
+    core.push({
+      id: 'class-ability',
+      label: classAbility.name,
+      icon: '✦',
       shortcut: '3',
-      paCost: 2,
-      range: 'Adjacente (8 dirs)',
-      effect: 'Golpe complexo de 2 PA, incluindo diagonais, com dano ampliado por MoS.',
+      paCost: classAbility.paCost,
+      impetusCost: classAbility.impetusCost,
+      range: classAbility.range,
+      effect: classAbility.effect,
+      requirements: `Classe: ${classAbility.className}.`,
+      note: used
+        ? `Já usada neste ${classAbility.usesPer === 'round' ? 'turno' : 'combate'}.`
+        : `Habilidade central de ${classAbility.className}. Efeito aplicado ao ativar.`,
       status: resolveStatus({
         state,
-        paCost: 2,
-        selected: state?.actionMode === 'COMPLEX_ATTACK',
+        paCost: classAbility.paCost,
+        impetusCost: classAbility.impetusCost,
+        unavailable: used,
       }),
       tone: 'amber',
-      action: { command: 'mode', mode: 'COMPLEX_ATTACK' },
-    },
-  ];
+      action: { command: 'classAbility' },
+    });
+  }
 
   const repeatPenalty = getRepeatPenaltyDice(state?.actionCounts.RUNA ?? 0);
   const runes: HudAbility[] = (state?.availableRunas ?? []).map((runa, index) => ({
@@ -149,8 +178,8 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
     range: describeRuneRange(runa),
     effect: describeRuneEffect(runa),
     requirements: [
-      runa.requisito,
       `Círculo ${runa.circulo}`,
+      runa.requisito,
       `Mácula: ${runa.macula}`,
     ]
       .filter(Boolean)
@@ -169,7 +198,7 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
           state.selectedRunaId === runa.id),
       locked: state?.player.magicLocked,
     }),
-    tone: 'purple',
+    tone: runeCircleTone(runa.circulo),
     action: { command: 'rune', runaId: runa.id },
   }));
 
@@ -190,6 +219,9 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
           .map((id) => RUNAS_DATABASE.find((runa) => runa.id === id)?.nome)
           .filter(Boolean)
           .join(' + ') || 'Sem runas reconhecidas no catálogo interno.',
+      requirements: firstRuna
+        ? `Runa principal: ${firstRuna.circulo}.`
+        : undefined,
       note: 'O card permite investir PM e elevar o nível efetivo das runas.',
       status: resolveStatus({
         state,
@@ -198,7 +230,7 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
         selected: state?.activeAbilityId === `spell:${spell.id}`,
         locked: state?.player.magicLocked,
       }),
-      tone: 'indigo',
+      tone: firstRuna ? runeCircleTone(firstRuna.circulo) : 'slate',
       action: { command: 'ability', abilityId: `spell:${spell.id}` },
     };
   });
@@ -215,23 +247,6 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
       status: resolveStatus({ state, paCost: 1 }),
       tone: 'cyan',
       action: { command: 'suppress' },
-    },
-    {
-      id: 'intervene',
-      label: 'Intervenção',
-      icon: '⧗',
-      shortcut: 'E',
-      paCost: 1,
-      range: 'Relógio',
-      effect: 'Teste para reduzir o Relógio de Catástrofe em 2 passos.',
-      requirements: state?.enemyClock === 0 ? 'Relógio já está em zero.' : undefined,
-      status: resolveStatus({
-        state,
-        paCost: 1,
-        locked: state?.enemyClock === 0,
-      }),
-      tone: 'indigo',
-      action: { command: 'intervene' },
     },
     {
       id: 'end-turn',
@@ -276,11 +291,11 @@ export function activateHudAbility(
     case 'ability':
       commands.selectAbility(ability.action.abilityId);
       break;
+    case 'classAbility':
+      commands.useClassAbility();
+      break;
     case 'suppress':
       commands.suppress();
-      break;
-    case 'intervene':
-      commands.intervene();
       break;
     case 'endTurn':
       commands.endTurn();

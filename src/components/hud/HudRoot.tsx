@@ -6,14 +6,12 @@ import { useGameCommands, useGameState } from '@/state/gameStore';
 
 import { activateHudAbility, buildAbilities } from './abilityCatalog';
 import { HudActionBar } from './HudActionBar';
-import { HudActionsManobrasPanel } from './HudActionsManobrasPanel';
 import { HudBoardSidePanel } from './HudBoardSidePanel';
 import { HudContextMenu } from './HudContextMenu';
 import { HudDiceRollOverlay } from './HudDiceRollOverlay';
 import { HudInitiativeStrip } from './HudInitiativeStrip';
 import { HudLogPanel } from './HudLogPanel';
 import { HudReactionPrompt } from './HudReactionPrompt';
-import { HudRuneCard } from './HudRuneCard';
 import { HudTopBar } from './HudTopBar';
 
 interface HudRootProps {
@@ -105,7 +103,7 @@ export function HudRoot({ children }: HudRootProps) {
 
   return (
     <>
-      <div className="mx-auto grid w-full max-w-[1400px] grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_264px]">
+      <div className="mx-auto w-full max-w-[1400px]">
         <div className="min-w-0 space-y-3">
           <HudTopBar />
 
@@ -126,24 +124,22 @@ export function HudRoot({ children }: HudRootProps) {
             <button
               type="button"
               onClick={() => commands?.resetBattle()}
-              className="w-full rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400"
+              className="hud-seal w-full px-3 py-2 text-sm hover:brightness-110"
             >
               Reiniciar combate
             </button>
           )}
 
-          <HudActionBar
-            previewCost={previewCost}
-            onPreviewChange={setPreviewCost}
-          />
-
-          <HudRuneCard />
         </div>
-
-        <aside className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-3 xl:max-h-[calc(100vh-1.5rem)] xl:overflow-y-auto">
-          <HudActionsManobrasPanel />
-        </aside>
       </div>
+
+      {/* Base fixa no rodapé (PA, ações, magias, manobras, encerrar turno). */}
+      <HudActionBar
+        previewCost={previewCost}
+        onPreviewChange={setPreviewCost}
+      />
+      {/* Reserva o espaço da base para o fim da página não ficar escondido. */}
+      <div aria-hidden="true" className="h-56" />
 
       <HudReactionPrompt />
     </>

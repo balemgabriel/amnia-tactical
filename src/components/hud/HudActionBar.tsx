@@ -4,16 +4,33 @@ import { useGameState } from '@/state/gameStore';
 
 import { buildAbilityGroups } from './abilityCatalog';
 import { HudAbilitySlot } from './HudAbilitySlot';
+import { HudActionsManobrasPanel } from './HudActionsManobrasPanel';
 import { HudEndTurnButton } from './HudEndTurnButton';
-import { HudManobraQuickPanel } from './HudManobraQuickPanel';
 import { HudPaTracker } from './HudPaTracker';
+import { HudRuneCard } from './HudRuneCard';
 
 interface HudActionBarProps {
   previewCost: number | null;
   onPreviewChange: (paCost: number | null) => void;
 }
 
-/** Barra inferior: PA no topo, ações ao centro, Encerrar Turno à direita. */
+/** Espaços de item (ainda sem função no combate): só moldura, como nos RPGs de referência. */
+const ITEM_SLOTS = 4;
+
+function Divider() {
+  return (
+    <span
+      aria-hidden="true"
+      className="mx-1 hidden h-14 w-px shrink-0 self-center bg-gradient-to-b from-transparent via-brass to-transparent sm:block"
+    />
+  );
+}
+
+/**
+ * Base fixa no rodapé da tela:
+ * PA centralizados em cima; ações → magias/itens → manobras na mesma fileira;
+ * "Encerrar turno" no canto inferior direito. O card da runa selecionada abre acima.
+ */
 export function HudActionBar({
   previewCost,
   onPreviewChange,
@@ -24,92 +41,80 @@ export function HudActionBar({
   const magicBar = [...runes, ...spells];
 
   return (
-    <section
-      aria-label="Barra de ações táticas"
-      className="rounded-xl border border-slate-800 bg-slate-900/80 p-3 shadow-lg backdrop-blur md:p-4"
-    >
-      <div className="mb-3 flex justify-center border-b border-slate-800 pb-3">
-        <HudPaTracker
-          pa={state?.player.pa ?? 0}
-          maxPa={state?.player.maxPa ?? 4}
-          previewCost={previewCost}
-          hoveredCost={state?.hoveredCost ?? null}
-          tilesPerPa={state?.movementTilesPerPa ?? 1}
-        />
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 px-3 pb-3">
+      <div className="pointer-events-auto w-[min(44rem,100%)]">
+        <HudRuneCard />
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-        <div className="min-w-0 space-y-2">
-          <div className="flex flex-wrap items-start justify-center gap-x-4 gap-y-2">
-            <div>
-              <p className="mb-1 text-center text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                Ações principais
-              </p>
-              <div className="flex flex-wrap justify-center gap-1.5">
-                {core.map((ability) => (
-                  <HudAbilitySlot
-                    key={ability.id}
-                    ability={ability}
-                    onPreviewChange={onPreviewChange}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <p className="mb-1 text-center text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                Magias &amp; itens
-              </p>
-              <div className="flex min-h-[2.5rem] flex-wrap justify-center gap-1">
-                {magicBar.map((ability) => (
-                  <HudAbilitySlot
-                    key={ability.id}
-                    ability={ability}
-                    onPreviewChange={onPreviewChange}
-                    compact
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="h-px w-full bg-slate-800" />
-
-          <div>
-            <p className="mb-1 text-center text-[10px] font-bold uppercase tracking-wide text-slate-500">
-              Ações rápidas
-            </p>
-            <div className="flex flex-wrap justify-center gap-1.5">
-              {quickUtilities.map((ability) => (
-                <HudAbilitySlot
-                  key={ability.id}
-                  ability={ability}
-                  onPreviewChange={onPreviewChange}
-                />
-              ))}
-            </div>
-            <p className="mb-1 mt-2 text-center text-[10px] font-bold uppercase tracking-wide text-slate-500">
-              Manobras &amp; ações
-            </p>
-            <div className="mx-auto w-full max-w-xl">
-              <HudManobraQuickPanel />
-            </div>
-          </div>
-
-          <p className="text-center text-[10px] leading-relaxed text-slate-600">
-            Atalhos: <span className="text-slate-400">1-3 ações</span>,{' '}
-            <span className="text-slate-400">4+ runas/magias</span>,{' '}
-            <span className="text-slate-400">Q/E utilitários</span>,{' '}
-            <span className="text-slate-400">grupos abrem manobras</span>,{' '}
-            <span className="text-slate-400">Esc fecha cards</span>,{' '}
-            <span className="text-slate-400">Enter encerra</span>.
-          </p>
+      <section
+        aria-label="Barra de ações táticas"
+        className="hud-panel pointer-events-auto max-w-full px-4 pb-3 pt-2.5"
+      >
+        <div className="mb-2 flex justify-center">
+          <HudPaTracker
+            pa={state?.player.pa ?? 0}
+            maxPa={state?.player.maxPa ?? 4}
+            previewCost={previewCost}
+            hoveredCost={state?.hoveredCost ?? null}
+            tilesPerPa={state?.movementTilesPerPa ?? 1}
+          />
         </div>
 
-        <div className="flex justify-end">
-          <HudEndTurnButton />
+        <div className="flex items-center justify-center gap-x-2">
+          <div role="group" aria-label="Ações" className="flex flex-wrap items-center justify-center gap-1.5">
+            {core.map((ability) => (
+              <HudAbilitySlot
+                key={ability.id}
+                ability={ability}
+                onPreviewChange={onPreviewChange}
+              />
+            ))}
+            {quickUtilities.map((ability) => (
+              <HudAbilitySlot
+                key={ability.id}
+                ability={ability}
+                onPreviewChange={onPreviewChange}
+              />
+            ))}
+          </div>
+
+          <Divider />
+
+          <div
+            role="group"
+            aria-label="Magias e itens"
+            className="grid grid-flow-col grid-rows-2 gap-1.5"
+          >
+            {magicBar.map((ability) => (
+              <HudAbilitySlot
+                key={ability.id}
+                ability={ability}
+                onPreviewChange={onPreviewChange}
+                compact
+              />
+            ))}
+            {Array.from({ length: ITEM_SLOTS }).map((_, index) => (
+              <span
+                key={`item-${index}`}
+                aria-hidden="true"
+                className="hud-slot-empty h-12 w-12"
+              />
+            ))}
+          </div>
+
+          <Divider />
+
+          <HudActionsManobrasPanel />
         </div>
+
+        <p className="mt-2 hidden text-center text-[10px] leading-relaxed text-slate-500 md:block">
+          1-2 ações • 3 habilidade da classe • 4+ runas/magias • Q supressão • Enter encerra turno
+        </p>
+      </section>
+
+      <div className="pointer-events-auto lg:fixed lg:bottom-3 lg:right-3">
+        <HudEndTurnButton />
       </div>
-    </section>
+    </div>
   );
 }

@@ -11,11 +11,11 @@ interface HudMeterProps {
 }
 
 const BAR_CLASSES: Record<HudMeterProps['tone'], string> = {
-  emerald: 'bg-emerald-500',
-  purple: 'bg-purple-500',
-  amber: 'bg-amber-400',
-  rose: 'bg-rose-500',
-  sky: 'bg-sky-500',
+  emerald: 'hud-fill hud-fill-emerald',
+  purple: 'hud-fill hud-fill-purple',
+  amber: 'hud-fill hud-fill-amber',
+  rose: 'hud-fill hud-fill-rose',
+  sky: 'hud-fill hud-fill-sky',
 };
 
 export function HudMeter({
@@ -44,8 +44,8 @@ export function HudMeter({
         </span>
       </div>
       <div
-        className={`relative w-full overflow-hidden rounded-full bg-slate-800 ${
-          compact ? 'h-1.5' : 'h-2.5'
+        className={`hud-track relative w-full overflow-hidden ${
+          compact ? 'h-2' : 'h-3'
         }`}
         role="meter"
         aria-label={label}
@@ -54,7 +54,7 @@ export function HudMeter({
         aria-valuenow={value}
       >
         <div
-          className={`h-full rounded-full transition-[width] duration-200 ${BAR_CLASSES[tone]}`}
+          className={`h-full transition-[width] duration-200 ${BAR_CLASSES[tone]}`}
           style={{ width: `${ratio}%` }}
         />
       </div>

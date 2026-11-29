@@ -29,10 +29,10 @@ export function HudPaTracker({
         : `Mover: 1 PA = até ${tilesPerPa} espaços • repita sem penalidade`;
 
   return (
-    // Largura fixa: a prévia no hover não pode redimensionar a coluna do grid,
-    // senão as ações ao lado “pulam” quando o tooltip aparece.
-    <div className="flex w-48 shrink-0 flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-2">
+    // Largura fixa: a prévia no hover não pode redimensionar a base,
+    // senão os slots ao lado “pulam” quando o texto muda.
+    <div className="flex w-80 max-w-full shrink-0 flex-col items-center gap-1">
+      <div className="flex items-baseline justify-center gap-3">
         <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
           Pontos de Ação
         </span>
@@ -42,7 +42,7 @@ export function HudPaTracker({
       </div>
 
       <div
-        className="flex items-center gap-2"
+        className="flex items-center gap-2.5 py-0.5"
         role="meter"
         aria-label="Pontos de Ação"
         aria-valuemin={0}
@@ -55,12 +55,12 @@ export function HudPaTracker({
           return (
             <span
               key={index}
-              className={`h-3.5 w-3.5 rounded-full border transition-colors ${
+              className={`h-3.5 w-3.5 rotate-45 rounded-[2px] border transition-colors ${
                 filled
-                  ? 'border-emerald-300 bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.55)]'
+                  ? 'border-emerald-200 bg-emerald-400 shadow-[0_0_8px_rgba(97,170,85,0.75)]'
                   : spending
                     ? 'border-rose-400 bg-rose-500/40'
-                    : 'border-slate-600 bg-slate-700'
+                    : 'border-slate-600 bg-slate-900'
               }`}
               aria-hidden="true"
             />
@@ -69,7 +69,7 @@ export function HudPaTracker({
       </div>
 
       <p
-        className="h-4 truncate text-[10px] text-slate-500"
+        className="h-4 w-full truncate text-center text-[10px] text-slate-500"
         title={previewText}
         aria-live="polite"
       >

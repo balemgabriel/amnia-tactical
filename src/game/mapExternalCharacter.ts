@@ -1,3 +1,4 @@
+import { getClassAbilityRule, formatClassAbilityCost } from '@/game/classAbilities';
 import { PERFECTIONIST_IMPETUS } from '@/game/impetus';
 import { spellSaveDc } from '@/game/magicRules';
 import type { MagicKeyAttribute } from '@/types/game';
@@ -270,8 +271,8 @@ export function mapExternalSheet(
       ` = ${combatAttributeDice + combatSkillDice + combatSpecializationDice}d6.`,
   );
 
-  // Habilidades de classe não têm regra de combate no Tactical ainda: viram
-  // possibilidades informativas no catálogo, sem afetar o resultado dos testes.
+  // A habilidade central virou ação do combate. Talentos, impulsos e perícias
+  // continuam informativos, pois a wiki não define efeito tactical para eles.
   const abilities: ImportedAbilitySummary[] = [];
   const addSheetAbility = (
     id: string | null | undefined,
@@ -289,7 +290,17 @@ export function mapExternalSheet(
     });
   };
 
-  addSheetAbility(character.classAbilityId, 'classe');
+  const classRule = getClassAbilityRule(character.classAbilityId, character.classId);
+  if (character.classAbilityId) {
+    abilities.push({
+      id: `classe:${character.classAbilityId}`,
+      label: classRule?.name ?? humanizeExternalId(character.classAbilityId),
+      source: 'classe',
+      description: classRule
+        ? `${formatClassAbilityCost(classRule)}. ${classRule.effect}`
+        : 'Habilidade central da ficha externa. Efeito específico ainda não implementado no Tactical.',
+    });
+  }
   addSheetAbility(character.classTalentId, 'talento');
   addSheetAbility(character.impulseId, 'impulso');
   for (const [skillId, value] of Object.entries(character.skills)
@@ -298,9 +309,14 @@ export function mapExternalSheet(
     .slice(0, 4)) {
     addSheetAbility(skillId, 'pericia', `${getPericiaNome(skillId)} nível ${value}`);
   }
-  if (abilities.length > 0) {
+  if (abilities.some((ability) => ability.source !== 'classe')) {
     warnings.add(
-      'Habilidades de classe/talento/impulso e perícias aparecem como possibilidades; só magias e runas têm efeito no combate.',
+      'Talentos, impulsos e perícias aparecem como possibilidades; a habilidade central da classe tem efeito no combate.',
+    );
+  }
+  if (!classRule && character.classAbilityId) {
+    warnings.add(
+      'Habilidade central da wiki não reconhecida pelo Tactical; slot externo permanece informativo.',
     );
   }
 
@@ -350,6 +366,7 @@ export function mapExternalSheet(
       ...(character.level === undefined ? {} : { level: character.level }),
       ...(character.classId ? { classId: character.classId } : {}),
       ...(character.classId ? { className: character.classId } : {}),
+      ...(character.classAbilityId ? { classAbilityId: character.classAbilityId } : {}),
       ...(character.ancestryId ? { ancestryId: character.ancestryId } : {}),
       ...(character.concept ? { concept: character.concept } : {}),
       ...(character.keyAttribute ? { keyAttribute: character.keyAttribute } : {}),

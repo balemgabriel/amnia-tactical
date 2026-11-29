@@ -58,7 +58,7 @@ export function HudContextMenu() {
         left: `${contextTarget.xRatio * 100}%`,
         top: `${contextTarget.yRatio * 100}%`,
       }}
-      className={`absolute z-40 w-[17rem] max-w-[calc(100%-1rem)] rounded-xl border border-slate-600/60 bg-slate-950/95 p-2 shadow-2xl backdrop-blur ${
+      className={`absolute z-40 w-[17rem] max-w-[calc(100%-1rem)] hud-panel p-2 ${
         flipX ? '-translate-x-full' : 'translate-x-2'
       } ${flipY ? '-translate-y-full' : 'translate-y-2'}`}
     >
@@ -130,7 +130,7 @@ export function HudContextMenu() {
                       setOpenGroupId(open ? null : group.id);
                       event.currentTarget.blur();
                     }}
-                    className={`flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-[11px] outline-none transition focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                    className={`flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-[11px] outline-none transition focus-visible:ring-2 focus-visible:ring-amber-300 ${
                       open
                         ? 'border-amber-400/60 bg-amber-400/10 text-amber-200'
                         : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-600'
@@ -270,7 +270,7 @@ function MenuButton({
         onClick();
         event.currentTarget.blur();
       }}
-      className="flex w-full items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-2 text-left outline-none transition hover:border-slate-600 hover:bg-slate-800/70 focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
+      className="flex w-full items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-2 text-left outline-none transition hover:border-slate-600 hover:bg-slate-800/70 focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
     >
       <span aria-hidden="true" className="text-base">
         {icon}

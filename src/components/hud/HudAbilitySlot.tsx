@@ -12,13 +12,20 @@ import {
 import { HudTooltip } from './HudTooltip';
 
 const TONE_CLASSES: Record<HudAbilityTone, string> = {
-  sky: 'border-sky-500/50 bg-sky-500/10 text-sky-200',
-  rose: 'border-rose-500/50 bg-rose-500/10 text-rose-200',
-  amber: 'border-amber-500/50 bg-amber-500/10 text-amber-200',
-  purple: 'border-purple-500/50 bg-purple-500/10 text-purple-200',
-  cyan: 'border-cyan-500/50 bg-cyan-500/10 text-cyan-200',
-  indigo: 'border-indigo-500/50 bg-indigo-500/10 text-indigo-200',
-  slate: 'border-slate-600 bg-slate-800 text-slate-300',
+  sky: 'hud-tint-sky text-sky-200',
+  rose: 'hud-tint-rose text-rose-200',
+  amber: 'hud-tint-amber text-amber-200',
+  purple: 'hud-tint-purple text-purple-200',
+  cyan: 'hud-tint-cyan text-cyan-200',
+  indigo: 'hud-tint-indigo text-indigo-200',
+  slate: 'hud-tint-slate text-slate-300',
+  'circle-reforco': 'hud-circle-reforco',
+  'circle-elemento': 'hud-circle-elemento',
+  'circle-alteracao': 'hud-circle-alteracao',
+  'circle-multiplicacao': 'hud-circle-multiplicacao',
+  'circle-projecao': 'hud-circle-projecao',
+  'circle-ilusao': 'hud-circle-ilusao',
+  'circle-miscelaneas': 'hud-circle-miscelaneas',
 };
 
 const STATUS_LABELS: Record<HudAbilityStatus, string> = {
@@ -50,7 +57,13 @@ export function HudAbilitySlot({
   const selected = ability.status === 'SELECTED';
 
   const tooltipDetails = [
-    `${ability.paCost} PA${ability.pmCost ? ` • ${ability.pmCost} PM` : ''}`,
+    [
+      ability.paCost > 0 ? `${ability.paCost} PA` : null,
+      ability.impetusCost ? `${ability.impetusCost} Ímpeto` : null,
+      ability.pmCost ? `${ability.pmCost} PM` : null,
+    ]
+      .filter(Boolean)
+      .join(' + ') || 'Sem custo',
     `Alcance: ${ability.range}`,
     ability.effect,
     ability.requirements,
@@ -86,17 +99,17 @@ export function HudAbilitySlot({
           // de acionar o atalho global de "Encerrar Turno".
           event.currentTarget.blur();
         }}
-        className={`relative flex flex-col items-center justify-center rounded-lg border text-center outline-none transition ${
+        className={`hud-slot relative flex flex-col items-center justify-center text-center outline-none transition ${
           compact
-            ? 'h-10 w-10'
+            ? 'h-12 w-12'
             : `h-14 sm:h-16 ${wide ? 'w-20 sm:w-24' : 'w-14 sm:w-16'}`
         } ${TONE_CLASSES[ability.tone]} ${
           selected
-            ? 'ring-2 ring-white/70 ring-offset-2 ring-offset-slate-900'
+            ? 'hud-slot-on'
             : ''
         } ${
           enabled
-            ? 'hover:brightness-125 focus-visible:ring-2 focus-visible:ring-sky-400'
+            ? 'hover:brightness-125 focus-visible:ring-2 focus-visible:ring-amber-300'
             : 'cursor-not-allowed opacity-45'
         }`}
       >
@@ -108,7 +121,7 @@ export function HudAbilitySlot({
           {ability.shortcut}
         </span>
         <span
-          className={`leading-none ${compact ? 'text-base' : 'text-xl sm:text-2xl'}`}
+          className={`leading-none ${compact ? 'text-lg' : 'text-xl sm:text-2xl'}`}
           aria-hidden="true"
         >
           {ability.icon}

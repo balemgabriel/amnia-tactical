@@ -1,6 +1,7 @@
 'use client';
 
 import { RUNAS_DATABASE, type Runa } from '@/data/runas';
+import { RUNE_CIRCLE_RGB, RUNE_CIRCLE_TEXT } from '@/data/runeCircleColors';
 import { useGameCommands, useGameState } from '@/state/gameStore';
 
 import { describeRuneEffect, describeRuneRange } from './hudView';
@@ -64,6 +65,9 @@ export function HudRuneCard() {
 
   if (rows.length === 0) return null;
 
+  const titleColor = rows.length > 0
+    ? RUNE_CIRCLE_TEXT[rows[0].runa.circulo]
+    : undefined;
   const investedTotal = rows.reduce((sum, row) => sum + row.invested, 0);
   const totalCost = baseCost + investedTotal;
   const maxEffectiveLevel = Math.max(
@@ -81,11 +85,16 @@ export function HudRuneCard() {
   return (
     <section
       aria-label={`Card de ${title}`}
-      className="rounded-xl border border-indigo-500/40 bg-slate-900/95 p-3 shadow-xl backdrop-blur"
+      className="hud-panel hud-panel-arcane p-3"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-bold text-indigo-200">{title}</h2>
+          <h2
+            className="text-sm font-bold"
+            style={titleColor ? { color: titleColor } : undefined}
+          >
+            {title}
+          </h2>
           <p className="mt-0.5 text-[11px] text-slate-400">
             1 PA • {totalCost} PM ({baseCost} base
             {investedTotal > 0 ? ` + ${investedTotal} investido(s)` : ''}) • Limiar
@@ -107,7 +116,8 @@ export function HudRuneCard() {
           return (
             <div
               key={runa.id}
-              className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-2 py-2"
+              className="flex flex-wrap items-center gap-2 rounded-lg border border-l-2 border-slate-800 bg-slate-950/70 px-2 py-2"
+              style={{ borderLeftColor: `rgb(${RUNE_CIRCLE_RGB[runa.circulo]})` }}
             >
               <span className="w-7 text-center text-lg" aria-hidden="true">
                 {runa.simbolo}
@@ -120,6 +130,12 @@ export function HudRuneCard() {
                       → N{effectiveLevel}
                     </span>
                   )}
+                  <span
+                    className="ml-2 text-[9px] font-semibold uppercase"
+                    style={{ color: RUNE_CIRCLE_TEXT[runa.circulo] }}
+                  >
+                    {runa.circulo}
+                  </span>
                 </p>
                 <p className="text-[10px] text-slate-500">
                   {describeRuneEffect(runa)} • {describeRuneRange(runa)}

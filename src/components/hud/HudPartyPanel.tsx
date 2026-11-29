@@ -20,7 +20,7 @@ export function HudPartyPanel() {
   return (
     <section
       aria-label="Grupo"
-      className="rounded-xl border border-slate-800 bg-slate-900/80 p-3 shadow-lg backdrop-blur"
+      className="hud-panel p-3"
     >
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-[11px] font-bold uppercase tracking-wide text-slate-400">

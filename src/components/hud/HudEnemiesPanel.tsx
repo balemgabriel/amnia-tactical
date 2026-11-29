@@ -29,7 +29,7 @@ export function HudEnemiesPanel() {
   return (
     <section
       aria-label="Inimigos"
-      className="rounded-xl border border-slate-800 bg-slate-900/80 p-3 shadow-lg backdrop-blur"
+      className="hud-panel p-3"
     >
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
@@ -163,7 +163,7 @@ export function HudEnemiesPanel() {
                         )
                       }
                       aria-pressed={state?.calledShot === point}
-                      className={`rounded border px-1 py-0.5 text-[9px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-40 ${
+                      className={`rounded border px-1 py-0.5 text-[9px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-40 ${
                         state?.calledShot === point
                           ? 'border-amber-400/60 bg-amber-400/15 text-amber-200'
                           : 'border-slate-700 bg-slate-800 text-slate-300'

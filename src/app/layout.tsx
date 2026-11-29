@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
+import { Alegreya_Sans, Marcellus } from "next/font/google";
 import "./globals.css";
+import "./theme.css";
 
-const geistSans = localFont({
-  src: "./fonts/GeistVF.woff",
-  variable: "--font-geist-sans",
-  weight: "100 900",
+// Títulos e rótulos: capitais romanas gravadas, de leitura calma em tamanho pequeno.
+const display = Marcellus({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-display",
 });
-const geistMono = localFont({
-  src: "./fonts/GeistMonoVF.woff",
-  variable: "--font-geist-mono",
-  weight: "100 900",
+// Texto e números: humanista com cara de manuscrito, legível em 11–13px.
+const text = Alegreya_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "700", "800"],
+  variable: "--font-text",
 });
 
 export const metadata: Metadata = {
@@ -26,9 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+      <body className={`${display.variable} ${text.variable} antialiased`}>
         {children}
       </body>
     </html>

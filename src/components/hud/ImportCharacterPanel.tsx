@@ -73,8 +73,8 @@ export function ImportCharacterPanel() {
   }
 
   return (
-    <details className="mx-auto w-full max-w-[1400px] rounded-xl border border-slate-800 bg-slate-900/80 shadow-lg backdrop-blur">
-      <summary className="cursor-pointer list-none px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-sky-400">
+    <details className="hud-panel mx-auto w-full max-w-[1400px]">
+      <summary className="cursor-pointer list-none px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-amber-300">
         Importar ficha do Amnia v2
         <span className="ml-2 font-mono text-[10px] normal-case text-slate-600">
           código AMNIA1… ou JSON
