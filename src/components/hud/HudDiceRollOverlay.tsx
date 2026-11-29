@@ -2,13 +2,12 @@
 
 import { useEffect, useState } from 'react';
 
-import { useGameState } from '@/state/gameStore';
+import { useGameCommands, useGameState } from '@/state/gameStore';
 import type { DiceRollDisplay, DiceRollResult } from '@/types/game';
 
 const ROLL_INTERVAL_MS = 80;
 const ROLL_DURATION_MS = 720;
 const ROLL_TICKS = Math.floor(ROLL_DURATION_MS / ROLL_INTERVAL_MS);
-const HIDE_DELAY_MS = 1800;
 const MAX_FACES = 8;
 
 function faceFor(value: number, index: number, tick: number, rolling: boolean) {
@@ -23,6 +22,8 @@ interface DiceColumnProps {
   rolling: boolean;
   tick: number;
   tone: 'attacker' | 'defender';
+  /** Dados que acabaram de ser re-rolados pelo Ímpeto do Perfeccionista. */
+  highlightedIndices?: number[];
 }
 
 function DiceColumn({
@@ -32,6 +33,7 @@ function DiceColumn({
   rolling,
   tick,
   tone,
+  highlightedIndices = [],
 }: DiceColumnProps) {
   const accent =
     tone === 'attacker'
@@ -49,17 +51,23 @@ function DiceColumn({
       <div className="mt-1.5 flex min-h-7 flex-wrap items-center gap-1">
         {roll ? (
           <>
-            {roll.rolls.slice(0, MAX_FACES).map((value, index) => (
-              <span
-                key={index}
-                aria-hidden="true"
-                className={`flex h-6 w-6 items-center justify-center rounded border border-slate-600 bg-slate-900 font-mono text-[11px] font-bold text-slate-100 shadow ${
-                  rolling ? 'dice-rolling' : 'dice-settle'
-                }`}
-              >
-                {faceFor(value, index, tick, rolling)}
-              </span>
-            ))}
+            {roll.rolls.slice(0, MAX_FACES).map((value, index) => {
+              const highlighted =
+                tone === 'attacker' && highlightedIndices.includes(index);
+              return (
+                <span
+                  key={index}
+                  aria-hidden="true"
+                  className={`flex h-6 w-6 items-center justify-center rounded border font-mono text-[11px] font-bold shadow ${
+                    highlighted
+                      ? 'border-rose-400 bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/60'
+                      : 'border-slate-600 bg-slate-900 text-slate-100'
+                  } ${rolling ? 'dice-rolling' : 'dice-settle'}`}
+                >
+                  {faceFor(value, index, tick, rolling)}
+                </span>
+              );
+            })}
             {roll.rolls.length > MAX_FACES && (
               <span className="font-mono text-[10px] text-slate-500">
                 +{roll.rolls.length - MAX_FACES}
@@ -88,19 +96,23 @@ const RESULT_TONES: Record<DiceRollDisplay['tone'], string> = {
   error: 'text-red-300',
 };
 
-/** Animação curta: os dados giram e param antes do resultado aparecer. */
+/**
+ * Mostra o confronto de dados e espera a decisão do jogador.
+ * O overlay não se fecha sozinho: `Continuar` aplica o resultado final e
+ * `Re-rolar` gasta 1 Ímpeto para trocar até 2 dados falhos (quantas vezes
+ * quiser), sem aplicar efeitos antes da confirmação.
+ */
 export function HudDiceRollOverlay() {
-  const roll = useGameState()?.diceRoll ?? null;
+  const state = useGameState();
+  const commands = useGameCommands();
+  const roll = state?.diceRoll ?? null;
+  const decision = roll?.decision ?? null;
+  const impetus = state?.player.impetus ?? 0;
   const [tick, setTick] = useState(0);
-  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (!roll) {
-      setVisible(false);
-      return;
-    }
+    if (!roll) return;
     setTick(0);
-    setVisible(true);
     const interval = window.setInterval(
       () => setTick((current) => current + 1),
       ROLL_INTERVAL_MS,
@@ -109,25 +121,28 @@ export function HudDiceRollOverlay() {
       window.clearInterval(interval);
       setTick(ROLL_TICKS);
     }, ROLL_DURATION_MS);
-    const hideTimeout = window.setTimeout(
-      () => setVisible(false),
-      HIDE_DELAY_MS,
-    );
     return () => {
       window.clearInterval(interval);
       window.clearTimeout(settleTimeout);
-      window.clearTimeout(hideTimeout);
     };
-  }, [roll, roll?.id]);
+    // Re-rolagens mantêm o mesmo id: não reiniciam a animação.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roll?.id]);
 
-  if (!roll || !visible) return null;
+  if (!roll) return null;
 
   const rolling = tick < ROLL_TICKS;
+  const freeReroll = (decision?.rerollCost ?? 1) === 0;
+  const canReroll =
+    Boolean(decision) &&
+    Boolean(commands) &&
+    impetus >= (decision?.rerollCost ?? 1) &&
+    (decision?.failedDice ?? 0) > 0;
 
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none absolute left-2 top-2 z-40 w-[min(22rem,62%)]"
+      className="pointer-events-none absolute left-2 top-2 z-40 w-[min(24rem,68%)]"
     >
       <div className="rounded-xl border border-slate-700 bg-slate-950/95 p-3 shadow-2xl backdrop-blur">
         <div className="flex items-baseline justify-between gap-2">
@@ -135,9 +150,10 @@ export function HudDiceRollOverlay() {
             {roll.label}
           </p>
           <p className="shrink-0 text-[9px] font-semibold uppercase tracking-widest text-slate-600">
-            ataque vs defesa
+            {decision ? 'decisão pendente' : 'ataque vs defesa'}
           </p>
         </div>
+
         <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
           <DiceColumn
             label="Atacante"
@@ -146,6 +162,7 @@ export function HudDiceRollOverlay() {
             rolling={rolling}
             tick={tick}
             tone="attacker"
+            highlightedIndices={decision?.lastRerolledIndices}
           />
           <span className="font-black text-slate-600">VS</span>
           <DiceColumn
@@ -157,6 +174,7 @@ export function HudDiceRollOverlay() {
             tone="defender"
           />
         </div>
+
         <p
           className={`mt-2 text-center text-xs font-bold ${RESULT_TONES[roll.tone]} ${
             rolling ? 'opacity-40' : 'opacity-100'
@@ -164,6 +182,53 @@ export function HudDiceRollOverlay() {
         >
           {rolling ? 'rolando…' : roll.result}
         </p>
+
+        {decision && (
+          <div className="mt-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-1.5">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-rose-200">
+              {freeReroll ? 'Atributo-chave Carisma' : 'Ímpeto do Perfeccionista'}
+            </p>
+            <p className="text-[10px] text-rose-100/80">
+              {freeReroll
+                ? '1 re-rolagem grátis por rodada • '
+                : '1 Ímpeto re-rola até 2 dados falhos • '}
+              re-rolagens: {decision.rerollsUsed}
+            </p>
+          </div>
+        )}
+
+        <div className="pointer-events-auto mt-2 flex items-center justify-end gap-2">
+          {decision && (
+            <button
+              type="button"
+              disabled={!canReroll}
+              onClick={(event) => {
+                event.currentTarget.blur();
+                commands?.rerollFailedDice();
+              }}
+              className="rounded-md border border-rose-400/40 bg-rose-500/15 px-2 py-1 text-[10px] font-bold text-rose-200 hover:bg-rose-500/25 disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-slate-800/60 disabled:text-slate-500"
+            >
+              Re-rolar ({freeReroll ? 'grátis' : `${decision.rerollCost} Ímpeto`}) ·{' '}
+              {impetus} disp.
+              <kbd className="ml-1 rounded border border-current/30 px-1 font-mono text-[9px]">
+                R
+              </kbd>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={(event) => {
+              event.currentTarget.blur();
+              commands?.confirmDiceRoll();
+            }}
+            className="rounded-md border border-sky-400/40 bg-sky-500/15 px-2 py-1 text-[10px] font-bold text-sky-200 hover:bg-sky-500/25"
+          >
+            Continuar
+            <kbd className="ml-1 rounded border border-current/30 px-1 font-mono text-[9px]">
+              Enter
+            </kbd>
+          </button>
+        </div>
       </div>
     </div>
   );

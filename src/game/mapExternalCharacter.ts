@@ -1,3 +1,6 @@
+import { PERFECTIONIST_IMPETUS } from '@/game/impetus';
+import { spellSaveDc } from '@/game/magicRules';
+import type { MagicKeyAttribute } from '@/types/game';
 import {
   getPericiaAtributo,
   getPericiaNome,
@@ -75,8 +78,20 @@ export function mapExternalSheet(
   const keyValue: number = character.keyAttribute
     ? attributes[character.keyAttribute]
     : 0;
+  // O Codex só aceita INT/CAR/VON como atributo-chave de conjuração.
+  const magicKeyAttribute: MagicKeyAttribute | null =
+    character.keyAttribute === 'carisma' ||
+    character.keyAttribute === 'inteligencia' ||
+    character.keyAttribute === 'vontade'
+      ? character.keyAttribute
+      : null;
 
-  const derived = computeDerivedStats(attributes, character.keyAttribute, keyValue);
+  const derived = computeDerivedStats(
+    attributes,
+    character.keyAttribute,
+    keyValue,
+    magicKeyAttribute,
+  );
   const modifierTotals = collectModifierTotals(character.modifiers, warnings);
 
   for (const trait of [...character.ancestryTraits, ...character.negativeTraits]) {
@@ -90,6 +105,7 @@ export function mapExternalSheet(
   const maxPm = clamp(derived.pm + (modifierTotals.pm ?? 0), 0);
   const maxPa = clamp(derived.pa + (modifierTotals.pa ?? 0), 1, 8);
   const arcaneLimit = clamp(derived.limiar + (modifierTotals.limiar ?? 0), 1, 99);
+  const saveDc = clamp(derived.saveDc + (modifierTotals.saveDc ?? 0), 1, 99);
   // Regra do Tactical: Mover cobre até 1 + DES espaços por 1 PA.
   const movementTilesPerPa = clamp(1 + attributes.destreza, 1, 8);
   const suppressionRecovery = clamp(2 + keyValue, 2, 99);
@@ -291,6 +307,8 @@ export function mapExternalSheet(
   return {
     stats: {
       name: character.name.trim() || 'Personagem importado',
+      keyAttribute: magicKeyAttribute,
+      saveDc,
       pv: maxPv,
       maxPv,
       // RD base do escudo; usada apenas pela reação Levantar escudo.
@@ -302,8 +320,9 @@ export function mapExternalSheet(
       arcaneHeat: 0,
       arcaneLimit,
       magicLocked: false,
-      impetus: 2,
-      maxImpetus: 2,
+      // Variante do placeholder: Ímpeto do Perfeccionista (barra do beta).
+      impetus: PERFECTIONIST_IMPETUS.spaces,
+      maxImpetus: PERFECTIONIST_IMPETUS.spaces,
       attribute,
       destreza: attributes.destreza,
       attackBonus: 0,
@@ -377,6 +396,7 @@ function computeDerivedStats(
   attributes: ExternalCharacterSheetSchema['character']['attributes'],
   keyAttribute: ExternalAttributeKey | null,
   keyValue: number,
+  magicKeyAttribute: MagicKeyAttribute | null,
 ): Record<string, number> {
   return {
     pv: 8 + attributes.forca + attributes.vontade,
@@ -384,7 +404,7 @@ function computeDerivedStats(
     limiar: 8 + attributes.vontade + attributes.inteligencia,
     impeto: attributes.vontade + attributes.carisma,
     pa: 4,
-    saveDc: 1 + attributes.vontade,
+    saveDc: spellSaveDc(attributes.vontade, magicKeyAttribute),
     deslocamentoGrid: 1 + attributes.destreza,
     deslocamentoMetros: 3 + attributes.destreza,
     ...(keyAttribute ? { atributoChave: keyValue } : {}),

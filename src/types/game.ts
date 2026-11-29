@@ -67,8 +67,15 @@ export interface BoardContextTarget {
   yRatio: number;
 }
 
+/** Atributo-chave de conjuração segundo o Codex (INT, CAR ou VON). */
+export type MagicKeyAttribute = 'carisma' | 'inteligencia' | 'vontade';
+
 export interface PlayerStats {
   name: string;
+  /** INT/CAR/VON: altera SAVE DC, complexidade e re-rolagem de magias. */
+  keyAttribute: MagicKeyAttribute | null;
+  /** Dificuldade para resistir aos efeitos do personagem (1 + VON [+1 se VON chave]). */
+  saveDc: number;
   pv: number;
   maxPv: number;
   shield?: number;        // TODO(game): preencher quando o combate tiver escudo temporário
@@ -137,9 +144,19 @@ export interface PendingReaction {
   options: ReactionOption[];
 }
 
+/** Decisão pendente no overlay de dados depois de um teste do jogador. */
+export interface DiceRollDecision {
+  kind: 'PLAYER_TEST' | 'INFO';
+  /** Custo de 1 re-rolagem (Ímpeto do Perfeccionista). */
+  rerollCost: number;
+  failedDice: number;
+  rerollsUsed: number;
+  lastRerolledIndices: number[];
+}
+
 /**
- * Exibição transitória dos dados de um confronto. Não altera a resolução:
- * a defesa do alvo é mostrada como dados apenas para comparação visual.
+ * Exibição dos dados de um confronto. A defesa do alvo é mostrada como dados
+ * apenas para comparação visual; a resolução permanece no pipeline de ataque.
  */
 export interface DiceRollDisplay {
   id: number;
@@ -150,6 +167,8 @@ export interface DiceRollDisplay {
   defenderRoll: DiceRollResult | null;
   result: string;
   tone: CombatLogEntry['tone'];
+  /** Presente quando o overlay espera uma escolha do jogador. */
+  decision?: DiceRollDecision | null;
 }
 
 export interface CombatLogEntry {
@@ -190,6 +209,10 @@ export interface GameCommands {
   attackEnemy: (enemyId: string) => void;
   /** Analisar criatura: 1 PA, um acerto revela uma informação secreta. */
   analyzeEnemy: (enemyId: string) => void;
+  /** Ímpeto do Perfeccionista: gasta 1 Ímpeto e re-rola até 2 dados falhos. */
+  rerollFailedDice: () => void;
+  /** Confirma o resultado final e aplica os efeitos do teste pendente. */
+  confirmDiceRoll: () => void;
   closeContextMenu: () => void;
   resetBattle: () => void;
   applyImportedCharacter: (loadout: ImportedCharacterLoadout) => void;

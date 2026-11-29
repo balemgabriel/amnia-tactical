@@ -26,6 +26,19 @@ import {
   getRepeatPenaltyDice,
   rollDicePool,
 } from '@/game/dice';
+import {
+  PERFECTIONIST_IMPETUS,
+  countFailedDice,
+  gainImpetus,
+  impetusGainReason,
+  rerollFailedDice,
+  spendImpetus,
+} from '@/game/impetus';
+import {
+  appliesDebuff,
+  isSelfCast,
+  spellComplexity,
+} from '@/game/magicRules';
 import type {
   ImportedAbilitySummary,
   ImportedCharacterLoadout,
@@ -55,6 +68,7 @@ import type {
   BoardContextTarget,
   CombatLogEntry,
   EnemySecretKind,
+  DiceRollDecision,
   DiceRollDisplay,
   DiceRollResult,
   EnemyStats,
@@ -68,6 +82,7 @@ import type {
   TurnPhase,
 } from '@/types/game';
 import type {
+  AttackParams,
   CombatEnemyState,
   InitiativeEntry,
   WeakPoint,
@@ -87,6 +102,9 @@ const PLAYTEST_RUNA_IDS = [
 
 const DEFAULT_PLAYER_STATS: PlayerStats = {
   name: 'Arcanista',
+  // Placeholder com Vontade-chave: SAVE DC já inclui o +1 do atributo-chave.
+  keyAttribute: 'vontade',
+  saveDc: 3,
   pv: 20,
   maxPv: 20,
   pm: 12,
@@ -96,8 +114,9 @@ const DEFAULT_PLAYER_STATS: PlayerStats = {
   arcaneHeat: 0,
   arcaneLimit: 7,
   magicLocked: false,
-  impetus: 2,
-  maxImpetus: 2,
+  // Placeholder Arcanista: Ímpeto do Perfeccionista (barra do beta cheia).
+  impetus: PERFECTIONIST_IMPETUS.spaces,
+  maxImpetus: PERFECTIONIST_IMPETUS.spaces,
   attribute: 4,
   destreza: 2,
   attackBonus: 2,
@@ -158,6 +177,34 @@ interface ActiveCast {
   primaryRuna: Runa;
 }
 
+/**
+ * Teste do jogador que ainda não foi resolvido: o overlay fica parado até
+ * `confirmDiceRoll()`. Re-rolagens apenas trocam `roll`; `commit` roda uma vez.
+ */
+interface PendingPlayerRollContext {
+  id: number;
+  label: string;
+  tone: CombatLogEntry['tone'];
+  attackerName: string;
+  defenderName: string;
+  rollParams: {
+    baseDice: number;
+    difficulty: number;
+    repeatPenalty?: number;
+    exhaustedPenalty?: number;
+  };
+  roll: DiceRollResult;
+  defenderRoll: DiceRollResult | null;
+  rerollsUsed: number;
+  lastRerolledIndices: number[];
+  /** Teste de magia: ativa a re-rolagem grátis de CAR (1x/rodada). */
+  magicTest?: boolean;
+  /** Texto preview do resultado, sem aplicar efeitos. */
+  describe: (roll: DiceRollResult) => { result: string; tone?: CombatLogEntry['tone'] };
+  /** Aplica os efeitos e logs uma única vez, no comando de confirmação. */
+  commit: (roll: DiceRollResult) => void;
+}
+
 export class TacticalScene extends Phaser.Scene {
   private origin: IsoOrigin = { x: 430, y: 120 };
   private blocked = createEmptyGrid();
@@ -180,9 +227,13 @@ export class TacticalScene extends Phaser.Scene {
   /** Configurações derivadas da ficha; playtest usa valores conservadores. */
   private movementTilesPerPa = 1;
   private suppressionRecovery = 2 + DEFAULT_PLAYER_STATS.magicBonus;
-  /** Dados exibidos pelo HUD durante o ataque (efeito visual, sem mudar regras). */
+  /** Dados exibidos no HUD; ficam parados até o jogador confirmar. */
   private diceRoll: DiceRollDisplay | null = null;
   private diceRollSeq = 0;
+  /** Teste do jogador aguardando decisão (re-rolar com Ímpeto ou confirmar). */
+  private pendingPlayerRoll: PendingPlayerRollContext | null = null;
+  /** Atributo-chave CAR: 1 re-rolagem grátis em teste de magia por rodada. */
+  private carMagicRerollAvailable = true;
   /** Loadout já validado/mapeado fora da cena; null = playtest padrão. */
   private importedLoadout: ImportedCharacterLoadout | null = null;
 
@@ -232,6 +283,10 @@ export class TacticalScene extends Phaser.Scene {
     return this.player.stats.arcaneHeat > this.player.stats.arcaneLimit;
   }
 
+  private get isRollPending(): boolean {
+    return this.pendingPlayerRoll !== null;
+  }
+
   create() {
     this.isDestroyed = false;
     this.origin = { x: this.scale.width / 2, y: 120 };
@@ -272,6 +327,8 @@ export class TacticalScene extends Phaser.Scene {
     this.activeAbilityId = null;
     this.runeInvestments = {};
     this.diceRoll = null;
+    this.pendingPlayerRoll = null;
+    this.carMagicRerollAvailable = true;
 
     this.blocked = createEmptyGrid();
     for (const obs of INITIAL_OBSTACLES) {
@@ -443,7 +500,10 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   /** Converte o estado puro de relógio na projeção usada pelo Phaser/HUD. */
-  private toEnemyStats(state: CombatEnemyState): EnemyStats {
+  private toEnemyStats(
+    state: CombatEnemyState,
+    previous?: EnemyStats,
+  ): EnemyStats {
     const actions = getEnemyActions(state);
     return {
       ...state,
@@ -453,15 +513,16 @@ export class TacticalScene extends Phaser.Scene {
       maxPa: actions,
       difficulty: state.tier === 'LENDARIO' ? 2 : 1,
       attackDice: getEnemyAttackDice(state),
-      burningTurns: 0,
-      numbedPA: 0,
-      rd: 0,
+      // Condições e RD vivem na projeção (o estado puro só guarda o relógio).
+      burningTurns: previous?.burningTurns ?? 0,
+      numbedPA: previous?.numbedPA ?? 0,
+      rd: previous?.rd ?? 0,
     };
   }
 
   /** Reescreve a projeção depois de uma mudança no estado puro. */
   private syncEnemyEntity(enemy: EnemyEntity, state: CombatEnemyState) {
-    enemy.stats = this.toEnemyStats(state);
+    enemy.stats = this.toEnemyStats(state, enemy.stats);
     const iso = gridToIso(enemy.pos.col, enemy.pos.row, this.origin);
     this.updateHpBar(
       enemy.hpBar,
@@ -518,7 +579,7 @@ export class TacticalScene extends Phaser.Scene {
   // =========================================================================
 
   public setActionMode(mode: ActionMode) {
-    if (this.phase !== 'PLAYER_TURN') return;
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
     this.actionMode = mode;
     if (mode !== 'RUNA') {
       this.activeAbilityId = null;
@@ -535,7 +596,7 @@ export class TacticalScene extends Phaser.Scene {
 
   /** Seleciona `rune:<id>`, `spell:<id>` ou `mode:<ActionMode>`. */
   public selectAbility(abilityId: string) {
-    if (this.phase !== 'PLAYER_TURN') return;
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
 
     if (abilityId.startsWith('mode:')) {
       const mode = abilityId.slice(5) as ActionMode;
@@ -584,7 +645,7 @@ export class TacticalScene extends Phaser.Scene {
 
   /** PM investidos elevam o nível efetivo da runa (+1 nível por PM). */
   public setRuneInvestment(runaId: string, pm: number) {
-    if (this.phase !== 'PLAYER_TURN') return;
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
     const cast = this.getActiveCast();
     if (!cast || !cast.runaIds.includes(runaId)) return;
 
@@ -610,7 +671,7 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   public clearAbility() {
-    if (this.phase !== 'PLAYER_TURN') return;
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
     this.activeAbilityId = null;
     this.runeInvestments = {};
     if (this.actionMode === 'RUNA') this.actionMode = 'MOVE';
@@ -667,14 +728,14 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   public endPlayerTurn() {
-    if (this.phase !== 'PLAYER_TURN') return;
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
     this.contextTarget = null;
     this.advanceInitiative();
   }
 
   /** Escolhe o ponto fraco para called shots de ataques físicos. */
   public selectWeakPoint(point: WeakPoint | null) {
-    if (this.phase !== 'PLAYER_TURN') return;
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
     this.calledShot = point;
     const labels: Record<WeakPoint, string> = {
       head: 'cabeça',
@@ -755,6 +816,7 @@ export class TacticalScene extends Phaser.Scene {
     this.player.stats.pm = this.player.stats.maxPm;
     this.player.stats.magicLocked = false;
     this.reactionAvailable = true;
+    this.carMagicRerollAvailable = true;
     this.contextTarget = null;
 
     this.addLog(
@@ -768,7 +830,7 @@ export class TacticalScene extends Phaser.Scene {
 
   /** Supressão: 1 PA, recupera o Limiar e bloqueia magias neste turno. */
   public suppress() {
-    if (this.phase !== 'PLAYER_TURN' || this.player.stats.pa < 1) return;
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending || this.player.stats.pa < 1) return;
 
     this.player.stats.pa -= 1;
     this.player.stats.pm = 0;
@@ -788,31 +850,113 @@ export class TacticalScene extends Phaser.Scene {
 
   /** Intervenção: 1 PA para tentar remover passos do Relógio de Catástrofe. */
   public intervene() {
-    if (this.phase !== 'PLAYER_TURN' || this.player.stats.pa < 1) return;
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending || this.player.stats.pa < 1) return;
 
     this.player.stats.pa -= 1;
-    const roll = rollDicePool({
+    const rollParams = {
       baseDice: this.player.stats.attribute + this.player.stats.magicBonus,
       difficulty: 1,
       repeatPenalty: getRepeatPenaltyDice(this.actionCounts.RUNA),
       exhaustedPenalty: this.player.stats.exhausted ? 1 : 0,
-    });
+    };
+    const roll = rollDicePool(rollParams);
 
-    if (roll.mos >= 0) {
-      const removed = Math.min(this.enemyClock, 1 + (roll.tier === 'CRITICAL' ? 1 : 0));
-      this.enemyClock = Math.max(0, this.enemyClock - removed);
-      this.addLog(
-        `Intervenção (1 PA) removeu ${removed} passo(s) do Relógio de Catástrofe.`,
-        'player',
-        roll,
-      );
-      this.spawnFloatingText(this.player.pos, `-${removed} Relógio`, 0x38bdf8);
+    this.presentPlayerRoll({
+      label: 'Intervenção',
+      tone: 'player',
+      attackerName: this.player.stats.name,
+      defenderName: 'Relógio de Catástrofe',
+      rollParams,
+      roll,
+      defenderRoll: null,
+      describe: (final) =>
+        final.mos >= 0
+          ? {
+              result: `Removeu ${Math.min(this.enemyClock, 1 + (final.tier === 'CRITICAL' ? 1 : 0))} passo(s) do Relógio.`,
+              tone: 'player',
+            }
+          : { result: 'Falhou! O Relógio avança 1 passo.', tone: 'error' },
+      commit: (final) => {
+        if (final.mos >= 0) {
+          const removed = Math.min(
+            this.enemyClock,
+            1 + (final.tier === 'CRITICAL' ? 1 : 0),
+          );
+          this.enemyClock = Math.max(0, this.enemyClock - removed);
+          this.addLog(
+            `Intervenção (1 PA) removeu ${removed} passo(s) do Relógio de Catástrofe.`,
+            'player',
+            final,
+          );
+          this.spawnFloatingText(this.player.pos, `-${removed} Relógio`, 0x38bdf8);
+        } else {
+          this.addLog('Intervenção falhou! O Relógio avança 1 passo.', 'error', final);
+          this.advanceEnemyClock(1);
+        }
+      },
+    });
+  }
+
+  /**
+   * Ímpeto do Perfeccionista: gasta 1 Ímpeto e re-rola até 2 dados falhos.
+   * Pode ser repetido enquanto houver Ímpeto; o resultado só é aplicado em
+   * `confirmDiceRoll()`.
+   */
+  public rerollFailedDice() {
+    const pending = this.pendingPlayerRoll;
+    if (!pending) return;
+    const cost = this.rerollCostFor(pending);
+    if (this.player.stats.impetus < cost) return;
+    if (countFailedDice(pending.roll) === 0) return;
+
+    let source: string;
+    if (cost === 0) {
+      // Atributo-chave CAR: uma re-rolagem grátis por rodada em testes de magia.
+      this.carMagicRerollAvailable = false;
+      source = 'Atributo-chave Carisma (1x/rodada)';
     } else {
-      this.addLog('Intervenção falhou! O Relógio avança 1 passo.', 'error', roll);
-      this.advanceEnemyClock(1);
+      this.player.stats.impetus = spendImpetus(this.player.stats.impetus, cost);
+      source = 'Ímpeto do Perfeccionista';
+    }
+    const { roll, rerolledIndices } = rerollFailedDice(pending.roll);
+    pending.roll = roll;
+    pending.rerollsUsed += 1;
+    pending.lastRerolledIndices = rerolledIndices;
+
+    this.addLog(
+      `${source}: ${cost === 0 ? 'sem custo' : `-${cost} Ímpeto`}, re-rolou ${rerolledIndices.length} dado(s) falho(s) (${roll.rolls.join(', ')}).`,
+      'player',
+      roll,
+    );
+    this.publishPendingRoll(pending);
+    this.emitUIState();
+  }
+
+  /** Encerra a decisão do overlay e aplica o resultado final do teste. */
+  public confirmDiceRoll() {
+    const pending = this.pendingPlayerRoll;
+    this.pendingPlayerRoll = null;
+    this.diceRoll = null;
+
+    if (!pending) {
+      // Overlay informativo (ataque inimigo/reação): apenas fecha o card.
+      this.emitUIState();
+      return;
     }
 
+    const finalRoll = pending.roll;
+    pending.commit(finalRoll);
+
+    // Codex: a barra só é recuperada por dano com MoS alto ou abate em 1 golpe
+    // (ambos resolvidos em `commitAttackOutcome`). Falha não preenche mais.
     this.emitUIState();
+  }
+
+  /** Fecha um overlay informativo antes de uma nova ação do jogador. */
+  private clearInformationalRoll() {
+    if (!this.pendingPlayerRoll && this.diceRoll) {
+      this.diceRoll = null;
+    }
   }
 
   /** Fecha o card do botão direito sem alterar nenhuma ação do combate. */
@@ -824,7 +968,7 @@ export class TacticalScene extends Phaser.Scene {
 
   /** Ataque básico imediato a partir do card de contexto. */
   public attackEnemy(enemyId: string) {
-    if (this.phase !== 'PLAYER_TURN') return;
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
     const target = this.findAliveEnemyById(enemyId);
     this.contextTarget = null;
     if (!target) {
@@ -842,7 +986,7 @@ export class TacticalScene extends Phaser.Scene {
    * Cada acerto revela uma informação ainda desconhecida da criatura.
    */
   public analyzeEnemy(enemyId: string) {
-    if (this.phase !== 'PLAYER_TURN' || this.player.stats.pa < 1) return;
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending || this.player.stats.pa < 1) return;
     const target = this.enemies.find((enemy) => enemy.stats.id === enemyId);
     this.contextTarget = null;
     if (!target) {
@@ -857,67 +1001,59 @@ export class TacticalScene extends Phaser.Scene {
       this.importedLoadout?.skills['ocultismo'] ??
       this.importedLoadout?.skills['religiao'] ??
       0;
-    const roll = rollDicePool({
+    const rollParams = {
       baseDice: this.player.stats.attribute + this.player.stats.magicBonus + skillDice,
       difficulty: 1,
       repeatPenalty: getRepeatPenaltyDice(this.actionCounts.RUNA),
       exhaustedPenalty: this.player.stats.exhausted ? 1 : 0,
-    });
-
-    if (roll.mos < 0) {
-      this.addLog(
-        `Análise de ${target.stats.name} falhou (MoS ${roll.mos}). Nenhuma informação revelada.`,
-        'error',
-        roll,
-      );
-      this.showDiceRoll({
-        label: 'Analisar criatura',
-        attackerName: this.player.stats.name,
-        attackerRoll: roll,
-        defenderName: target.stats.name,
-        defenderRoll: null,
-        result: `Falha • MoS ${roll.mos}`,
-        tone: 'error',
-      });
-      return;
-    }
-
+    };
+    const roll = rollDicePool(rollParams);
     const known = this.revealedSecrets.get(enemyId) ?? [];
-    const secret = nextEnemySecret(target.stats, known);
-    if (!secret) {
-      this.addLog(
-        `Análise de ${target.stats.name} concluída: todas as informações disponíveis já foram reveladas.`,
-        'player',
-        roll,
-      );
-      this.showDiceRoll({
-        label: 'Analisar criatura',
-        attackerName: this.player.stats.name,
-        attackerRoll: roll,
-        defenderName: target.stats.name,
-        defenderRoll: null,
-        result: 'Nenhuma nova informação',
-        tone: 'player',
-      });
-      return;
-    }
-
     const available = availableEnemySecrets(target.stats);
-    this.revealedSecrets.set(enemyId, [...known, secret]);
-    const detail = describeEnemySecret(target.stats, secret);
-    this.addLog(
-      `Análise revelou sobre ${target.stats.name}: ${detail}.`,
-      'player',
-      roll,
-    );
-    this.showDiceRoll({
+    const secret = nextEnemySecret(target.stats, known);
+
+    this.presentPlayerRoll({
       label: 'Analisar criatura',
-      attackerName: this.player.stats.name,
-      attackerRoll: roll,
-      defenderName: target.stats.name,
-      defenderRoll: null,
-      result: `Revelado (${known.length + 1}/${available.length}) • ${detail}`,
       tone: 'player',
+      attackerName: this.player.stats.name,
+      defenderName: target.stats.name,
+      rollParams,
+      roll,
+      defenderRoll: null,
+      describe: (final) => {
+        if (final.mos < 0) {
+          return { result: `Falha • MoS ${final.mos}`, tone: 'error' };
+        }
+        if (!secret) return { result: 'Nenhuma nova informação', tone: 'player' };
+        return {
+          result: `Revelado (${known.length + 1}/${available.length}) • ${describeEnemySecret(target.stats, secret)}`,
+          tone: 'player',
+        };
+      },
+      commit: (final) => {
+        if (final.mos < 0) {
+          this.addLog(
+            `Análise de ${target.stats.name} falhou (MoS ${final.mos}). Nenhuma informação revelada.`,
+            'error',
+            final,
+          );
+          return;
+        }
+        if (!secret) {
+          this.addLog(
+            `Análise de ${target.stats.name} concluída: todas as informações disponíveis já foram reveladas.`,
+            'player',
+            final,
+          );
+          return;
+        }
+        this.revealedSecrets.set(enemyId, [...known, secret]);
+        this.addLog(
+          `Análise revelou sobre ${target.stats.name}: ${describeEnemySecret(target.stats, secret)}.`,
+          'player',
+          final,
+        );
+      },
     });
   }
 
@@ -1333,7 +1469,7 @@ export class TacticalScene extends Phaser.Scene {
 
   private registerInput() {
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (this.phase !== 'PLAYER_TURN') {
+      if (this.phase !== 'PLAYER_TURN' || this.isRollPending) {
         if (this.hoveredTile) {
           this.hoveredTile = null;
           this.pathGraphics.clear();
@@ -1354,7 +1490,8 @@ export class TacticalScene extends Phaser.Scene {
     });
 
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (this.phase !== 'PLAYER_TURN') return;
+      if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+      this.clearInformationalRoll();
       const tile = isoToGrid(pointer.worldX, pointer.worldY, this.origin);
 
       if (pointer.rightButtonDown() || pointer.button === 2) {
@@ -1480,7 +1617,7 @@ export class TacticalScene extends Phaser.Scene {
       );
     }
 
-    const roll = rollDicePool({
+    const rollParams = {
       baseDice:
         this.getPhysicalAttackDice() +
         this.getInitiativeBonusDice() +
@@ -1488,9 +1625,39 @@ export class TacticalScene extends Phaser.Scene {
       difficulty: target.stats.difficulty,
       repeatPenalty,
       exhaustedPenalty: physicalPenalty,
-    });
+    };
+    const roll = rollDicePool(rollParams);
 
-    this.applyAttackOutcome(target, roll, 'Ataque Básico', 'player', 'BASIC_ATTACK');
+    this.presentPlayerRoll({
+      label: 'Ataque Básico',
+      tone: 'player',
+      attackerName: this.player.stats.name,
+      defenderName: target.stats.name,
+      rollParams,
+      roll,
+      defenderRoll: this.buildDefenseDisplayRoll(
+        target.stats.difficulty,
+        Math.min(6, Math.max(2, target.stats.difficulty + 2)),
+      ),
+      describe: (final) =>
+        this.describeAttackOutcome(
+          target,
+          final,
+          'Ataque Básico',
+          'player',
+          'BASIC_ATTACK',
+          0,
+        ),
+      commit: (final) =>
+        this.commitAttackOutcome(
+          target,
+          final,
+          'Ataque Básico',
+          'player',
+          'BASIC_ATTACK',
+          0,
+        ),
+    });
   }
 
   private tryPlayerComplexAttack(target: EnemyEntity) {
@@ -1518,7 +1685,7 @@ export class TacticalScene extends Phaser.Scene {
       );
     }
 
-    const roll = rollDicePool({
+    const rollParams = {
       baseDice:
         this.getPhysicalAttackDice() +
         2 +
@@ -1527,15 +1694,39 @@ export class TacticalScene extends Phaser.Scene {
       difficulty: target.stats.difficulty,
       repeatPenalty,
       exhaustedPenalty: physicalPenalty,
-    });
+    };
+    const roll = rollDicePool(rollParams);
 
-    this.applyAttackOutcome(
-      target,
+    this.presentPlayerRoll({
+      label: 'Golpe Sísmico (2 PA)',
+      tone: 'player',
+      attackerName: this.player.stats.name,
+      defenderName: target.stats.name,
+      rollParams,
       roll,
-      'Golpe Sísmico (2 PA)',
-      'player',
-      'COMPLEX_ATTACK',
-    );
+      defenderRoll: this.buildDefenseDisplayRoll(
+        target.stats.difficulty,
+        Math.min(6, Math.max(2, target.stats.difficulty + 2)),
+      ),
+      describe: (final) =>
+        this.describeAttackOutcome(
+          target,
+          final,
+          'Golpe Sísmico (2 PA)',
+          'player',
+          'COMPLEX_ATTACK',
+          0,
+        ),
+      commit: (final) =>
+        this.commitAttackOutcome(
+          target,
+          final,
+          'Golpe Sísmico (2 PA)',
+          'player',
+          'COMPLEX_ATTACK',
+          0,
+        ),
+    });
   }
 
   private tryCastSelectedRuna(tile: GridPos) {
@@ -1566,13 +1757,12 @@ export class TacticalScene extends Phaser.Scene {
       return;
     }
 
-    const isSelfRune = (runaId: string) => {
-      const runa = RUNAS_DATABASE.find((entry) => entry.id === runaId);
-      return runa?.circulo === 'Reforço' || runa?.nome === 'Cura';
-    };
-    const isSelfCast = runaIds.length > 0 && runaIds.every(isSelfRune);
+    const castRunes = runaIds
+      .map((runaId) => RUNAS_DATABASE.find((entry) => entry.id === runaId))
+      .filter((runa): runa is Runa => Boolean(runa));
+    const selfCast = isSelfCast(castRunes);
 
-    if (isSelfCast) {
+    if (selfCast) {
       if (tile.col !== this.player.pos.col || tile.row !== this.player.pos.row) {
         this.addLog(`Clique no seu próprio tile para aplicar ${label}.`, 'error');
         return;
@@ -1595,6 +1785,8 @@ export class TacticalScene extends Phaser.Scene {
       7,
       primaryRuna.nivel + (this.runeInvestments[primaryRuna.id] ?? 0),
     );
+    // Cx da magia: a Inteligência-chave reduz a dificuldade de SAVE/Mácula.
+    const complexity = spellComplexity(castRunes, this.player.stats.keyAttribute);
     // Cada PM investido vira +1 dado e +1 de dano/cura na execução.
     const magicDice =
       this.player.stats.attribute +
@@ -1611,7 +1803,7 @@ export class TacticalScene extends Phaser.Scene {
     this.runeInvestments = {};
 
     if (this.isOvercharged()) {
-      this.runOverloadSave(primaryRuna, effectiveLevel);
+      this.runOverloadSave(primaryRuna, complexity);
       if (this.phase === 'DEFEAT') return;
     }
 
@@ -1620,21 +1812,16 @@ export class TacticalScene extends Phaser.Scene {
         ? `Runa ${primaryRuna.nome} N${effectiveLevel} (${primaryRuna.simbolo})`
         : `${label} → ${primaryRuna.nome} N${effectiveLevel}`;
 
-    if (isSelfCast) {
-      const roll = rollDicePool({
-        baseDice: magicDice,
-        difficulty: 1,
-        repeatPenalty,
-        exhaustedPenalty,
-      });
-
-      if (primaryRuna.nome === 'Cura') {
-        const healAmount = roll.mos >= 0 ? effectiveLevel + roll.mos : 0;
+    // Codex: magias que se autoaplicam (Reforço/Cura) não exigem teste.
+    // Os efeitos são aplicados na hora; nenhum overlay de dados é aberto.
+    if (selfCast) {
+      if (castRunes.some((rune) => rune.nome === 'Cura')) {
+        const healAmount = Math.max(
+          0,
+          Math.min(effectiveLevel, this.player.stats.maxPv - this.player.stats.pv),
+        );
         if (healAmount > 0) {
-          this.player.stats.pv = Math.min(
-            this.player.stats.maxPv,
-            this.player.stats.pv + healAmount,
-          );
+          this.player.stats.pv += healAmount;
           const iso = gridToIso(this.player.pos.col, this.player.pos.row, this.origin);
           this.updateHpBar(
             this.player.hpBar,
@@ -1644,32 +1831,27 @@ export class TacticalScene extends Phaser.Scene {
             this.player.stats.maxPv,
           );
           this.spawnFloatingText(this.player.pos, `+${healAmount} PV`, 0x22c55e);
-          this.addLog(
-            `${castLabel} → curou +${healAmount} PV (MoS +${roll.mos}).`,
-            'arcane',
-            roll,
-          );
-        } else {
-          this.addLog(`${castLabel} falhou (MoS ${roll.mos}).`, 'arcane', roll);
         }
-      } else if (primaryRuna.nome === 'Força') {
-        if (roll.mos >= 0) {
-          const buffDice = 1 + Math.floor((effectiveLevel - primaryRuna.nivel) / 2);
-          this.player.stats.forcaBuffDice += buffDice;
-          this.spawnFloatingText(this.player.pos, `+${buffDice}d6 Força!`, 0xfacc15);
-          this.addLog(
-            `${castLabel} → +${buffDice}d6 em ataques físicos!`,
-            'arcane',
-            roll,
-          );
-        } else {
-          this.addLog(`${castLabel} falhou (MoS ${roll.mos}).`, 'arcane', roll);
-        }
-      } else {
         this.addLog(
-          `${castLabel} ativada (MoS ${roll.mos}); efeito específico ainda não é simulado no Tactical.`,
+          `${castLabel} → ${healAmount > 0 ? `curou +${healAmount} PV` : 'PV já cheio'} (sem teste).`,
           'arcane',
-          roll,
+        );
+      }
+
+      if (castRunes.some((rune) => rune.nome === 'Força')) {
+        const buffDice = 1 + Math.floor(investedPm / 2);
+        this.player.stats.forcaBuffDice += buffDice;
+        this.spawnFloatingText(this.player.pos, `+${buffDice}d6 Força!`, 0xfacc15);
+        this.addLog(
+          `${castLabel} → +${buffDice}d6 em ataques físicos (sem teste).`,
+          'arcane',
+        );
+      }
+
+      if (!castRunes.some((rune) => rune.nome === 'Cura' || rune.nome === 'Força')) {
+        this.addLog(
+          `${castLabel} ativada sem teste; efeito específico ainda não é simulado no Tactical.`,
+          'arcane',
         );
       }
 
@@ -1680,34 +1862,86 @@ export class TacticalScene extends Phaser.Scene {
     }
 
     const target = this.findAliveEnemyAt(tile)!;
-    const roll = rollDicePool({
+    const rollParams = {
       baseDice: magicDice,
       difficulty: target.stats.difficulty,
       repeatPenalty,
       exhaustedPenalty,
-    });
+    };
+    const roll = rollDicePool(rollParams);
 
-    if (roll.mos - target.stats.rd >= 0) {
-      const hasRune = (nome: string) =>
-        runaIds.some(
-          (id) => RUNAS_DATABASE.find((entry) => entry.id === id)?.nome === nome,
-        );
-      if (hasRune('Fogo')) target.stats.burningTurns = 1 + Math.floor(effectiveLevel / 2);
-      if (hasRune('Gelo')) target.stats.numbedPA = effectiveLevel >= 4 ? 2 : 1;
-    }
-
-    this.applyAttackOutcome(
-      target,
+    this.presentPlayerRoll({
+      label: castLabel,
+      tone: 'arcane',
+      attackerName: this.player.stats.name,
+      defenderName: target.stats.name,
+      rollParams,
       roll,
-      castLabel,
-      'arcane',
-      'MAGIC',
-      investedPm,
-    );
+      defenderRoll: this.buildDefenseDisplayRoll(
+        target.stats.difficulty,
+        Math.min(6, Math.max(2, target.stats.difficulty + 2)),
+      ),
+      magicTest: true,
+      describe: (final) =>
+        this.describeAttackOutcome(target, final, castLabel, 'arcane', 'MAGIC', investedPm),
+      commit: (final) => {
+        const landed = final.mos - target.stats.rd >= 0;
+        let resisted = false;
+
+        // Codex: efeitos impostos ao alvo podem ser resistidos com um teste
+        // contra o SAVE DC do conjurador (1 + VON, +1 se VON é a chave).
+        if (landed && appliesDebuff(castRunes)) {
+          const saveParams = {
+            baseDice: Math.min(6, Math.max(2, target.stats.attackDice)),
+            difficulty: this.player.stats.saveDc,
+          };
+          const saveRoll = rollDicePool(saveParams);
+          resisted = saveRoll.mos >= 0;
+          const saveDc = this.player.stats.saveDc;
+
+          this.addLog(
+            `SAVE de ${target.stats.name} (DIF ${saveDc}): ` +
+              `${resisted ? 'resistiu ao efeito' : 'falhou — efeito aplicado'} ` +
+              `(${saveRoll.successes} sucesso(s)).`,
+            resisted ? 'enemy' : 'arcane',
+            saveRoll,
+          );
+          this.showDiceRoll({
+            label: `SAVE de ${target.stats.name} — ${castLabel}`,
+            tone: resisted ? 'enemy' : 'arcane',
+            attackerName: target.stats.name,
+            attackerRoll: saveRoll,
+            defenderName: this.player.stats.name,
+            defenderRoll: null,
+            result: resisted
+              ? `Resistiu ao efeito (${saveRoll.successes} ≥ ${saveDc})`
+              : `Efeito aplicado (${saveRoll.successes} < ${saveDc})`,
+          });
+        }
+
+        if (landed && !resisted) {
+          const hasRune = (nome: string) =>
+            runaIds.some(
+              (id) => RUNAS_DATABASE.find((entry) => entry.id === id)?.nome === nome,
+            );
+          if (hasRune('Fogo')) target.stats.burningTurns = 1 + Math.floor(effectiveLevel / 2);
+          if (hasRune('Gelo')) target.stats.numbedPA = effectiveLevel >= 4 ? 2 : 1;
+        }
+        this.commitAttackOutcome(
+          target,
+          final,
+          castLabel,
+          'arcane',
+          'MAGIC',
+          investedPm,
+        );
+      },
+    });
   }
 
-  private runOverloadSave(runa: Runa, effectiveLevel: number = runa.nivel) {
-    const maculaDifficulty = 3 + effectiveLevel;
+  /** SAVE contra Mácula: dificuldade = Cx da magia (INT-chave reduz Cx). */
+  private runOverloadSave(runa: Runa, complexity: number) {
+    const maculaDifficulty = complexity;
     const saveRoll = rollDicePool({
       baseDice: 2,
       difficulty: maculaDifficulty,
@@ -1715,7 +1949,7 @@ export class TacticalScene extends Phaser.Scene {
 
     if (saveRoll.mos >= 0) {
       this.addLog(
-        `SAVE de Mácula (${runa.nome}, DIF ${maculaDifficulty}) OK: ${saveRoll.successes} sucesso(s). Mácula evitada.`,
+        `SAVE de Mácula (${runa.nome}, Cx ${maculaDifficulty}) OK: ${saveRoll.successes} sucesso(s). Mácula evitada.`,
         'arcane',
         saveRoll,
       );
@@ -1743,7 +1977,7 @@ export class TacticalScene extends Phaser.Scene {
     this.logs = [
       {
         id: this.logCounter++,
-        message: `MÁCULA [${runa.macula}] DIF ${maculaDifficulty}: SAVE falhou (${saveRoll.successes} sucesso(s)) → ${effectLabel}. Não é dano de ataque nem reflexo de MoS.`,
+        message: `MÁCULA [${runa.macula}] Cx ${maculaDifficulty}: SAVE falhou (${saveRoll.successes} sucesso(s)) → ${effectLabel}. Não é dano de ataque nem reflexo de MoS.`,
         roll: saveRoll,
         macula: runa.macula,
         tone: 'error' as const,
@@ -1758,14 +1992,12 @@ export class TacticalScene extends Phaser.Scene {
     }
   }
 
-  private applyAttackOutcome(
+  private buildAttackParams(
     target: EnemyEntity,
     roll: DiceRollResult,
-    label: string,
-    tone: CombatLogEntry['tone'],
     kind: 'BASIC_ATTACK' | 'MAGIC' | 'COMPLEX_ATTACK',
-    bonusDamage = 0,
-  ) {
+    bonusDamage: number,
+  ): AttackParams {
     const state = target.stats as CombatEnemyState;
     const weaponDamage =
       kind === 'MAGIC' ? 3 : kind === 'COMPLEX_ATTACK' ? 4 : 2;
@@ -1776,7 +2008,7 @@ export class TacticalScene extends Phaser.Scene {
           ? 'CONTUNDENTE'
           : 'CORTE';
 
-    const { state: nextState, resolution } = applyAttackToEnemy(state, {
+    return {
       mos: roll.mos,
       weaponDamage,
       bonus: bonusDamage,
@@ -1789,7 +2021,79 @@ export class TacticalScene extends Phaser.Scene {
           ? this.findAdjacentMookId(target)
           : undefined,
       segmentsPerDamage: 1,
-    });
+    };
+  }
+
+  /** Preview puro: calcula o resultado sem tocar no estado da cena. */
+  private describeAttackOutcome(
+    target: EnemyEntity,
+    roll: DiceRollResult,
+    label: string,
+    tone: CombatLogEntry['tone'],
+    kind: 'BASIC_ATTACK' | 'MAGIC' | 'COMPLEX_ATTACK',
+    bonusDamage: number,
+  ): { result: string; tone: CombatLogEntry['tone'] } {
+    const state = target.stats as CombatEnemyState;
+    const preview = applyAttackToEnemy(
+      cloneEnemyState(state),
+      this.buildAttackParams(target, roll, kind, bonusDamage),
+    ).resolution;
+    return {
+      result: preview.mookInstantDefeat
+        ? `MOOK derrotado • MoS ${roll.mos}`
+        : preview.ricochet
+          ? `Ricochete • MoS ${roll.mos}`
+          : preview.segments > 0
+            ? `+${preview.segments} seg • ${preview.finalDamage} dano`
+            : `Falha • MoS ${roll.mos} • sem dano`,
+      tone,
+    };
+  }
+
+  private attackRollDisplay(
+    target: EnemyEntity,
+    roll: DiceRollResult,
+    label: string,
+    tone: CombatLogEntry['tone'],
+    kind: 'BASIC_ATTACK' | 'MAGIC' | 'COMPLEX_ATTACK',
+    bonusDamage: number,
+  ) {
+    const { result } = this.describeAttackOutcome(
+      target,
+      roll,
+      label,
+      tone,
+      kind,
+      bonusDamage,
+    );
+    return {
+      label,
+      attackerName: this.player.stats.name,
+      attackerRoll: roll,
+      defenderName: target.stats.name,
+      defenderRoll: this.buildDefenseDisplayRoll(
+        target.stats.difficulty,
+        Math.min(6, Math.max(2, target.stats.difficulty + 2)),
+      ),
+      result,
+      tone,
+    };
+  }
+
+  /** Aplica o ataque ao relógio uma única vez (chamado na confirmação). */
+  private commitAttackOutcome(
+    target: EnemyEntity,
+    roll: DiceRollResult,
+    label: string,
+    tone: CombatLogEntry['tone'],
+    kind: 'BASIC_ATTACK' | 'MAGIC' | 'COMPLEX_ATTACK',
+    bonusDamage: number,
+  ) {
+    const state = target.stats as CombatEnemyState;
+    const { state: nextState, resolution } = applyAttackToEnemy(
+      state,
+      this.buildAttackParams(target, roll, kind, bonusDamage),
+    );
 
     this.syncEnemyEntity(target, nextState);
 
@@ -1852,30 +2156,36 @@ export class TacticalScene extends Phaser.Scene {
       this.addLog(`${target.stats.name} derrotado!`, 'info');
     }
 
-    this.showDiceRoll({
-      label,
-      attackerName: this.player.stats.name,
-      attackerRoll: roll,
-      defenderName: target.stats.name,
-      defenderRoll: this.buildDefenseDisplayRoll(
-        target.stats.difficulty,
-        Math.min(6, Math.max(2, target.stats.difficulty + 2)),
-      ),
-      result: resolution.mookInstantDefeat
-        ? `MOOK derrotado • MoS ${roll.mos}`
-        : resolution.ricochet
-          ? `Ricochete • MoS ${roll.mos}`
-          : resolution.segments > 0
-            ? `+${resolution.segments} seg • ${resolution.finalDamage} dano`
-            : `Falha • MoS ${roll.mos} • sem dano`,
-      tone,
+    // Ímpeto do Perfeccionista (Codex): +1 com dano e MoS >= +2, ou ao
+    // derrubar um inimigo em um único golpe (MOOK ou relógio cheio do zero).
+    const gainReason = impetusGainReason({
+      mos: roll.mos,
+      finalDamage: resolution.finalDamage,
+      mookInstantDefeat: resolution.mookInstantDefeat,
+      defeated: nextState.defeated,
+      clockBefore: state.clockSegments,
     });
+    if (gainReason && this.getAliveEnemies().length > 0) {
+      const next = gainImpetus(
+        this.player.stats.impetus,
+        this.player.stats.maxImpetus,
+      );
+      if (next > this.player.stats.impetus) {
+        this.player.stats.impetus = next;
+        this.addLog(
+          `Ímpeto do Perfeccionista: +1 (${gainReason}) — ${next}/${this.player.stats.maxImpetus}.`,
+          'player',
+        );
+      }
+    }
 
     if (this.getAliveEnemies().length === 0) {
       this.phase = 'VICTORY';
       this.highlightGraphics.clear();
       this.pathGraphics.clear();
       this.addLog('Vitória! Todos os inimigos foram derrotados.', 'info');
+      // Wiki OP2: a barra de Ímpeto esvazia no fim da cena.
+      this.player.stats.impetus = 0;
       this.emitUIState();
       return;
     }
@@ -1883,6 +2193,22 @@ export class TacticalScene extends Phaser.Scene {
     this.recomputeReachable();
     this.redrawOverlays();
     this.emitUIState();
+  }
+
+  /** Reações: ataque resolvido na hora, sem re-rolagem de Ímpeto. */
+  private applyAttackOutcome(
+    target: EnemyEntity,
+    roll: DiceRollResult,
+    label: string,
+    tone: CombatLogEntry['tone'],
+    kind: 'BASIC_ATTACK' | 'MAGIC' | 'COMPLEX_ATTACK',
+    bonusDamage = 0,
+  ) {
+    this.commitAttackOutcome(target, roll, label, tone, kind, bonusDamage);
+    if (this.phase === 'VICTORY' || this.phase === 'DEFEAT') return;
+    this.showDiceRoll(
+      this.attackRollDisplay(target, roll, label, tone, kind, bonusDamage),
+    );
   }
 
   // =========================================================================
@@ -2380,17 +2706,64 @@ export class TacticalScene extends Phaser.Scene {
     };
   }
 
-  /** Publica e depois limpa o confronto de dados mostrado no HUD. */
-  private showDiceRoll(display: Omit<DiceRollDisplay, 'id'>) {
+  /** Publica o confronto de dados. O HUD decide quando fechar o card. */
+  private showDiceRoll(
+    display: Omit<DiceRollDisplay, 'id' | 'decision'> & {
+      decision?: DiceRollDecision | null;
+    },
+  ) {
     const id = ++this.diceRollSeq;
-    this.diceRoll = { id, ...display };
+    this.diceRoll = { id, decision: null, ...display };
     this.emitUIState();
-    this.time.delayedCall(1800, () => {
-      if (!this.isDestroyed && this.diceRoll?.id === id) {
-        this.diceRoll = null;
-        this.emitUIState();
-      }
-    });
+  }
+
+  /** Cria um teste do jogador que fica pendente até a confirmação. */
+  private presentPlayerRoll(
+    params: Omit<PendingPlayerRollContext, 'id' | 'rerollsUsed' | 'lastRerolledIndices'>,
+  ) {
+    const pending: PendingPlayerRollContext = {
+      ...params,
+      id: ++this.diceRollSeq,
+      rerollsUsed: 0,
+      lastRerolledIndices: [],
+    };
+    this.pendingPlayerRoll = pending;
+    this.publishPendingRoll(pending);
+    this.emitUIState();
+  }
+
+  /** CAR concede a primeira re-rolagem de um teste de magia sem custo. */
+  private rerollCostFor(pending: PendingPlayerRollContext): number {
+    if (
+      pending.magicTest &&
+      this.player.stats.keyAttribute === 'carisma' &&
+      this.carMagicRerollAvailable
+    ) {
+      return 0;
+    }
+    return PERFECTIONIST_IMPETUS.rerollCost;
+  }
+
+  private publishPendingRoll(pending: PendingPlayerRollContext) {
+    const { result, tone } = pending.describe(pending.roll);
+    const decision: DiceRollDecision = {
+      kind: 'PLAYER_TEST',
+      rerollCost: this.rerollCostFor(pending),
+      failedDice: countFailedDice(pending.roll),
+      rerollsUsed: pending.rerollsUsed,
+      lastRerolledIndices: [...pending.lastRerolledIndices],
+    };
+    this.diceRoll = {
+      id: pending.id,
+      label: pending.label,
+      attackerName: pending.attackerName,
+      attackerRoll: pending.roll,
+      defenderName: pending.defenderName,
+      defenderRoll: pending.defenderRoll,
+      result,
+      tone: tone ?? pending.tone,
+      decision,
+    };
   }
 
   private addLog(

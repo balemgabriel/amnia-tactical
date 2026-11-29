@@ -71,6 +71,8 @@ export function PhaserGame() {
         resolveReaction: (type) => tacticalScene.resolveReaction(type),
         attackEnemy: (enemyId) => tacticalScene.attackEnemy(enemyId),
         analyzeEnemy: (enemyId) => tacticalScene.analyzeEnemy(enemyId),
+        rerollFailedDice: () => tacticalScene.rerollFailedDice(),
+        confirmDiceRoll: () => tacticalScene.confirmDiceRoll(),
         closeContextMenu: () => tacticalScene.closeContextMenu(),
         resetBattle: () => tacticalScene.resetBattle(),
         applyImportedCharacter: (loadout) =>

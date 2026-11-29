@@ -49,6 +49,25 @@ export function HudRoot({ children }: HudRootProps) {
       ) {
         return;
       }
+      // Enquanto há um card de dados aberto, só a decisão do overlay vale:
+      // R re-rola e Enter/Escape confirmam. Nenhuma outra ação é disparada.
+      if (state?.diceRoll && commands) {
+        if (
+          event.key.toLowerCase() === 'r' &&
+          state.diceRoll.decision
+        ) {
+          event.preventDefault();
+          commands.rerollFailedDice();
+          return;
+        }
+        if (event.key === 'Enter' || event.key === 'Escape') {
+          event.preventDefault();
+          commands.confirmDiceRoll();
+          return;
+        }
+        return;
+      }
+
       // Enter/Espaço em um botão focado já disparam o clique nativo.
       if (
         target instanceof HTMLButtonElement &&
