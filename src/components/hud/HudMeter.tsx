@@ -31,8 +31,8 @@ export function HudMeter({
   const ratio = Math.min(100, Math.max(0, (value / safeMax) * 100));
 
   return (
-    <div className={compact ? 'space-y-1' : 'space-y-1.5'}>
-      <div className="flex items-baseline justify-between gap-2 text-[11px]">
+    <div className="space-y-[0.7vmin]">
+      <div className="flex items-baseline justify-between gap-[0.8vmin] text-[1.02vmin]">
         <span className="font-semibold uppercase tracking-wide text-slate-400">
           {label}
         </span>
@@ -45,7 +45,7 @@ export function HudMeter({
       </div>
       <div
         className={`hud-track relative w-full overflow-hidden ${
-          compact ? 'h-2' : 'h-3'
+          compact ? 'h-[1vmin]' : 'h-[1.2vmin]'
         }`}
         role="meter"
         aria-label={label}
@@ -58,7 +58,7 @@ export function HudMeter({
           style={{ width: `${ratio}%` }}
         />
       </div>
-      {note && <p className="text-[10px] text-slate-500">{note}</p>}
+      {note && <p className="text-[0.95vmin] text-slate-500">{note}</p>}
     </div>
   );
 }

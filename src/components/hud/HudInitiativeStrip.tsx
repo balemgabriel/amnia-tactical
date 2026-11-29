@@ -39,14 +39,16 @@ export function HudInitiativeStrip() {
   if (entries.length === 0) return null;
 
   return (
-    <div className="absolute left-1/2 top-2 z-20 -translate-x-1/2 hud-glass hud-glass-light px-2 py-1.5">
-      <div className="mb-1 text-center text-[9px] font-bold uppercase tracking-[0.2em] text-slate-500">
+    <div className="absolute left-1/2 top-[1vmin] z-20 -translate-x-1/2 hud-glass hud-glass-light px-[1vmin] py-[0.7vmin]">
+      <div className="mb-[0.5vmin] text-center text-[0.85vmin] font-bold uppercase tracking-[0.2em] text-slate-500">
         Iniciativa
       </div>
-      <div className="flex items-end gap-1.5">
+      <div className="flex items-end gap-[0.7vmin]">
         {entries.map((entry, index) => {
           const active = entry.id === activeId;
-          const size = active ? 34 : 28; // +21%, aproximadamente 20%.
+          // Tamanhos em vmin mantêm a mesma dimensão física qualquer que seja o zoom.
+          const tileSize = active ? '3.2vmin' : '2.6vmin';
+          const iconSize = active ? '1.6vmin' : '1.3vmin';
 
           return (
             <HudTooltip
@@ -63,7 +65,7 @@ export function HudInitiativeStrip() {
               <span
                 tabIndex={0}
                 aria-label={`${entry.actor.label}, carta ${entry.card.label}${active ? ', ativo' : ''}`}
-                className="relative flex shrink-0 flex-col items-center gap-0.5 outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                className="relative flex shrink-0 flex-col items-center gap-[0.3vmin] outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
               >
                 <span
                   className={`flex items-center justify-center rounded-md border ${KIND_STYLES[entry.actor.kind]} ${
@@ -71,12 +73,12 @@ export function HudInitiativeStrip() {
                       ? 'brightness-110 shadow-[0_0_0_2px_rgba(251,191,36,0.9)]'
                       : 'opacity-[0.65]'
                   }`}
-                  style={{ width: size, height: size, fontSize: size * 0.5 }}
+                  style={{ width: tileSize, height: tileSize, fontSize: iconSize }}
                 >
                   {entry.actor.icon ?? '◆'}
                 </span>
                 <span
-                  className={`rounded px-1 font-mono text-[9px] font-bold leading-tight ${
+                  className={`rounded px-[0.5vmin] font-mono text-[0.85vmin] font-bold leading-tight ${
                     active
                       ? 'bg-amber-300 text-slate-950'
                       : 'bg-slate-900/70 text-slate-500'
@@ -85,7 +87,7 @@ export function HudInitiativeStrip() {
                   {entry.card.label}
                 </span>
                 {entry.card.joker && (
-                  <span className="absolute -right-1 -top-1 rounded-full bg-fuchsia-500 px-1 text-[8px] font-bold text-white">
+                  <span className="absolute -right-[0.5vmin] -top-[0.5vmin] rounded-full bg-fuchsia-500 px-[0.5vmin] text-[0.75vmin] font-bold text-white">
                     +1d6
                   </span>
                 )}

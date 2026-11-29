@@ -32,7 +32,7 @@ const CONDITION_CLASSES = {
   success: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
 } as const;
 
-/** Topo discreto: HP/escudo, recursos, turno/condições e Relógio. */
+/** Coluna lateral esquerda: HP/escudo, recursos, turno/condições e Relógio. */
 export function HudTopBar() {
   const state = useGameState();
   const player = state?.player ?? null;
@@ -47,57 +47,56 @@ export function HudTopBar() {
   return (
     <section
       aria-label="Status e turno"
-      className="hud-panel px-3 py-2.5 md:px-4"
+      className="hud-panel p-[1.2vmin]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          {/* TODO(assets): retrato/emblema do personagem ativo. */}
-          <div className="hud-portrait flex h-11 w-11 shrink-0 items-center justify-center text-xl text-sky-300">
-            ⚔
-          </div>
-          <div className="min-w-0">
-            <p className="truncate font-display text-base text-slate-50">
-              {player?.name ?? 'Carregando personagem…'}
-            </p>
-            <p className="text-[11px] text-slate-500">
-              {activeInitiative
-                ? `Iniciativa: ${activeInitiative.card.label} · ${activeInitiative.actor.label}`
-                : 'Iniciativa: aguardando cartas'}
-            </p>
-          </div>
+      <div className="flex items-start gap-[1vmin]">
+        {/* TODO(assets): retrato/emblema do personagem ativo. */}
+        <div className="hud-portrait flex h-[4.5vmin] w-[4.5vmin] shrink-0 items-center justify-center text-[1.5vmin] text-sky-300">
+          ⚔
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`rounded-[3px] px-2.5 py-1 text-[11px] font-bold ring-1 ${PHASE_CLASSES[phase]}`}
-          >
-            {PHASE_LABELS[phase]}
-          </span>
-          <span className="rounded-full bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-300">
-            Turno {state?.turnNumber ?? 1}
-          </span>
-          <HudTooltip
-            label="Relógio de Catástrofe"
-            details={[
-              'Avança 1 passo por turno inimigo.',
-              'Não há ação para reduzi-lo: planeje o combate antes da crise.',
-            ]}
-            footer="Ao chegar no máximo, a cena entra em crise."
-          >
-            <span
-              tabIndex={0}
-              className="flex cursor-help items-center gap-1.5 rounded-full bg-slate-800 px-2.5 py-1 text-[11px] font-mono text-rose-300 outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-              aria-label={`Relógio de Catástrofe: ${clock} de ${clockMax}`}
-            >
-              <span className="text-[10px] uppercase text-slate-400">Relógio</span>
-              {clock}/{clockMax}
-            </span>
-          </HudTooltip>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-display text-[1.25vmin] text-slate-50">
+            {player?.name ?? 'Carregando personagem…'}
+          </p>
+          <p className="truncate text-[0.95vmin] text-slate-500">
+            {activeInitiative
+              ? `${activeInitiative.card.label} · ${activeInitiative.actor.label}`
+              : 'Iniciativa: aguardando cartas'}
+          </p>
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-[1vmin] flex flex-wrap items-center gap-[0.7vmin]">
+        <span
+          className={`rounded-[3px] px-[1vmin] py-[0.3vmin] text-[0.95vmin] font-bold ring-1 ${PHASE_CLASSES[phase]}`}
+        >
+          {PHASE_LABELS[phase]}
+        </span>
+        <span className="rounded-full bg-slate-800 px-[1vmin] py-[0.3vmin] text-[0.95vmin] font-semibold text-slate-300">
+          Turno {state?.turnNumber ?? 1}
+        </span>
+        <HudTooltip
+          label="Relógio de Catástrofe"
+          details={[
+            'Avança 1 passo por turno inimigo.',
+            'Não há ação para reduzi-lo: planeje o combate antes da crise.',
+          ]}
+          footer="Ao chegar no máximo, a cena entra em crise."
+        >
+          <span
+            tabIndex={0}
+            className="flex cursor-help items-center gap-[0.5vmin] rounded-full bg-slate-800 px-[1vmin] py-[0.3vmin] font-mono text-[0.95vmin] text-rose-300 outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+            aria-label={`Relógio de Catástrofe: ${clock} de ${clockMax}`}
+          >
+            <span className="text-[0.85vmin] uppercase text-slate-400">Relógio</span>
+            {clock}/{clockMax}
+          </span>
+        </HudTooltip>
+      </div>
+
+      <div className="mt-[1vmin] grid grid-cols-2 gap-x-[0.8vmin] gap-y-[0.7vmin]">
         <HudMeter
+          compact
           label="HP"
           value={player?.pv ?? 0}
           max={player?.maxPv ?? 1}
@@ -105,35 +104,36 @@ export function HudTopBar() {
           tone="emerald"
         />
         <HudMeter
+          compact
           label="PM"
           value={player?.pm ?? 0}
           max={player?.maxPm ?? 1}
           tone="purple"
         />
         <HudMeter
+          compact
           label="Ímpeto"
           value={player?.impetus ?? 0}
           max={player?.maxImpetus ?? 1}
           tone="rose"
         />
         <HudMeter
-          label={`Limiar Arcano (máx ${player?.arcaneLimit ?? 7})`}
+          compact
+          label="Limiar"
           value={player?.arcaneHeat ?? 0}
           max={player?.arcaneLimit ?? 7}
           tone={(player?.arcaneHeat ?? 0) > (player?.arcaneLimit ?? 7) ? 'rose' : 'amber'}
           note={
             player?.magicLocked
-              ? 'Suprimido: magias travadas até o próximo turno.'
+              ? 'Magias travadas.'
               : undefined
           }
         />
       </div>
 
-      <div className="mt-2 flex min-h-5 flex-wrap items-center gap-1.5">
-        {conditions.length === 0 ? (
-          <span className="text-[11px] text-slate-600">Sem condições ativas</span>
-        ) : (
-          conditions.map((condition) => (
+      {conditions.length > 0 && (
+        <div className="mt-[1vmin] flex flex-wrap items-center gap-[0.7vmin]">
+          {conditions.map((condition) => (
             <HudTooltip
               key={condition.id}
               label={condition.label}
@@ -142,20 +142,20 @@ export function HudTopBar() {
             >
               <span
                 tabIndex={0}
-                className={`cursor-help rounded border px-1.5 py-0.5 text-[10px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${CONDITION_CLASSES[condition.tone]}`}
+                className={`cursor-help rounded border px-[0.7vmin] py-[0.3vmin] text-[0.95vmin] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${CONDITION_CLASSES[condition.tone]}`}
               >
                 {condition.label}
               </span>
             </HudTooltip>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
 
-      <div className="mt-2 flex items-center gap-1" aria-hidden="true">
+      <div className="mt-[1vmin] flex items-center gap-[0.5vmin]" aria-hidden="true">
         {Array.from({ length: clockMax }).map((_, index) => (
           <span
             key={index}
-            className={`h-2 flex-1 rounded-[1px] ${
+            className={`h-[0.6vmin] flex-1 rounded-[1px] ${
               index < clock ? 'bg-rose-500 shadow-[0_0_6px_rgba(198,62,57,0.7)]' : 'bg-slate-800'
             }`}
           />

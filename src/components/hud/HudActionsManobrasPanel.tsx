@@ -77,14 +77,14 @@ export function HudActionsManobrasPanel() {
           // Mantém o atalho Enter livre para “Encerrar Turno”.
           event.currentTarget.blur();
         }}
-        className={`hud-slot hud-tint-amber relative flex h-14 w-14 flex-col items-center justify-center text-center text-amber-200 outline-none transition hover:brightness-125 focus-visible:ring-2 focus-visible:ring-amber-300 sm:h-16 sm:w-16 ${
+        className={`hud-slot hud-tint-amber relative flex h-[5vmin] w-[5vmin] flex-col items-center justify-center text-center text-amber-200 outline-none transition hover:brightness-125 focus-visible:ring-2 focus-visible:ring-amber-300 ${
           open ? 'hud-slot-on' : ''
         }`}
       >
-        <span className="text-xl leading-none sm:text-2xl" aria-hidden="true">
+        <span className="text-[2.2vmin] leading-none" aria-hidden="true">
           ◈
         </span>
-        <span className="mt-0.5 max-w-full truncate px-0.5 text-[9px] font-semibold">
+        <span className="mt-[0.2vmin] max-w-full truncate px-[0.2vmin] text-[0.85vmin] font-semibold">
           Manobras
         </span>
       </button>
@@ -93,14 +93,14 @@ export function HudActionsManobrasPanel() {
         <div
           role="dialog"
           aria-label="Ações e manobras"
-          className="hud-panel absolute bottom-full right-0 z-50 mb-3 w-[min(26rem,92vw)] p-3"
+          className="hud-panel absolute bottom-full right-0 z-50 mb-[1.5vmin] w-[min(26rem,45vw,calc(100%-2vmin))] p-[1.2vmin]"
         >
-          <div className="mb-2 flex items-baseline justify-between gap-2">
-            <h2 className="truncate text-sm text-amber-200">
+          <div className="mb-[1vmin] flex items-baseline justify-between gap-[1vmin]">
+            <h2 className="truncate text-[1.25vmin] text-amber-200">
               {activeGroup ? activeGroup.label : 'Ações & Manobras'}
             </h2>
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="font-mono text-[10px] text-slate-500">
+            <div className="flex shrink-0 items-center gap-[1vmin]">
+              <span className="font-mono text-[0.95vmin] text-slate-500">
                 {implemented} prontas
               </span>
               <button
@@ -110,7 +110,7 @@ export function HudActionsManobrasPanel() {
                   setOpen(false);
                   event.currentTarget.blur();
                 }}
-                className="rounded px-1.5 text-sm leading-none text-slate-500 hover:bg-slate-800 hover:text-slate-200"
+                className="rounded px-1.5 text-[1.25vmin] leading-none text-slate-500 hover:bg-slate-800 hover:text-slate-200"
               >
                 ×
               </button>
@@ -123,10 +123,10 @@ export function HudActionsManobrasPanel() {
             onChange={(event) => setFilter(event.target.value)}
             placeholder={activeGroup ? `Filtrar ${activeGroup.label}…` : 'Filtrar manobras…'}
             aria-label="Filtrar ações e manobras"
-            className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200 outline-none placeholder:text-slate-600 focus:border-amber-400"
+            className="w-full rounded border border-slate-700 bg-slate-950 px-[1vmin] py-[0.4vmin] text-[1.02vmin] text-slate-200 outline-none placeholder:text-slate-600 focus:border-amber-400"
           />
 
-          <div className="mt-2 max-h-[min(22rem,48vh)] space-y-2 overflow-y-auto pr-1">
+          <div className="mt-[1vmin] max-h-[min(22rem,45vmin)] space-y-[0.7vmin] overflow-y-auto pr-[0.5vmin]">
             {activeGroup ? (
               <>
                 <button
@@ -135,7 +135,7 @@ export function HudActionsManobrasPanel() {
                     setGroupId(null);
                     event.currentTarget.blur();
                   }}
-                  className="w-full rounded border border-slate-800 px-2 py-1 text-[10px] font-semibold text-slate-400 hover:border-slate-600 hover:text-slate-200"
+                  className="w-full rounded border border-slate-800 px-2 py-1 text-[0.95vmin] font-semibold text-slate-400 hover:border-slate-600 hover:text-slate-200"
                 >
                   ‹ Voltar às categorias
                 </button>
@@ -148,9 +148,9 @@ export function HudActionsManobrasPanel() {
             ) : (
               <>
                 {groups.length === 0 && (
-                  <p className="text-[11px] text-slate-500">Nenhuma manobra encontrada.</p>
+                  <p className="text-[1.02vmin] text-slate-500">Nenhuma manobra encontrada.</p>
                 )}
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-[0.7vmin] sm:grid-cols-2">
                   {groups.map(({ group, entries }) => (
                     <button
                       key={group.id}
@@ -160,15 +160,15 @@ export function HudActionsManobrasPanel() {
                         setGroupId(group.id);
                         event.currentTarget.blur();
                       }}
-                      className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/60 px-2 py-2 text-left text-[11px] text-slate-200 outline-none transition hover:border-amber-400/60 hover:bg-amber-400/10 focus-visible:ring-2 focus-visible:ring-amber-300"
+                      className="flex items-center gap-[1vmin] rounded-lg border border-slate-800 bg-slate-950/60 px-[1vmin] py-[0.7vmin] text-left text-[1.02vmin] text-slate-200 outline-none transition hover:border-amber-400/60 hover:bg-amber-400/10 focus-visible:ring-2 focus-visible:ring-amber-300"
                     >
-                      <span aria-hidden="true" className="text-base">
+                      <span aria-hidden="true" className="text-[1.15vmin]">
                         {group.icon}
                       </span>
                       <span className="min-w-0 flex-1 truncate font-semibold">
                         {group.label}
                       </span>
-                      <span className="shrink-0 font-mono text-[9px] text-slate-500">
+                      <span className="shrink-0 font-mono text-[0.85vmin] text-slate-500">
                         {entries.length}
                       </span>
                     </button>

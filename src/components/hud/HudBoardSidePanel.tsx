@@ -19,8 +19,8 @@ export function HudBoardSidePanel() {
   return (
     <aside
       aria-label="Grupo e contatos"
-      className={`absolute right-2 top-2 z-30 flex max-h-[calc(100%-1rem)] flex-col overflow-hidden hud-glass transition-[width] duration-200 ${
-        expanded ? 'w-[min(18rem,calc(100%-1rem))]' : 'w-12'
+      className={`absolute right-[1vmin] top-[1vmin] z-30 flex max-h-[calc(100%-24vmin)] flex-col overflow-hidden hud-glass transition-[width] duration-200 ${
+        expanded ? 'w-[min(18rem,20vw,calc(100%-2vmin))]' : 'w-[5vmin]'
       }`}
     >
       <button
@@ -33,23 +33,23 @@ export function HudBoardSidePanel() {
           // Mantém o atalho Enter livre para “Encerrar Turno”.
           event.currentTarget.blur();
         }}
-        className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-slate-700/50 px-2 text-left outline-none transition hover:bg-slate-800/60 focus-visible:ring-2 focus-visible:ring-amber-300"
+        className="flex h-[4vmin] shrink-0 items-center justify-between gap-[1vmin] border-b border-slate-700/50 px-[1vmin] text-left outline-none transition hover:bg-slate-800/60 focus-visible:ring-2 focus-visible:ring-amber-300"
       >
         {expanded ? (
           <>
-            <span className="flex min-w-0 items-center gap-1.5 truncate text-[10px] font-bold uppercase tracking-wide text-slate-300">
+            <span className="flex min-w-0 items-center gap-1.5 truncate text-[0.95vmin] font-bold uppercase tracking-wide text-slate-300">
               <span aria-hidden="true">👥</span>
               Grupo &amp; contatos
-              <span className="font-mono text-[9px] font-normal text-slate-500">
+              <span className="font-mono text-[0.85vmin] font-normal text-slate-500">
                 {activeEnemies} ativo(s)
               </span>
             </span>
-            <span aria-hidden="true" className="text-xs text-slate-400">
+            <span aria-hidden="true" className="text-[1.1vmin] text-slate-400">
               ▾
             </span>
           </>
         ) : (
-          <span aria-hidden="true" className="mx-auto text-base">
+          <span aria-hidden="true" className="mx-auto text-[1.15vmin]">
             👥
           </span>
         )}

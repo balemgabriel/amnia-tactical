@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 import { useGameState } from '@/state/gameStore';
 import type { CombatLogEntry } from '@/types/game';
@@ -14,16 +14,60 @@ const TONE_STYLES: Record<CombatLogEntry['tone'], { label: string; bubble: strin
   error: { label: 'aviso', bubble: 'border-red-500/50 bg-red-500/10 text-red-200' },
 };
 
+type LogCorner = 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right';
+
+const LOG_CORNER_KEY = 'amnia:hud-log-corner';
+
+const CORNER_CLASSES: Record<LogCorner, string> = {
+  'bottom-left': 'bottom-[24.5vmin] left-[1vmin]',
+  'bottom-right': 'bottom-[24.5vmin] right-[1vmin]',
+  'top-left': 'top-[1vmin] left-[1vmin]',
+  'top-right': 'top-[1vmin] right-[1vmin]',
+};
+
+const CORNER_LABELS: Record<LogCorner, string> = {
+  'bottom-left': 'inferior esquerdo',
+  'bottom-right': 'inferior direito',
+  'top-left': 'superior esquerdo',
+  'top-right': 'superior direito',
+};
+
+interface DragState {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  rect: DOMRect;
+  moved: boolean;
+}
+
+function isLogCorner(value: unknown): value is LogCorner {
+  return typeof value === 'string' && value in CORNER_CLASSES;
+}
+
+function cornerFromCenter(rect: DOMRect, dx: number, dy: number): LogCorner {
+  const centerX = rect.left + rect.width / 2 + dx;
+  const centerY = rect.top + rect.height / 2 + dy;
+  const vertical = centerY < window.innerHeight / 2 ? 'top' : 'bottom';
+  const horizontal = centerX < window.innerWidth / 2 ? 'left' : 'right';
+  return `${vertical}-${horizontal}` as LogCorner;
+}
+
 /**
  * Log transparente dentro do tabuleiro:
  * nada aparece até algo acontecer; um clique abre o histórico completo.
+ * Arrastar o log (botão recolhido ou cabeçalho) solta-o no canto mais próximo.
  */
 export function HudLogPanel() {
   const state = useGameState();
   const logs = state?.logs ?? [];
   const [open, setOpen] = useState(false);
   const [seenId, setSeenId] = useState<number | null>(null);
+  const [corner, setCorner] = useState<LogCorner>('bottom-left');
+  const [cornerLoaded, setCornerLoaded] = useState(false);
+  const [drag, setDrag] = useState<{ dx: number; dy: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<DragState | null>(null);
+  const suppressClickRef = useRef(false);
 
   const latestId = logs.length > 0 ? logs[logs.length - 1].id : null;
   const seenIndex = logs.findIndex((entry) => entry.id === seenId);
@@ -35,6 +79,25 @@ export function HudLogPanel() {
         : logs.length - seenIndex - 1;
 
   useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(LOG_CORNER_KEY);
+      if (isLogCorner(stored)) setCorner(stored);
+    } catch {
+      // Armazenamento indisponível: mantém o canto padrão.
+    }
+    setCornerLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!cornerLoaded) return;
+    try {
+      window.localStorage.setItem(LOG_CORNER_KEY, corner);
+    } catch {
+      // Preferência não crítica: segue sem persistir.
+    }
+  }, [corner, cornerLoaded]);
+
+  useEffect(() => {
     if (open && latestId) setSeenId(latestId);
   }, [open, latestId]);
 
@@ -43,30 +106,114 @@ export function HudLogPanel() {
     if (open && element) element.scrollTop = element.scrollHeight;
   }, [open, logs.length]);
 
-  if (logs.length === 0) return null;
-
   function toggle() {
     if (!open && latestId) setSeenId(latestId);
     setOpen((current) => !current);
   }
 
+  function startDrag(event: ReactPointerEvent<HTMLElement>) {
+    if (event.button !== 0) return;
+    const target = event.target as HTMLElement;
+    // No cabeçalho expandido, o botão × continua sendo apenas fechar.
+    if (target.closest('button') && event.currentTarget.tagName !== 'BUTTON') return;
+
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      rect: event.currentTarget.getBoundingClientRect(),
+      moved: false,
+    };
+    suppressClickRef.current = false;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDrag({ dx: 0, dy: 0 });
+  }
+
+  function moveDrag(event: ReactPointerEvent<HTMLElement>) {
+    const current = dragRef.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    const dx = event.clientX - current.startX;
+    const dy = event.clientY - current.startY;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) current.moved = true;
+    if (current.moved) {
+      event.preventDefault();
+      setDrag({ dx, dy });
+    }
+  }
+
+  function endDrag(event: ReactPointerEvent<HTMLElement>) {
+    const current = dragRef.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    if (current.moved) {
+      setCorner(
+        cornerFromCenter(
+          current.rect,
+          event.clientX - current.startX,
+          event.clientY - current.startY,
+        ),
+      );
+      suppressClickRef.current = true;
+    }
+    dragRef.current = null;
+    setDrag(null);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  function cancelDrag(event: ReactPointerEvent<HTMLElement>) {
+    const current = dragRef.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    setDrag(null);
+    suppressClickRef.current = false;
+  }
+
+  function handleClick() {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    toggle();
+  }
+
+  const dragHandlers = {
+    onPointerDown: startDrag,
+    onPointerMove: moveDrag,
+    onPointerUp: endDrag,
+    onPointerCancel: cancelDrag,
+  };
+  const dragStyle = drag
+    ? {
+        transform: `translate3d(${drag.dx}px, ${drag.dy}px, 0)`,
+        transition: 'none',
+      }
+    : undefined;
+  const positionClass = CORNER_CLASSES[corner];
+  const draggingClass = drag ? 'z-40 cursor-grabbing select-none' : 'cursor-grab';
+  const dragHint = ` Arraste para mover para outro canto. Canto atual: ${CORNER_LABELS[corner]}.`;
+
+  if (logs.length === 0) return null;
+
   if (!open) {
     return (
       <button
         type="button"
-        onClick={toggle}
-        aria-label={`Abrir log de combate (${unread} novo(s))`}
-        className={`absolute bottom-2 left-2 z-30 flex items-center gap-1.5 hud-glass px-2 py-1 font-mono text-[10px] text-slate-300 backdrop-blur-sm transition hover:bg-slate-950/70 ${
+        {...dragHandlers}
+        onClick={handleClick}
+        aria-label={`Abrir log de combate (${unread} novo(s)).${dragHint}`}
+        className={`absolute ${positionClass} ${draggingClass} z-30 flex touch-none items-center gap-[0.7vmin] hud-glass px-[1vmin] py-[0.4vmin] font-mono text-[0.95vmin] text-slate-300 backdrop-blur-sm transition hover:bg-slate-950/70 ${
           unread > 0 ? 'animate-pulse border-slate-400/60' : ''
         }`}
+        style={dragStyle}
       >
         <span aria-hidden="true">💬</span>
         {unread > 0 && (
-          <span className="rounded-full bg-slate-200/90 px-1.5 text-[9px] font-bold text-slate-900">
+          <span className="rounded-full bg-slate-200/90 px-1.5 text-[0.85vmin] font-bold text-slate-900">
             {unread}
           </span>
         )}
-        <span className="text-[9px] uppercase tracking-wide text-slate-500">
+        <span className="text-[0.85vmin] uppercase tracking-wide text-slate-500">
           log
         </span>
       </button>
@@ -76,17 +223,22 @@ export function HudLogPanel() {
   return (
     <section
       aria-label="Log de combate"
-      className="absolute bottom-2 left-2 z-30 flex max-h-[42%] w-[min(22rem,70%)] flex-col overflow-hidden hud-glass"
+      className={`absolute ${positionClass} z-30 flex max-h-[28vmin] w-[min(22rem,30vw,calc(100%-2vmin))] flex-col overflow-hidden hud-glass`}
+      style={dragStyle}
     >
-      <header className="flex shrink-0 items-center justify-between border-b border-slate-700/50 px-2 py-1">
-        <span className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-widest text-slate-400">
+      <header
+        {...dragHandlers}
+        aria-label={`Arraste o log para outro canto. Canto atual: ${CORNER_LABELS[corner]}.`}
+        className={`flex shrink-0 touch-none items-center justify-between border-b border-slate-700/50 px-2 py-1 ${draggingClass}`}
+      >
+        <span className="flex items-center gap-1.5 text-[0.85vmin] font-bold uppercase tracking-widest text-slate-400">
           <span aria-hidden="true">💬</span> log de combate
         </span>
         <button
           type="button"
           onClick={toggle}
           aria-label="Fechar log"
-          className="rounded px-1.5 text-xs leading-none text-slate-500 hover:bg-slate-800/70 hover:text-slate-200"
+          className="rounded px-1.5 text-[1.1vmin] leading-none text-slate-500 hover:bg-slate-800/70 hover:text-slate-200"
         >
           ×
         </button>
@@ -100,18 +252,18 @@ export function HudLogPanel() {
               key={entry.id}
               className={`rounded border px-1.5 py-1 ${style.bubble}`}
             >
-              <p className="text-[8px] font-bold uppercase tracking-wide opacity-70">
+              <p className="text-[0.75vmin] font-bold uppercase tracking-wide opacity-70">
                 {style.label}
               </p>
-              <p className="text-[10px] leading-snug">{entry.message}</p>
+              <p className="text-[0.95vmin] leading-snug">{entry.message}</p>
               {entry.roll && (
-                <p className="mt-0.5 font-mono text-[9px] opacity-60">
+                <p className="mt-0.5 font-mono text-[0.85vmin] opacity-60">
                   [{entry.roll.rolls.join(', ')}] → {entry.roll.successes} sucs • MoS{' '}
                   {entry.roll.mos >= 0 ? `+${entry.roll.mos}` : entry.roll.mos}
                 </p>
               )}
               {entry.macula && (
-                <p className="mt-0.5 text-[9px] text-purple-300">
+                <p className="mt-0.5 text-[0.85vmin] text-purple-300">
                   Mácula: {entry.macula}
                 </p>
               )}

@@ -31,18 +31,18 @@ export function HudPaTracker({
   return (
     // Largura fixa: a prévia no hover não pode redimensionar a base,
     // senão os slots ao lado “pulam” quando o texto muda.
-    <div className="flex w-80 max-w-full shrink-0 flex-col items-center gap-1">
-      <div className="flex items-baseline justify-center gap-3">
-        <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
+    <div className="flex w-[min(20rem,30vmin)] max-w-full shrink-0 flex-col items-center gap-[0.5vmin]">
+      <div className="flex items-baseline justify-center gap-[1.2vmin]">
+        <span className="text-[1.02vmin] font-bold uppercase tracking-wide text-slate-400">
           Pontos de Ação
         </span>
-        <span className="font-mono text-sm font-bold text-emerald-300">
+        <span className="font-mono text-[1.25vmin] font-bold text-emerald-300">
           {pa}/{maxPa}
         </span>
       </div>
 
       <div
-        className="flex items-center gap-2.5 py-0.5"
+        className="flex items-center gap-[1vmin] py-[0.2vmin]"
         role="meter"
         aria-label="Pontos de Ação"
         aria-valuemin={0}
@@ -55,7 +55,7 @@ export function HudPaTracker({
           return (
             <span
               key={index}
-              className={`h-3.5 w-3.5 rotate-45 rounded-[2px] border transition-colors ${
+              className={`h-[1.3vmin] w-[1.3vmin] rotate-45 rounded-[2px] border transition-colors ${
                 filled
                   ? 'border-emerald-200 bg-emerald-400 shadow-[0_0_8px_rgba(97,170,85,0.75)]'
                   : spending
@@ -69,7 +69,7 @@ export function HudPaTracker({
       </div>
 
       <p
-        className="h-4 w-full truncate text-center text-[10px] text-slate-500"
+        className="h-[1.4vmin] w-full truncate text-center text-[0.95vmin] text-slate-500"
         title={previewText}
         aria-live="polite"
       >

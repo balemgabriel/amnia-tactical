@@ -101,8 +101,8 @@ export function HudAbilitySlot({
         }}
         className={`hud-slot relative flex flex-col items-center justify-center text-center outline-none transition ${
           compact
-            ? 'h-12 w-12'
-            : `h-14 sm:h-16 ${wide ? 'w-20 sm:w-24' : 'w-14 sm:w-16'}`
+            ? 'h-[4.4vmin] w-[4.4vmin]'
+            : `h-[5vmin] ${wide ? 'w-[7vmin]' : 'w-[5vmin]'}`
         } ${TONE_CLASSES[ability.tone]} ${
           selected
             ? 'hud-slot-on'
@@ -115,19 +115,21 @@ export function HudAbilitySlot({
       >
         <span
           className={`absolute font-mono font-bold text-slate-400 ${
-            compact ? 'right-0.5 top-0 text-[8px]' : 'right-1 top-0.5 text-[9px]'
+            compact
+              ? 'right-[0.4vmin] top-[0.2vmin] text-[0.75vmin]'
+              : 'right-[0.6vmin] top-[0.3vmin] text-[0.85vmin]'
           }`}
         >
           {ability.shortcut}
         </span>
         <span
-          className={`leading-none ${compact ? 'text-lg' : 'text-xl sm:text-2xl'}`}
+          className={`leading-none ${compact ? 'text-[1.5vmin]' : 'text-[2.2vmin]'}`}
           aria-hidden="true"
         >
           {ability.icon}
         </span>
         {!compact && (
-          <span className="mt-0.5 max-w-full truncate px-0.5 text-[9px] font-semibold">
+          <span className="mt-[0.2vmin] max-w-full truncate px-[0.2vmin] text-[0.85vmin] font-semibold">
             {ability.label}
           </span>
         )}
