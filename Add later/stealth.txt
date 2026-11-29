@@ -1,0 +1,45 @@
+
+---
+
+## Prompt 2 — Sistema de Stealth
+
+```markdown
+## Implementar sistema de stealth no Amnia
+
+**Contexto:** jogo 2D Phaser + TypeScript. Sistema baseado em percepção inimiga com 
+máquina de estados, cone de visão, propagação de som e níveis de alerta. 
+Furtividade do jogador = `DES + Furtividade` (pilha de d6) + buffs de equipamento.
+
+### Conceitos centrais
+- **Furtividade do player:** valor fixo derivado de atributos + equipamento.
+  - Base = `DES + skillFurtividade` (ex: 3 + 2 = 5).
+  - Armadura pesada: -2. Traje de Sombra: +2. Botas macias: +1.
+- **Percepção do inimigo:** valor fixo por tier.
+  - Mook: 2 | Rook: 3 | Elite: 4 | Lendário: 5.
+- **Teste de furtividade:** player rola `furtividade` d6 vs DC = `percepçãoInimigo`.
+  - Sucesso: não é detectado.
+  - MoS 3+: totalmente invisível para aquele inimigo por 1 turno.
+
+### Cone de visão
+- Cada inimigo tem um cone (ângulo + alcance).
+  - Mook: 90°, alcance 6 tiles.
+  - Rook: 120°, alcance 8 tiles.
+  - Elite+: 180°, alcance 10 tiles.
+- Implementar com **raycasting** (Phaser 3 tem `Phaser.Geom.Intersects` ou usar lib `phaser-raycaster`).
+- Obstáculos bloqueiam visão (raycast bate em parede = não vê).
+- Player fora do cone = automaticamente não detectado (a menos que faça barulho).
+
+### Sistema de som
+- Cada ação gera **nível de ruído** (0–3):
+  - 0: parado, agachado.
+  - 1: andando devagar.
+  - 2: correndo, atacando.
+  - 3: gritando, arremessando objeto, armadura pesada em movimento.
+- Ruído se propaga em **círculo** com raio = `ruído × 3 tiles`.
+- Inimigos dentro do raio fazem teste automático: `percepção` d6 vs DC = `(3 + ruído)`.
+  - Falha: não ouviu.
+  - Sucesso: entra em estado `SUSPICIOUS`.
+- **Arremessar objeto:** cria fonte de som no ponto de impacto. Inimigos próximos 
+  vão investigar o local (não o player).
+
+### Máquina de estados do inimigo

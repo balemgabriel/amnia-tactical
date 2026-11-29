@@ -155,30 +155,46 @@ export function ImportCharacterPanel({
             role="status"
             className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-2 text-xs text-emerald-300"
           >
-            {appliedName} entrou em combate. O botão “Reiniciar combate” mantém a ficha.
+            {appliedName}
+            {onApply
+              ? ' pronta para a arena. Escolha comprar equipamento ou ir direto ao combate.'
+              : ' entrou em combate. O botão “Reiniciar combate” mantém a ficha.'}
           </p>
         )}
 
-        {preview && <ImportPreview preview={preview} />}
+        {preview && (
+          <CharacterPreview
+            loadout={preview.loadout}
+            sourceLabel={SOURCE_LABELS[preview.source]}
+          />
+        )}
       </div>
     </details>
   );
 }
 
-function ImportPreview({ preview }: { preview: Preview }) {
-  const { loadout, source } = preview;
+export interface CharacterPreviewProps {
+  loadout: ImportedCharacterLoadout;
+  /** Texto curto exibido na linha de origem do resumo. */
+  sourceLabel?: string;
+}
+
+/** Resumo reutilizável: prévia da importação e etapa de preparação da arena. */
+export function CharacterPreview({
+  loadout,
+  sourceLabel = 'ficha importada',
+}: CharacterPreviewProps) {
   const { stats, metadata, warnings } = loadout;
 
   return (
     <section
-      aria-label="Prévia da ficha importada"
+      aria-label="Resumo do personagem"
       className="rounded-lg border border-slate-700 bg-slate-950/70 p-3"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-sm font-bold text-slate-100">{stats.name}</h3>
         <p className="font-mono text-[10px] text-slate-500">
-          origem: {SOURCE_LABELS[source]} • ficha v{metadata.sheetVersion} •{' '}
-          {metadata.rulesVersion}
+          origem: {sourceLabel} • ficha v{metadata.sheetVersion} • {metadata.rulesVersion}
         </p>
       </div>
 

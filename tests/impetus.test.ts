@@ -37,7 +37,7 @@ describe('Ímpeto do Perfeccionista', () => {
   it('escolhe até 2 dados falhos, priorizando os menores valores', () => {
     const roll = makeRoll([2, 6, 1, 5, 6, 4]);
     expect(failedDiceIndices(roll)).toEqual([2, 0]);
-    expect(countFailedDice(roll)).toBe(4);
+    expect(countFailedDice(roll)).toBe(2);
   });
 
   it('não re-rola quando todos os dados são sucesso', () => {
@@ -60,8 +60,8 @@ describe('Ímpeto do Perfeccionista', () => {
 
     expect(result.rerolledIndices).toEqual([1, 4]);
     expect(result.roll.rolls).toEqual([6, 6, 4, 6, 3]);
-    expect(result.roll.successes).toBe(5);
-    expect(result.roll.mos).toBe(3);
+    expect(result.roll.successes).toBe(6);
+    expect(result.roll.mos).toBe(4);
     expect(result.roll.tier).toBe('CRITICAL');
     expect(result.roll.diceCount).toBe(roll.diceCount);
     expect(result.roll.difficulty).toBe(roll.difficulty);
@@ -85,8 +85,8 @@ describe('Ímpeto do Perfeccionista', () => {
 
     expect(impetus).toBe(3);
     expect(roll.rolls).toEqual([6, 6, 5]);
-    expect(roll.successes).toBe(4);
-    expect(roll.mos).toBe(2);
+    expect(roll.successes).toBe(5);
+    expect(roll.mos).toBe(3);
     expect(roll.tier).toBe('CRITICAL');
   });
 

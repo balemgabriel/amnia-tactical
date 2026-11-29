@@ -5,7 +5,7 @@ import type { DiceRollResult } from '@/types/game';
  * Ímpeto do Perfeccionista (variante usada pelo placeholder Arcanista).
  *
  * Regra custom do playtest: 1 ponto de Ímpeto re-rola até 2 dados falhos
- * (dados que não são 6), quantas vezes o jogador quiser.
+ * (faces 1–3; 4, 5 e 6 são sucesso), quantas vezes o jogador quiser.
  *
  * Ganho segundo o Codex: 1 espaço quando se causa dano com MoS >= +2 ou
  * quando se derruba um inimigo com um único golpe. Falha em teste não rende
@@ -29,14 +29,14 @@ export function failedDiceIndices(
 ): number[] {
   return roll.rolls
     .map((face, index) => ({ face, index }))
-    .filter((entry) => entry.face !== 6)
+    .filter((entry) => entry.face < 4)
     .sort((a, b) => a.face - b.face || a.index - b.index)
     .slice(0, limit)
     .map((entry) => entry.index);
 }
 
 export function countFailedDice(roll: DiceRollResult): number {
-  return roll.rolls.filter((face) => face !== 6).length;
+  return roll.rolls.filter((face) => face < 4).length;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { PRONE_CONDITION } from '@/game/jump';
 import type { DiceRollResult, EnemyStats, PlayerStats } from '@/types/game';
 
 import type { ManeuverEffect } from './maneuvers';
@@ -182,6 +183,10 @@ export function clearTurnStatuses(
   player.preparedManeuverId = null;
   player.preparedTrigger = undefined;
   player.jumpMeters = 0;
+  player.prone = false;
+  player.conditions = (player.conditions ?? []).filter(
+    (condition) => condition !== PRONE_CONDITION,
+  );
 
   for (const entry of enemies) {
     const enemy = entry.stats;

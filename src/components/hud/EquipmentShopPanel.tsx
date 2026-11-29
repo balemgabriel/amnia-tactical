@@ -193,7 +193,7 @@ export function EquipmentShopPanel({ onClose, onEnterArena }: EquipmentShopPanel
             onClick={onClose}
             className="rounded-lg border border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-400 hover:border-slate-600 hover:text-slate-200"
           >
-            ‹ Menu
+            ‹ Resumo do personagem
           </button>
           <button
             type="button"

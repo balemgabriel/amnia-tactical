@@ -1,0 +1,43 @@
+CRIAÇÃO DE MAGIAS — adicione FORMA DE ATAQUE. Simples e direto.
+
+1. NOVO CAMPO: FORMA (escolhido após runa e nível)
+Opções e custo extra fixo, somado ao custo final da magia:
+- Toque: +0 PM
+- Projétil: +1 PM
+- Linha: +1 PM
+- Cone: +1 PM
+- Área: +2 PM
+Custo final = nível da runa + taxa de círculo + condições + forma.
+A forma NÃO muda nível nem condições, só soma PM.
+
+2. CAMPO TAMANHO/ALCANCE (espaços)
+Só existe para Projétil, Linha, Cone e Área. Toque não tem tamanho.
+- Jogador escolhe o tamanho em espaços, de 1 até o cap.
+- Cap = atributo-chave do personagem (o mesmo do PM por turno).
+  Atributo-chave 3 => tamanho máximo 3 espaços.
+- Diminuir o tamanho NÃO reduz o custo (custo é fixo por forma).
+- Se a forma for Toque, esconda/desabilite o campo de tamanho.
+
+3. UI
+- Seletor de forma: 5 botões ou select, cada opção exibindo o
+  custo extra ao lado (+0, +1, +1, +1, +2).
+- Tamanho: stepper ou input numérico de 1 até o cap, com rótulo
+  "X / [atributo-chave] espaços".
+- Custo final exibido recalcula ao mudar runa, nível OU forma.
+- Se o jogador trocar a forma para Toque, zere/oculte o tamanho.
+- Se o atributo-chave mudar na ficha, revalide o tamanho máximo
+  das magias já criadas (rebaixe se estiver acima do novo cap).
+
+4. MODELO DE DADOS
+magia = { runeId, level, conditions[], form, size }
+form: 'toque' | 'projatil' | 'linha' | 'cone' | 'area'
+size: número de 1 até atributo-chave; null quando form = 'toque'.
+
+5. VALIDAÇÃO
+- Runa nv3 + Cone com atributo-chave 3: custo = 3 + taxa + 1,
+  tamanho permitido até 3.
+- Área com atributo-chave 2: tamanho travado em 2, input não
+  aceita 3.
+- Toque: sem acréscimo no custo e sem campo de tamanho.
+- Trocar de Cone para Toque e voltar: tamanho volta ao padrão 1,
+  não guarda valor antigo acima do cap.

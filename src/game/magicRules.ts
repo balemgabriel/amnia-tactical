@@ -61,3 +61,18 @@ export function appliesDebuff(runes: Runa[]): boolean {
     ),
   );
 }
+
+/**
+ * Magia de projétil = ataque direto que causa dano e não é área nem
+ * autoaplicável. É a única categoria de magia que sofre a penalidade de
+ * distância por Precisão Efetiva; cura, reforço e efeitos de área ficam de fora.
+ */
+export function isProjectileSpell(runes: Runa[]): boolean {
+  if (runes.length === 0 || isSelfCast(runes)) return false;
+  if (runes.some((rune) => rune.efeitos.some((effect) => effect.tipo === 'AREA'))) {
+    return false;
+  }
+  return runes.some((rune) =>
+    rune.efeitos.some((effect) => effect.tipo === 'DANO'),
+  );
+}

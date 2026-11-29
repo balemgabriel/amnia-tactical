@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { describeEnemySecret } from '@/game/combat/analysis';
 import { chebyshevDistance } from '@/game/isoMath';
+import { planJump } from '@/game/jump';
 import { heightLabel, planVerticalMove } from '@/game/verticality';
 import { useGameCommands, useGameState } from '@/state/gameStore';
 
@@ -54,6 +55,16 @@ export function HudContextMenu() {
     state.playerPos &&
       chebyshevDistance(state.playerPos, contextTarget.tile) === 1,
   );
+  const jumpPlan = state.playerPos
+    ? planJump({
+        from: state.playerPos,
+        to: contextTarget.tile,
+        movementTilesPerPa: state.movementTilesPerPa,
+        elevationFrom: state.playerElevation ?? 0,
+        elevationTo: tileElevation,
+        contestEnemy: Boolean(enemy),
+      })
+    : null;
 
   function goTo(next: Section) {
     setSection(next);
@@ -140,6 +151,23 @@ export function HudContextMenu() {
               onClick={() => {
                 if (!verticalPlan || !verticalAdjacent) return;
                 commands?.verticalMove(contextTarget.tile);
+                commands?.closeContextMenu();
+              }}
+            />
+            <MenuButton
+              icon="↗"
+              title={enemy ? 'Pular sobre' : 'Pular até aqui'}
+              detail={
+                jumpPlan?.valid
+                  ? `1 PA • ${jumpPlan.distance} espaço(s)${
+                      enemy ? ' • disputa FOR + DES' : ''
+                    }`
+                  : (jumpPlan?.reason ?? 'Pulo indisponível')
+              }
+              disabled={!jumpPlan?.valid || state.player.pa < 1}
+              onClick={() => {
+                if (!jumpPlan?.valid) return;
+                commands?.jumpTo(contextTarget.tile);
                 commands?.closeContextMenu();
               }}
             />

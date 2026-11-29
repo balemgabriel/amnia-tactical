@@ -69,10 +69,27 @@ import {
   spendImpetus,
 } from '@/game/impetus';
 import {
+  calculateParabolicArc,
+  getJumpContestDice,
+  planJump,
+  PRONE_CONDITION,
+  resolveJumpContest,
+  type JumpPlan,
+} from '@/game/jump';
+import {
   appliesDebuff,
+  isProjectileSpell,
   isSelfCast,
   spellComplexity,
 } from '@/game/magicRules';
+import {
+  describeRangedPenalty,
+  effectivePrecisionDice,
+  getEquippedRangedAttack,
+  rangedPenaltyDice,
+  RANGED_ATTACK_RANGE_TILES,
+  type RangedAttackKind,
+} from '@/game/rangedRules';
 import {
   applyMagicEffects,
   getMagicLevelBonus,
@@ -82,10 +99,12 @@ import { applyRestAction } from '@/game/rest';
 import {
   HEIGHT_STEP_PX,
   MAX_TILE_HEIGHT,
+  PILLAR_SCALE_PER_LEVEL,
   getAthleticsDice,
   heightLabel,
   planVerticalMove,
   resolveVerticalPlan,
+  tileSurfaceYOffsetPx,
   type VerticalPlan,
 } from '@/game/verticality';
 import type {
@@ -297,6 +316,7 @@ export class TacticalScene extends Phaser.Scene {
     MOVE: 0,
     BASIC_ATTACK: 0,
     RUNA: 0,
+    JUMP: 0,
   };
 
   private enemyClock = 0;
@@ -596,7 +616,7 @@ export class TacticalScene extends Phaser.Scene {
             .image(iso.x, iso.y - (height - 1) * HEIGHT_STEP_PX, TEXTURE_KEYS.TILE_PILLAR)
             .setOrigin(0.5, 0.75)
             .setDepth(10 + col + row)
-            .setScale(1, 1 + (height - 1) * 0.18)
+            .setScale(1, 1 + (height - 1) * PILLAR_SCALE_PER_LEVEL)
             .setTint(tint);
           this.tileSprites.push(pillar);
         }
@@ -802,7 +822,7 @@ export class TacticalScene extends Phaser.Scene {
 
     if (abilityId.startsWith('mode:')) {
       const mode = abilityId.slice(5) as ActionMode;
-      if (!['MOVE', 'BASIC_ATTACK', 'RUNA'].includes(mode)) {
+      if (!['MOVE', 'BASIC_ATTACK', 'RUNA', 'JUMP'].includes(mode)) {
         return;
       }
       this.activeAbilityId = null;
@@ -1538,7 +1558,9 @@ export class TacticalScene extends Phaser.Scene {
         );
       default:
         return (
-          this.getPhysicalAttackDice(target?.stats.id) +
+          // Manobras não são tiros: a penalidade de distância se aplica só
+          // aos ataques (aqui desligada explicitamente).
+          this.getPhysicalAttackDice(target?.stats.id, { rangedPenalty: false }) +
           this.getInitiativeBonusDice() +
           (stats.restBonuses?.physicalBonus ?? 0)
         );
@@ -2214,10 +2236,18 @@ export class TacticalScene extends Phaser.Scene {
         const pivotTile = this.pickPivotTile(ctx.attacker.pos);
         if (pivotTile) {
           this.player.pos = { ...pivotTile };
+          const pivotHeight = this.obstacles.get(posKey(pivotTile))?.height ?? 0;
+          this.player.elevation = pivotHeight;
           const iso = gridToIso(pivotTile.col, pivotTile.row, this.origin);
-          this.player.sprite.setPosition(iso.x, iso.y);
-          this.player.sprite.setDepth(10 + pivotTile.col + pivotTile.row);
-          this.spawnFloatingText(pivotTile, 'Pivô!', 0x38bdf8);
+          this.player.sprite.setPosition(
+            iso.x,
+            iso.y - tileSurfaceYOffsetPx(pivotHeight),
+          );
+          this.player.sprite.setDepth(
+            10 + pivotTile.col + pivotTile.row + (pivotHeight > 0 ? 0.5 : 0),
+          );
+          this.updatePlayerShadow();
+          this.spawnFloatingText(pivotTile, 'Pivô!', 0x38bdf8, this.getPlayerHeight());
         }
         const rolls = (ctx.attackerRoll?.rolls ?? []).slice(1);
         const successes =
@@ -2535,6 +2565,11 @@ export class TacticalScene extends Phaser.Scene {
       return;
     }
 
+    if (this.actionMode === 'JUMP') {
+      this.tryPlayerJump(tile);
+      return;
+    }
+
     const target = this.findAliveEnemyAt(tile);
     if (!target) {
       this.addLog('Clique no tile de um inimigo vivo.', 'error');
@@ -2751,6 +2786,298 @@ export class TacticalScene extends Phaser.Scene {
     );
   }
 
+  // =========================================================================
+  // Pulo parabólico (Add later/jump.ts)
+  // =========================================================================
+
+  /** Comando do card de contexto: executa o pulo até o tile apontado. */
+  public jumpTo(tile: GridPos) {
+    this.tryPlayerJump(tile);
+  }
+
+  /** Mesma validação para o clique, o card de contexto e a linha de destino. */
+  private buildJumpPlan(tile: GridPos): JumpPlan {
+    const obstacle = this.obstacles.get(posKey(tile));
+    return planJump({
+      from: this.player.pos,
+      to: tile,
+      movementTilesPerPa: this.movementTilesPerPa,
+      elevationFrom: this.getPlayerHeight(),
+      elevationTo: obstacle?.height ?? 0,
+      contestEnemy: Boolean(this.findAliveEnemyAt(tile)),
+      occupiedByAlly: this.companions.some(
+        (companion) =>
+          companion.stats.pv > 0 &&
+          companion.pos.col === tile.col &&
+          companion.pos.row === tile.row,
+      ),
+    });
+  }
+
+  private tryPlayerJump(tile: GridPos) {
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+
+    const target = this.findAliveEnemyAt(tile);
+    const plan = this.buildJumpPlan(tile);
+
+    if (!plan.valid) {
+      this.addLog(plan.reason ?? 'Pulo inválido.', 'error');
+      this.emitUIState();
+      return;
+    }
+    if (this.player.stats.pa < plan.paCost) {
+      this.addLog(`Pulo custa ${plan.paCost} PA; você tem ${this.player.stats.pa}.`, 'error');
+      this.emitUIState();
+      return;
+    }
+
+    this.player.stats.pa -= plan.paCost;
+    this.actionCounts.JUMP += 1;
+    this.contextTarget = null;
+    this.hoveredTile = null;
+    this.highlightGraphics.clear();
+    this.pathGraphics.clear();
+    this.addLog(
+      `Pulo de ${plan.distance} espaço(s) até ${tile.col},${tile.row} (-${plan.paCost} PA)${
+        target ? ` • disputa com ${target.stats.name}` : ''
+      }.`,
+      'player',
+    );
+
+    if (!target) {
+      this.commitJump(plan, null, null, null);
+      return;
+    }
+
+    const playerParams = {
+      baseDice: getJumpContestDice(this.player.stats),
+      difficulty: 0,
+      exhaustedPenalty: this.player.stats.exhausted ? 1 : 0,
+    };
+    const enemyParams = {
+      baseDice: Math.max(1, target.stats.attackDice),
+      difficulty: 0,
+    };
+    const playerRoll = rollDicePool(playerParams);
+    const enemyRoll = rollDicePool(enemyParams);
+
+    this.presentPlayerRoll({
+      label: `Pulo sobre ${target.stats.name} · FOR + DES`,
+      tone: 'player',
+      attackerName: this.player.stats.name,
+      defenderName: target.stats.name,
+      rollParams: playerParams,
+      roll: playerRoll,
+      defenderRoll: enemyRoll,
+      defenderDifficulty: 0,
+      describe: (final) => {
+        const contest = resolveJumpContest(final, enemyRoll);
+        if (contest.outcome === 'player') {
+          return { result: `${contest.playerSuccesses} vs ${contest.enemySuccesses} • inimigo cai`, tone: 'player' };
+        }
+        if (contest.outcome === 'enemy') {
+          return { result: `${contest.playerSuccesses} vs ${contest.enemySuccesses} • você cai`, tone: 'error' };
+        }
+        return { result: `${contest.playerSuccesses} vs ${contest.enemySuccesses} • empate`, tone: 'player' };
+      },
+      commit: (final) => this.commitJump(plan, target, final, enemyRoll),
+    });
+  }
+
+  private commitJump(
+    plan: JumpPlan,
+    target: EnemyEntity | null,
+    playerRoll: ReturnType<typeof rollDicePool> | null,
+    enemyRoll: ReturnType<typeof rollDicePool> | null,
+  ) {
+    const contest =
+      playerRoll && enemyRoll ? resolveJumpContest(playerRoll, enemyRoll) : null;
+    const knockedBack = contest?.outcome === 'enemy';
+    const landingTile = knockedBack ? plan.from : plan.to;
+    const landingHeight = this.obstacles.get(posKey(landingTile))?.height ?? 0;
+
+    if (contest?.enemyProne && target) {
+      target.stats.prone = true;
+      this.addLog(`${target.stats.name} perdeu a disputa e caiu no chão.`, 'player');
+      const pushTo = getFreeAdjacentTiles(landingTile, this.getObstaclesFor(target.pos)).find(
+        (tile) =>
+          !this.findAliveEnemyAt(tile) &&
+          !this.companions.some(
+            (companion) =>
+              companion.stats.pv > 0 &&
+              companion.pos.col === tile.col &&
+              companion.pos.row === tile.row,
+          ) &&
+          (tile.col !== this.player.pos.col || tile.row !== this.player.pos.row),
+      );
+      if (pushTo) {
+        target.pos = { ...pushTo };
+        const iso = gridToIso(pushTo.col, pushTo.row, this.origin);
+        target.sprite.setPosition(iso.x, iso.y);
+        target.sprite.setDepth(10 + pushTo.col + pushTo.row);
+        this.updateHpBar(target.hpBar, iso.x, iso.y, target.stats.pv, target.stats.maxPv);
+      }
+    }
+    if (contest?.playerProne) this.knockPlayerProne();
+    if (contest?.outcome === 'tie') {
+      this.addLog('Disputa de pulo empatou; ninguém caiu.', 'reaction');
+    }
+
+    this.phase = 'ANIMATING';
+    this.emitUIState();
+
+    const startIso = gridToIso(this.player.pos.col, this.player.pos.row, this.origin);
+    const endIso = gridToIso(landingTile.col, landingTile.row, this.origin);
+    const startPoint = {
+      x: startIso.x,
+      y: startIso.y - tileSurfaceYOffsetPx(this.getPlayerHeight()),
+    };
+    const endPoint = {
+      x: endIso.x,
+      y: endIso.y - tileSurfaceYOffsetPx(landingHeight),
+    };
+    const arc = calculateParabolicArc(startPoint, endPoint, plan.capacity, plan.distance);
+    const progress = { t: 0 };
+
+    this.tweens.add({
+      targets: progress,
+      t: 1,
+      duration: 280 + plan.distance * 90,
+      ease: 'Sine.easeInOut',
+      onUpdate: () => {
+        if (this.isDestroyed) return;
+        const step = progress.t * (arc.length - 1);
+        const index = Math.min(arc.length - 2, Math.floor(step));
+        const fraction = step - index;
+        const current = arc[index];
+        const next = arc[index + 1];
+        const x = current.x + (next.x - current.x) * fraction;
+        const y = current.y + (next.y - current.y) * fraction;
+        this.player.sprite.setPosition(x, y);
+        this.player.sprite.setDepth(
+          10 +
+            plan.from.col +
+            (plan.from.row + (landingTile.row - plan.from.row) * progress.t) +
+            (this.getPlayerHeight() > 0 ? 0.5 : 0),
+        );
+        this.player.shadow.setPosition(
+          x,
+          startIso.y + (endIso.y - startIso.y) * progress.t,
+        );
+      },
+      onComplete: () => {
+        if (this.isDestroyed) return;
+        this.player.pos = { ...landingTile };
+        this.player.elevation = landingHeight;
+        this.player.sprite.setPosition(endPoint.x, endPoint.y);
+        this.player.sprite.setDepth(
+          10 + landingTile.col + landingTile.row + (landingHeight > 0 ? 0.5 : 0),
+        );
+        this.updatePlayerShadow();
+        this.spawnFloatingText(
+          landingTile,
+          knockedBack ? 'Caído!' : 'Pulo!',
+          knockedBack ? 0xf87171 : 0x38bdf8,
+          landingHeight,
+        );
+        this.finishJump(landingTile);
+      },
+    });
+  }
+
+  /** Não deixa o julgamento de "quem caiu" virar só texto no log. */
+  private knockPlayerProne() {
+    this.player.stats.prone = true;
+    const conditions = this.player.stats.conditions ?? [];
+    if (!conditions.includes(PRONE_CONDITION)) {
+      this.player.stats.conditions = [...conditions, PRONE_CONDITION];
+    }
+    this.addLog('Você perdeu a disputa e caiu no chão (Caído).', 'error');
+  }
+
+  /**
+   * Ataque de oportunidade: qualquer inimigo ao alcance do pouso reage uma vez.
+   * Não consome a reação grátis do jogador — é uma reação automática inimiga.
+   */
+  private triggerJumpOpportunityAttacks(landingTile: GridPos, onComplete: () => void) {
+    const attackers = this.getAliveEnemies().filter(
+      (enemy) => chebyshevDistance(enemy.pos, landingTile) <= 1,
+    );
+
+    const next = (index: number) => {
+      if (this.isDestroyed) return;
+      if (index >= attackers.length || this.phase === 'DEFEAT') {
+        onComplete();
+        return;
+      }
+
+      const enemy = attackers[index];
+      const roll = rollDicePool({
+        baseDice: Math.max(
+          1,
+          enemy.stats.attackDice - (enemy.stats.maneuverAttackPenalty ?? 0),
+        ),
+        difficulty: Math.max(
+          0,
+          1 + (this.player.stats.classEnemyDifficulty ?? 0) - (this.player.stats.prone ? 1 : 0),
+        ),
+      });
+      const potentialDamage = computeDamageFromMoS(roll.mos, 'ENEMY_ATTACK');
+      const ctx: PendingReactionContext = {
+        id: ++this.reactionSeq,
+        trigger: 'ATTACK',
+        attacker: enemy,
+        attackerRoll: roll,
+        potentialDamage,
+        options: [],
+      };
+
+      if (potentialDamage > 0) {
+        this.applyIncomingDamage(
+          ctx,
+          potentialDamage,
+          null,
+          'Ataque de oportunidade',
+          'enemy',
+          `${potentialDamage} dano recebido`,
+        );
+        if (this.player.stats.pv <= 0) return;
+      } else {
+        this.showDiceRoll({
+          label: 'Ataque de oportunidade',
+          attackerName: enemy.stats.name,
+          attackerRoll: roll,
+          defenderName: this.player.stats.name,
+          ...defenseDisplay(roll.difficulty),
+          result: 'Oportunidade errada',
+          tone: 'enemy',
+        });
+      }
+      this.addLog(
+        `${enemy.stats.name} tentou ataque de oportunidade enquanto você pulava${
+          potentialDamage > 0 ? ` (${potentialDamage} dano)` : ' e errou'
+        }.`,
+        'enemy',
+        roll,
+      );
+
+      this.time.delayedCall(450, () => next(index + 1));
+    };
+
+    next(0);
+  }
+
+  private finishJump(landingTile: GridPos) {
+    this.recomputeReachable();
+    this.triggerJumpOpportunityAttacks(landingTile, () => {
+      if (this.isDestroyed || this.phase === 'DEFEAT' || this.phase === 'VICTORY') return;
+      this.phase = 'PLAYER_TURN';
+      this.recomputeReachable();
+      this.redrawOverlays();
+      this.emitUIState();
+    });
+  }
+
   /** Sombra projetada no chão, menor e mais fraca quanto maior a altura. */
   private updatePlayerShadow() {
     const iso = gridToIso(this.player.pos.col, this.player.pos.row, this.origin);
@@ -2763,15 +3090,62 @@ export class TacticalScene extends Phaser.Scene {
     this.player.shadow.setAlpha(Math.max(0.12, 0.42 - elevation * 0.08));
   }
 
+  /** Arma de distância/arremesso equipada na loja ou vinda da ficha externa. */
+  private getRangedAttackKind(): RangedAttackKind | null {
+    return getEquippedRangedAttack({
+      equippedIds: this.importedLoadout?.shop?.equipped ?? [],
+      equipment: this.importedLoadout?.metadata.equipment ?? [],
+    });
+  }
+
+  /** Precisão Efetiva e alcance do ataque à distância equipado. */
+  private getRangedInfo() {
+    const sheetPrecision = this.importedLoadout?.skills?.['precisao'] ?? 0;
+    const shopPrecision = this.player.stats.shopSkillDice?.['precisao'] ?? 0;
+    // `combatSkillDice` já nasce da ficha quando a perícia é Precisão; usar
+    // `max` evita somar duas vezes o mesmo nível e ainda admite bônus da loja.
+    const combatPrecision =
+      this.player.stats.combatSkillId === 'precisao'
+        ? this.player.stats.combatSkillDice
+        : 0;
+    const precisionDice = Math.max(sheetPrecision, combatPrecision) + shopPrecision;
+    const destreza = this.player.stats.destreza;
+    const kind = this.getRangedAttackKind();
+    return {
+      kind,
+      precisionDice,
+      destreza,
+      effectivePrecision: effectivePrecisionDice({ precisionDice, destreza }),
+      rangeTiles: kind ? RANGED_ATTACK_RANGE_TILES[kind] : 1,
+    };
+  }
+
+  /** -1d6 a cada 2 espaços além da Precisão Efetiva, só para tiros/arremessos. */
+  private getRangedPenalty(target: EnemyEntity | null): number {
+    if (!target) return 0;
+    const info = this.getRangedInfo();
+    if (!info.kind) return 0;
+    return rangedPenaltyDice(
+      manhattanDistance(this.player.pos, target.pos),
+      info.effectivePrecision,
+    );
+  }
+
   /** Pool físico do Codex: atributo + perícia + especialização aplicável. */
-  private getPhysicalAttackDice(targetId?: string) {
+  private getPhysicalAttackDice(
+    targetId?: string,
+    options: { rangedPenalty?: boolean } = {},
+  ) {
     const stats = this.player.stats;
     const target = targetId ? this.findAliveEnemyById(targetId) : null;
+    const rangedPenalty =
+      options.rangedPenalty === false ? 0 : this.getRangedPenalty(target ?? null);
     const markedDice =
       targetId && stats.classMarkedEnemyId === targetId
         ? (stats.classMarkedDice ?? 0)
         : 0;
-    const isRanged = target ? manhattanDistance(this.player.pos, target.pos) > 1 : false;
+    // Mirar vale para a arma equipada, não apenas quando o alvo já está longe.
+    const isRanged = Boolean(this.getRangedAttackKind());
     return (
       stats.combatAttributeDice +
       stats.combatSkillDice +
@@ -2787,7 +3161,8 @@ export class TacticalScene extends Phaser.Scene {
       (isRanged ? (stats.aimDice ?? 0) : 0) +
       (stats.heroicJumpAttackDice ?? 0) +
       (stats.restBonuses?.physicalBonus ?? 0) +
-      (stats.restBonuses?.weaponRollBonus ?? 0)
+      (stats.restBonuses?.weaponRollBonus ?? 0) -
+      rangedPenalty
     );
   }
 
@@ -2833,7 +3208,8 @@ export class TacticalScene extends Phaser.Scene {
       stats.defenseDice +
       (stats.classDefenseDice ?? 0) +
       (stats.runeBonusDice?.defesa ?? 0) -
-      (stats.chargeDefensePenalty ?? 0)
+      (stats.chargeDefensePenalty ?? 0) -
+      (stats.prone ? 1 : 0)
     );
   }
 
@@ -2847,10 +3223,20 @@ export class TacticalScene extends Phaser.Scene {
       this.addLog('PA insuficiente (Ataque Básico = 1 PA).', 'error');
       return;
     }
-    const reach = 1 + (this.player.stats.reachBonus ?? 0);
+    const ranged = this.getRangedInfo();
+    const reach = ranged.kind
+      ? ranged.rangeTiles
+      : 1 + (this.player.stats.reachBonus ?? 0);
     if (chebyshevDistance(this.player.pos, target.pos) > reach) {
       this.addLog(`Inimigo fora de alcance (${reach} espaço(s)).`, 'error');
       return;
+    }
+    const shotDistance = manhattanDistance(this.player.pos, target.pos);
+    if (ranged.kind && rangedPenaltyDice(shotDistance, ranged.effectivePrecision) > 0) {
+      this.addLog(
+        `Tiro: ${describeRangedPenalty(ranged.effectivePrecision, shotDistance)}.`,
+        'player',
+      );
     }
 
     const repeatPenalty = getRepeatPenaltyDice(this.actionCounts.BASIC_ATTACK);
@@ -3002,12 +3388,21 @@ export class TacticalScene extends Phaser.Scene {
     // Cx da magia: a Inteligência-chave reduz a dificuldade de SAVE/Mácula.
     const complexity = spellComplexity(castRunes, this.player.stats.keyAttribute);
     // Os dados e o dano já vêm dos efeitos do nível escolhido; não somar PM de novo.
-    const magicDice =
+    const ranged = this.getRangedInfo();
+    const projectile = !selfCast && isProjectileSpell(castRunes);
+    const shotDistance = selfCast ? 0 : manhattanDistance(this.player.pos, tile);
+    const magicPenalty = projectile
+      ? rangedPenaltyDice(shotDistance, ranged.effectivePrecision)
+      : 0;
+    const magicDice = Math.max(
+      0,
       this.player.stats.attribute +
-      this.player.stats.magicBonus +
-      (this.player.stats.runeBonusDice?.magia ?? 0) +
-      (this.player.stats.classMagicDice ?? 0) +
-      this.getInitiativeBonusDice();
+        this.player.stats.magicBonus +
+        (this.player.stats.runeBonusDice?.magia ?? 0) +
+        (this.player.stats.classMagicDice ?? 0) +
+        this.getInitiativeBonusDice() -
+        magicPenalty,
+    );
 
     this.player.stats.pa -= 1;
     this.player.stats.pm -= totalPm;
@@ -3017,6 +3412,12 @@ export class TacticalScene extends Phaser.Scene {
     this.actionCounts.RUNA += 1;
     this.activeAbilityId = null;
     this.runeLevels = {};
+    if (magicPenalty > 0) {
+      this.addLog(
+        `Projétil: ${describeRangedPenalty(ranged.effectivePrecision, shotDistance)}.`,
+        'arcane',
+      );
+    }
 
     if (this.isOvercharged()) {
       this.runOverloadSave(primaryRuna, complexity);
@@ -3638,12 +4039,15 @@ export class TacticalScene extends Phaser.Scene {
             (enemy.stats.maneuverAttackPenalty ?? 0) -
             (isProjectileSpell ? (enemy.stats.magicPenaltyDice ?? 0) : 0),
         ),
-        difficulty:
+        difficulty: Math.max(
+          0,
           1 +
-          (this.player.stats.classEnemyDifficulty ?? 0) +
-          (isProjectileSpell
-            ? (this.player.stats.restBonuses?.mentalDefenseBonus ?? 0)
-            : 0),
+            (this.player.stats.classEnemyDifficulty ?? 0) -
+            (this.player.stats.prone ? 1 : 0) +
+            (isProjectileSpell
+              ? (this.player.stats.restBonuses?.mentalDefenseBonus ?? 0)
+              : 0),
+        ),
         repeatPenalty,
       });
 
@@ -3707,17 +4111,20 @@ export class TacticalScene extends Phaser.Scene {
       const nextPos = path[index];
       const targetIso = gridToIso(nextPos.col, nextPos.row, this.origin);
       const elevation = elevationFor?.(nextPos) ?? 0;
+      // Meio nível de depth mantém o sprite acima do pilar do mesmo tile,
+      // sem passar à frente de obstáculos mais próximos (col + row maior).
+      const surfaceDepth = elevation > 0 ? 0.5 : 0;
       entity.pos = { ...nextPos };
       if (elevationFor) {
         entity.elevation = elevation;
         if (entity === this.player) this.updatePlayerShadow();
       }
-      entity.sprite.setDepth(10 + nextPos.col + nextPos.row);
+      entity.sprite.setDepth(10 + nextPos.col + nextPos.row + surfaceDepth);
 
       this.tweens.add({
         targets: entity.sprite,
         x: targetIso.x,
-        y: targetIso.y - elevation * HEIGHT_STEP_PX,
+        y: targetIso.y - tileSurfaceYOffsetPx(elevation),
         duration: elevationFor ? 150 : 165,
         ease: 'Sine.easeInOut',
         onUpdate: () => {
@@ -3767,7 +4174,7 @@ export class TacticalScene extends Phaser.Scene {
 
   private spawnFloatingText(pos: GridPos, text: string, color: number, elevation = 0) {
     const iso = gridToIso(pos.col, pos.row, this.origin);
-    const originY = iso.y - elevation * HEIGHT_STEP_PX;
+    const originY = iso.y - tileSurfaceYOffsetPx(elevation);
     const hexColor = `#${color.toString(16).padStart(6, '0')}`;
 
     const label = this.add
@@ -3869,6 +4276,7 @@ export class TacticalScene extends Phaser.Scene {
       MOVE: 0,
       BASIC_ATTACK: 0,
       RUNA: 0,
+      JUMP: 0,
     };
     if (this.turnNumber > 1 && this.player?.stats.exhausted) {
       this.player.stats.exhausted = false;
@@ -3951,24 +4359,33 @@ export class TacticalScene extends Phaser.Scene {
 
   private drawHoverAndPath() {
     this.pathGraphics.clear();
-    if (this.phase !== 'PLAYER_TURN' || !this.hoveredTile) return;
+    if (this.phase !== 'PLAYER_TURN') return;
+
+    const tile =
+      this.hoveredTile ??
+      (this.actionMode === 'JUMP' ? this.contextTarget?.tile ?? null : null);
+    if (!tile) return;
 
     this.drawIsoDiamond(
       this.pathGraphics,
-      this.hoveredTile.col,
-      this.hoveredTile.row,
+      tile.col,
+      tile.row,
       0xfef08a,
       0.18,
       0xfacc15,
       1,
     );
 
+    if (this.actionMode === 'JUMP') {
+      this.drawJumpArc(tile);
+      return;
+    }
     if (this.actionMode !== 'MOVE') return;
-    if (!this.reachableTiles.has(posKey(this.hoveredTile))) return;
+    if (!this.reachableTiles.has(posKey(tile))) return;
 
     const path = findPath(
       this.player.pos,
-      this.hoveredTile,
+      tile,
       this.getObstaclesFor(this.player.pos),
     );
     if (!path || path.length === 0) return;
@@ -3984,6 +4401,39 @@ export class TacticalScene extends Phaser.Scene {
       this.pathGraphics.lineTo(points[i].x, points[i].y);
     }
     this.pathGraphics.strokePath();
+  }
+
+  /** Linha parabólica mostrando exatamente onde o pulo vai terminar. */
+  private drawJumpArc(tile: GridPos) {
+    const plan = this.buildJumpPlan(tile);
+    if (!plan.valid) return;
+
+    const startIso = gridToIso(this.player.pos.col, this.player.pos.row, this.origin);
+    const endIso = gridToIso(tile.col, tile.row, this.origin);
+    const start = {
+      x: startIso.x,
+      y: startIso.y - tileSurfaceYOffsetPx(this.getPlayerHeight()),
+    };
+    const end = {
+      x: endIso.x,
+      y: endIso.y - tileSurfaceYOffsetPx(this.obstacles.get(posKey(tile))?.height ?? 0),
+    };
+    const arc = calculateParabolicArc(start, end, plan.capacity, plan.distance);
+    const color = plan.contestEnemy ? 0xf87171 : 0x22d3ee;
+
+    this.pathGraphics.lineStyle(3, color, 0.95);
+    this.pathGraphics.beginPath();
+    this.pathGraphics.moveTo(arc[0].x, arc[0].y);
+    for (let i = 1; i < arc.length; i += 1) {
+      this.pathGraphics.lineTo(arc[i].x, arc[i].y);
+    }
+    this.pathGraphics.strokePath();
+
+    // Marcador no destino: deixa claro o tile de pouso mesmo com o arco longo.
+    this.pathGraphics.fillStyle(color, 0.22);
+    this.pathGraphics.fillCircle(end.x, end.y, 12);
+    this.pathGraphics.lineStyle(2, color, 1);
+    this.pathGraphics.strokeCircle(end.x, end.y, 12);
   }
 
   private drawIsoDiamond(
@@ -4130,7 +4580,9 @@ export class TacticalScene extends Phaser.Scene {
     const hoveredCost =
       this.hoveredTile && this.actionMode === 'MOVE'
         ? (this.reachableTiles.get(posKey(this.hoveredTile)) ?? null)
-        : null;
+        : this.hoveredTile && this.actionMode === 'JUMP' && this.buildJumpPlan(this.hoveredTile).valid
+          ? 1
+          : null;
 
     const rule = this.classAbilityRule;
     const classAbility: ClassAbilityView | null = rule
@@ -4199,6 +4651,7 @@ export class TacticalScene extends Phaser.Scene {
       classAbility,
       movementTilesPerPa: this.movementTilesPerPa,
       suppressionRecovery: this.suppressionRecovery,
+      ranged: this.getRangedInfo(),
       player: { ...this.player.stats },
       playerPos: { ...this.player.pos },
       playerElevation: this.getPlayerHeight(),

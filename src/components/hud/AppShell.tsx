@@ -35,7 +35,8 @@ export function AppShell() {
   if (screen === 'menu') {
     return (
       <MainMenu
-        onEnterArena={() => {
+        onPrepareArena={() => setBaseLoadout(null)}
+        onStartCombat={() => {
           setInitialLoadout(buildLoadout(baseLoadout));
           setScreen('arena');
         }}

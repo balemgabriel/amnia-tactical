@@ -1,4 +1,5 @@
 import type { Runa, TipoMacula } from '@/data/runas';
+import type { RangedAttackKind } from '@/game/rangedRules';
 import type {
   ImportedAbilitySummary,
   ImportedCharacterLoadout,
@@ -21,7 +22,7 @@ export type TurnPhase =
   | 'VICTORY'
   | 'DEFEAT';
 
-export type ActionMode = 'MOVE' | 'BASIC_ATTACK' | 'RUNA';
+export type ActionMode = 'MOVE' | 'BASIC_ATTACK' | 'RUNA' | 'JUMP';
 
 /** Reações do Codex. Uma reação grátis por turno, fora da vez do jogador. */
 export type ReactionType =
@@ -143,6 +144,8 @@ export interface PlayerStats {
   humanShieldEnemyId?: string | null;
   /** Saltar: metros conquistados no teste; usado por modelagem vertical. */
   jumpMeters?: number;
+  /** Pulo sobre inimigo perdido: personagem terminou caído no chão. */
+  prone?: boolean;
   /** Pontos de Descanso (fora de combate); recarregados ao reiniciar a cena. */
   pd?: number;
   maxPd?: number;
@@ -313,6 +316,8 @@ export interface GameCommands {
   setActionMode: (mode: ActionMode) => void;
   /** Sobe/pula/escala até um tile elevado adjacente (menu de contexto). */
   verticalMove: (tile: GridPos) => void;
+  /** Pulo com arco parabólico até um tile (1 PA; reação oportunista ao pousar). */
+  jumpTo: (tile: GridPos) => void;
   selectRuna: (runaId: string) => void;
   /** Seleciona `rune:<id>`, `spell:<id>` ou `mode:<ActionMode>`. */
   selectAbility: (abilityId: string) => void;
@@ -363,6 +368,17 @@ export interface ClassAbilityView {
   usedThisRound: boolean;
 }
 
+/** Informações do ataque à distância equipado, exibidas no HUD. */
+export interface RangedAttackView {
+  kind: RangedAttackKind | null;
+  /** Nível da perícia Precisão da ficha (com bônus de equipamento). */
+  precisionDice: number;
+  destreza: number;
+  /** Precisão Efetiva = Precisão + DES; alcance sem penalidade. */
+  effectivePrecision: number;
+  rangeTiles: number;
+}
+
 export interface GameUIState {
   phase: TurnPhase;
   turnNumber: number;
@@ -380,6 +396,8 @@ export interface GameUIState {
   classAbility: ClassAbilityView | null;
   movementTilesPerPa: number;
   suppressionRecovery: number;
+  /** Ataque à distância equipado e sua Precisão Efetiva (quando houver). */
+  ranged?: RangedAttackView;
   player: PlayerStats;
   /** Posição e altura atuais do jogador (verticalidade tile-a-tile). */
   playerPos?: GridPos;

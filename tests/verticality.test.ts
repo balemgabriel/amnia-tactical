@@ -8,6 +8,7 @@ import {
   heightLabel,
   planVerticalMove,
   resolveVerticalPlan,
+  tileSurfaceYOffsetPx,
 } from '@/game/verticality';
 import type { DiceRollResult, PlayerStats } from '@/types/game';
 
@@ -159,5 +160,12 @@ describe('helpers de altura', () => {
   it('rotula os degraus e mantém o passo visual constante', () => {
     expect([0, 1, 2, 3].map(heightLabel)).toEqual(['chão', 'caixa', 'plataforma', 'parede']);
     expect(HEIGHT_STEP_PX).toBeGreaterThan(0);
+  });
+
+  it('apoia o sprite na face superior do obstáculo, não no meio do pilar', () => {
+    expect(tileSurfaceYOffsetPx(0)).toBe(0);
+    expect(tileSurfaceYOffsetPx(1)).toBeGreaterThan(HEIGHT_STEP_PX);
+    expect(tileSurfaceYOffsetPx(2)).toBeGreaterThan(tileSurfaceYOffsetPx(1));
+    expect(tileSurfaceYOffsetPx(3)).toBeGreaterThan(tileSurfaceYOffsetPx(2));
   });
 });

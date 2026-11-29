@@ -1,0 +1,48 @@
+RUNAS EM AMNIA — MECÂNICA CORRETA. Corrija a interpretação atual.
+
+ERRO A CORRIGIR: o sistema trata custo de runa como valor fixo
+(ex: Fogo = 2 PM). Isso está errado. Remova qualquer campo de
+custo hardcoded do modelo de dados da runa. Custo é CALCULADO.
+
+1. RUNA = ESCADA DE 7 NÍVEIS
+- Toda runa tem níveis 1 a 7, cada um com efeito próprio.
+- O nível não é fixo: é escolhido no momento do uso.
+
+2. CUSTO = NÍVEL ESCOLHIDO (função, não constante)
+- PM base = nível ativado. Fogo nv1 = 1 PM, Fogo nv4 = 4 PM.
+- custo(runa, nivel) = nivel + taxaDeCirculo + modificadoresDeCondicao.
+- Taxa de círculo: inato -1, adjacente 0, paralela +1, oposta +2.
+- Condições: Leve -1 PM | Severa -1 PM | Extrema -2 PM |
+  Absoluta -3 PM | Moderada = +1 nível grátis (não mexe no PM).
+- Proibido hardcode de custo por runa em qualquer lugar.
+
+3. UI: CARD AO CLICAR NA RUNA
+- Clicar numa runa conhecida abre um card (não lança nada ainda).
+- O card mostra a escada completa: níveis 1-7 com descrições.
+- Dentro do card o jogador ALOCA PM: escolhe o nível a ativar
+  (seletor de nível ou alocação de pontos).
+- O custo final é recalculado e exibido a cada mudança de nível.
+- Confirmar no card = registrar nível escolhido + custo na magia.
+
+4. TRAVA DOS NÍVEIS 6-7
+- Níveis 6 e 7 renderizam com cadeado, bloqueados.
+- Destravam SOMENTE se houver condição Severa, Extrema ou
+  Absoluta vinculada ÀQUELA runa nesta magia.
+- Sem essa condição, o teto do seletor é 5.
+
+5. ORÇAMENTO DE PM
+- PM disponível no turno = atributo-chave + 3.
+- Soma dos níveis alocados entre todas as runas da magia
+  não pode exceder o PM disponível.
+- Exibir PM restante em tempo real; níveis acima do orçamento
+  ficam desabilitados no seletor.
+
+6. ACESSO PRÉVIO
+- Só abre card de runa que o personagem CONHECE (lista da ficha).
+- Conhecer = acesso apenas, sem nível. Nível é decidido só aqui.
+
+7. TESTES DE VALIDAÇÃO
+- Fogo nv1 com círculo inato = 0 PM (1 - 1). Nunca "2 PM fixo".
+- Subir nível de 3 para 5 muda custo exibido de 3 para 5 (+taxa).
+- Sem condição Severa+, clicar no nível 6 não faz nada.
+- Alocar além do PM disponível é impossível pela UI.

@@ -42,6 +42,26 @@ export interface VerticalResolution {
 export const MAX_TILE_HEIGHT = 3;
 /** Deslocamento visual por unidade de altura, em pixels do canvas isométrico. */
 export const HEIGHT_STEP_PX = 12;
+/** Centro da face superior do pilar na textura 64x64 (origem em y=48). */
+export const PILLAR_TOP_CENTER_PX = 28;
+/** Alongamento vertical aplicado ao pilar por nível de altura. */
+export const PILLAR_SCALE_PER_LEVEL = 0.18;
+
+/**
+ * Distância vertical entre o centro do tile no chão e o topo do obstáculo.
+ *
+ * O pilar é deslocado por `HEIGHT_STEP_PX` e também esticado, então subir
+ * apenas `HEIGHT_STEP_PX` deixa os pés do personagem dentro do objeto. Usar
+ * a face superior como referência mantém o sprite apoiado sobre o topo.
+ */
+export function tileSurfaceYOffsetPx(height: number): number {
+  if (height <= 0) return 0;
+  const level = Math.max(0, Math.floor(height) - 1);
+  return (
+    PILLAR_TOP_CENTER_PX +
+    level * (HEIGHT_STEP_PX + PILLAR_TOP_CENTER_PX * PILLAR_SCALE_PER_LEVEL)
+  );
+}
 
 export function heightLabel(height: number): string {
   if (height <= 0) return 'chão';

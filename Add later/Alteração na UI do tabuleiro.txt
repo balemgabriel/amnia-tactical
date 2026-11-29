@@ -1,0 +1,42 @@
+Reestruture o layout da tela de combate. Hoje o tabuleiro e a barra
+de ações são blocos separados (a barra fica ABAIXO, fora da tela do
+jogo). Una tudo em UMA tela com HUD sobreposto, estilo Baldur's Gate 3
+/ Divinity: Original Sin.
+
+1. CONTAINER ÚNICO
+- Envolva tabuleiro + todos os elementos de HUD em um único container:
+  relative, w-full, h-screen (ou h-[calc(100vh-alturaDoHeader)]),
+  overflow-hidden.
+- Remova a seção/bloco externo que renderiza a barra de ações abaixo
+  do tabuleiro. Nada pode renderizar fora dessa tela.
+
+2. TABULEIRO MAIOR
+- O tabuleiro isométrico vira o fundo da tela: absolute inset-0
+  (ou flex-1), centralizado.
+- Escale o tabuleiro para preencher o espaço disponível (transform:
+  scale ou tamanho de tile responsivo ao container), mantendo centro.
+
+3. HUD COMO OVERLAY (absolute + z-index, dentro do container)
+- Iniciativa: absolute top-2, centralizada horizontalmente.
+- Painel Grupo & Contatos: absolute right-0 top-0, altura total,
+  com scroll próprio.
+- Barra de ações (Pontos de Ação + Mover/Atacar/Supressão + slots de
+  runas + Manobras): absolute bottom-0 inset-x-0, centralizada,
+  fundo translúcido (backdrop-blur opcional).
+- Botão Encerrar Turno: absolute bottom-4 right-4.
+- Wrappers puramente visuais recebem pointer-events-none; apenas os
+  painéis/botões recebem pointer-events-auto.
+
+4. COMPORTAMENTO
+- A página não rola mais: tudo cabe na viewport.
+- Tiles vazios do tabuleiro continuam clicáveis entre os overlays.
+- Em telas menores, a barra de ações compacta mas permanece DENTRO
+  da tela do jogo.
+
+5. VALIDAÇÃO
+- Tabuleiro visivelmente maior que antes.
+- Barra de ações e Encerrar Turno aparecem SOBRE a tela do jogo,
+  não abaixo dela.
+- Clicar em tile vazio ainda seleciona/move normalmente.
+- Mover o JSX da barra para dentro do container não pode quebrar
+  o estado (PA, seleção de ação, turno) — só a posição muda.

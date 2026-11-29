@@ -37,10 +37,24 @@ describe('rollDice', () => {
     spy.mockRestore();
   });
 
-  it('preserva sucessos e dupla de 6', () => {
+  it('conta 4, 5 e 6 como sucesso e soma +2 por dupla de 6', () => {
+    expect(getDiceSuccesses([4, 5, 6, 2])).toBe(3);
     expect(getDiceSuccesses([6, 6, 3])).toBe(4);
+    expect(getDiceSuccesses([4, 5, 6, 6])).toBe(6);
     expect(hasDoubleSix([6, 6, 3])).toBe(true);
     expect(rollDicePool({ baseDice: 3, difficulty: 4 }, () => 6).tier).toBe('CRITICAL');
     expect(computeDamageFromMoS(3, 'BASIC_ATTACK')).toBe(7);
+  });
+
+  it('mantém a média esperada em 10.000 rolagens de 7d6', () => {
+    const rolls = 10000;
+    let successes = 0;
+    for (let i = 0; i < rolls; i += 1) {
+      successes += rollDicePool({ baseDice: 7, difficulty: 0 }).successes;
+    }
+    const average = successes / rolls;
+    // 3,5 sucessos base (4–6) + ~0,696 da dupla de 6.
+    expect(average).toBeGreaterThan(4.0);
+    expect(average).toBeLessThan(4.4);
   });
 });

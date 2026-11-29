@@ -8,6 +8,7 @@ import {
 } from '@/data/runas';
 import { runeCircleTone, type RuneCircleTone } from '@/data/runeCircleColors';
 import { getRepeatPenaltyDice } from '@/game/dice';
+import { isProjectileSpell } from '@/game/magicRules';
 import type {
   ActionMode,
   GameCommands,
@@ -139,8 +140,20 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
       icon: '⚔',
       shortcut: '2',
       paCost: 1,
-      range: 'Adjacente (8 dirs)',
-      effect: 'Golpe básico corpo a corpo, incluindo diagonais. Sucessos em 6 definem o dano.',
+      range: state?.ranged?.kind
+        ? `Até ${state.ranged.rangeTiles} espaços (${
+            state.ranged.kind === 'thrown' ? 'arremesso' : 'à distância'
+          })`
+        : 'Adjacente (8 dirs)',
+      effect: state?.ranged?.kind
+        ? `Ataque com arma ${
+            state.ranged.kind === 'thrown' ? 'de arremesso' : 'à distância'
+          }. Precisão Efetiva ${state.ranged.effectivePrecision} (Precisão ${
+            state.ranged.precisionDice
+          } + DES ${state.ranged.destreza}): sem penalidade até ${
+            state.ranged.effectivePrecision
+          } espaços; -1d6 a cada 2 espaços além disso.`
+        : 'Golpe básico corpo a corpo, incluindo diagonais. 4, 5 e 6 são sucessos; dupla de 6 é crítico (+2 sucessos).',
       status: resolveStatus({
         state,
         paCost: 1,
@@ -148,6 +161,23 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
       }),
       tone: 'rose',
       action: { command: 'mode', mode: 'BASIC_ATTACK' },
+    },
+    {
+      id: 'jump',
+      label: 'Pular',
+      icon: '↗',
+      shortcut: 'J',
+      paCost: 1,
+      range: `Até ${state?.movementTilesPerPa ?? 1} espaços`,
+      effect:
+        'Arco parabólico até o tile apontado (linha mostra o destino). Pulo custa 1 PA; inimigos ao alcance do pouso fazem ataque de oportunidade. Pular sobre um inimigo disputa FOR + DES contra os dados dele; quem perde fica Caído.',
+      status: resolveStatus({
+        state,
+        paCost: 1,
+        selected: state?.actionMode === 'JUMP',
+      }),
+      tone: 'cyan',
+      action: { command: 'mode', mode: 'JUMP' },
     },
   ];
 
@@ -203,9 +233,15 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
     ]
       .filter(Boolean)
       .join(' • '),
-    note: repeatPenalty > 0
-      ? `Repetição neste turno: -${repeatPenalty}d6.`
-      : undefined,
+    note: [
+      repeatPenalty > 0 ? `Repetição neste turno: -${repeatPenalty}d6.` : null,
+      isProjectileSpell([entry]) && state?.ranged
+        ? `Projétil: -1d6 a cada 2 espaços além da Precisão Efetiva ${state.ranged.effectivePrecision}.`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .trim() || undefined,
     status: resolveStatus({
       state,
       paCost: 1,
@@ -228,6 +264,7 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
       ? selectedRuneEntry(spell.runaIds[0], state)
       : null;
     const pmCost = selectedCost(spell.runaIds, state);
+    const spellRunes = spell.runaIds.map((id) => selectedRuneEntry(id, state));
     const shortcutNumber = 4 + runaCount + index;
     return {
       id: `spell-${spell.id}`,
@@ -238,13 +275,19 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
       pmCost,
       range: firstRuna ? describeRuneRange(firstRuna) : '3 tiles',
       effect:
-        spell.runaIds
-          .map((id) => selectedRuneEntry(id, state).nome)
-          .join(' + ') || 'Sem runas reconhecidas no catálogo interno.',
+        spellRunes.map((runa) => runa.nome).join(' + ') ||
+        'Sem runas reconhecidas no catálogo interno.',
       requirements: firstRuna
         ? `Runa principal: ${firstRuna.circulo}.`
         : undefined,
-      note: 'O card permite escolher o nível (1-5) de cada runa.',
+      note: [
+        'O card permite escolher o nível (1-5) de cada runa.',
+        isProjectileSpell(spellRunes) && state?.ranged
+          ? `Projétil: -1d6 a cada 2 espaços além da Precisão Efetiva ${state.ranged.effectivePrecision}.`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' '),
       status: resolveStatus({
         state,
         paCost: 1,

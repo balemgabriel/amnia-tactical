@@ -68,6 +68,7 @@ export function PhaserGame({
       const commands: GameCommands = {
         setActionMode: (mode) => tacticalScene.setActionMode(mode),
         verticalMove: (tile) => tacticalScene.verticalMove(tile),
+        jumpTo: (tile) => tacticalScene.jumpTo(tile),
         selectRuna: (runaId) => tacticalScene.selectRuna(runaId),
         selectAbility: (abilityId) => tacticalScene.selectAbility(abilityId),
         setRuneLevel: (runaId, level) => tacticalScene.setRuneLevel(runaId, level),

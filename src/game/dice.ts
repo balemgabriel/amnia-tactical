@@ -48,10 +48,9 @@ export function hasDoubleSix(rolls: number[]): boolean {
   return getDoubleSixBonus(rolls) > 0;
 }
 
-/** 6 vale 1 sucesso; cada par de 6 vale mais 2 (dois 6 = 4 sucessos). */
+/** 4, 5 e 6 valem 1 sucesso; cada par de 6 soma mais 2 sucessos extras. */
 export function getDiceSuccesses(rolls: number[]): number {
-  const sixes = rolls.filter((face) => face === 6).length;
-  return sixes + getDoubleSixBonus(rolls);
+  return rolls.filter((face) => face >= 4).length + getDoubleSixBonus(rolls);
 }
 
 /** MoS só separa falha de sucesso; não há graus de sucesso no sistema. */
