@@ -57,7 +57,7 @@ export function HudContextMenu() {
       style={{
         left: `${contextTarget.xRatio * 100}%`,
         // Card sempre acima da base de ações, nunca sobre os botões de PA.
-        bottom: '24.5vmin',
+        bottom: '26.5vmin',
       }}
       // z-45: acima da base (z-40), abaixo do prompt de reação (z-50).
       className={`pointer-events-auto absolute z-[45] w-[min(17rem,30vw,calc(100%-2vmin))] hud-panel p-[1vmin] ${
@@ -66,7 +66,7 @@ export function HudContextMenu() {
     >
       <div className="mb-[1vmin] flex items-center justify-between gap-[1vmin] border-b border-slate-800 pb-[1vmin]">
         <div className="min-w-0">
-          <p className="text-[0.95vmin] font-bold uppercase tracking-wide text-slate-300">
+          <p className="text-[length:var(--hud-sm)] font-bold uppercase tracking-wide text-slate-300">
             {section === 'root'
               ? 'Ações sobre o alvo'
               : activeGroup
@@ -75,7 +75,7 @@ export function HudContextMenu() {
                   ? 'Usar manobras'
                   : 'Inspecionar'}
           </p>
-          <p className="truncate text-[0.95vmin] text-slate-500">
+          <p className="truncate text-[length:var(--hud-sm)] text-slate-500">
             {enemy ? enemy.name : `Tile ${contextTarget.tile.col},${contextTarget.tile.row}`}
           </p>
         </div>
@@ -86,7 +86,7 @@ export function HudContextMenu() {
             commands?.closeContextMenu();
             event.currentTarget.blur();
           }}
-          className="rounded px-1.5 text-[1.1vmin] leading-none text-slate-500 hover:bg-slate-800 hover:text-slate-200"
+          className="rounded px-1.5 text-[length:var(--hud-sm)] leading-none text-slate-500 hover:bg-slate-800 hover:text-slate-200"
         >
           ×
         </button>
@@ -131,7 +131,7 @@ export function HudContextMenu() {
                     setGroupId(null);
                     event.currentTarget.blur();
                   }}
-                  className="w-full rounded border border-slate-800 px-2 py-1 text-[0.95vmin] font-semibold text-slate-400 hover:border-slate-600 hover:text-slate-200"
+                  className="w-full rounded border border-slate-800 px-2 py-1 text-[length:var(--hud-sm)] font-semibold text-slate-400 hover:border-slate-600 hover:text-slate-200"
                 >
                   ‹ Todas as manobras
                 </button>
@@ -155,11 +155,11 @@ export function HudContextMenu() {
                       setGroupId(group.id);
                       event.currentTarget.blur();
                     }}
-                    className="flex w-full items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-1.5 text-left text-[1.02vmin] outline-none transition hover:border-amber-400/60 hover:bg-amber-400/10 focus-visible:ring-2 focus-visible:ring-amber-300"
+                    className="flex w-full items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-1.5 text-left text-[length:var(--hud-sm)] outline-none transition hover:border-amber-400/60 hover:bg-amber-400/10 focus-visible:ring-2 focus-visible:ring-amber-300"
                   >
                     <span aria-hidden="true">{group.icon}</span>
                     <span className="flex-1">{group.label}</span>
-                    <span className="font-mono text-[0.85vmin] text-slate-500">
+                    <span className="font-mono text-[length:var(--hud-xs)] text-slate-500">
                       {getManobrasDoGrupo(group.id).length}
                     </span>
                   </button>
@@ -173,16 +173,16 @@ export function HudContextMenu() {
         {section === 'inspecionar' && (
           <div className="space-y-2">
             {!enemy ? (
-              <p className="text-[1.02vmin] text-slate-500">
+              <p className="text-[length:var(--hud-sm)] text-slate-500">
                 Não há criatura neste tile para analisar.
               </p>
             ) : (
               <>
                 <div>
-                  <p className="mb-1 text-[0.95vmin] font-bold uppercase tracking-wide text-slate-400">
+                  <p className="mb-1 text-[length:var(--hud-sm)] font-bold uppercase tracking-wide text-slate-400">
                     Analisar criatura
                   </p>
-                  <p className="text-[0.95vmin] leading-snug text-slate-500">
+                  <p className="text-[length:var(--hud-sm)] leading-snug text-slate-500">
                     1 PA • Natureza/Ocultismo/Religião • cada acerto revela 1 informação.
                   </p>
                   <button
@@ -193,18 +193,18 @@ export function HudContextMenu() {
                       commands?.closeContextMenu();
                       event.currentTarget.blur();
                     }}
-                    className="mt-2 w-full rounded-lg border border-sky-500/60 bg-sky-500/15 px-2 py-1.5 text-[1.02vmin] font-bold text-sky-200 hover:bg-sky-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="mt-2 w-full rounded-lg border border-sky-500/60 bg-sky-500/15 px-2 py-1.5 text-[length:var(--hud-sm)] font-bold text-sky-200 hover:bg-sky-500/25 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Usar análise · 1 PA
                   </button>
                 </div>
 
                 <div className="border-t border-slate-800 pt-2">
-                  <p className="mb-1 text-[0.95vmin] font-bold uppercase tracking-wide text-slate-400">
+                  <p className="mb-1 text-[length:var(--hud-sm)] font-bold uppercase tracking-wide text-slate-400">
                     Informações conhecidas
                   </p>
                   {revealed.length === 0 ? (
-                    <p className="text-[0.95vmin] text-slate-600">
+                    <p className="text-[length:var(--hud-sm)] text-slate-600">
                       Nenhuma informação revelada ainda.
                     </p>
                   ) : (
@@ -212,7 +212,7 @@ export function HudContextMenu() {
                       {revealed.map((kind) => (
                         <li
                           key={kind}
-                          className="rounded border border-slate-800 bg-slate-900/60 px-1.5 py-1 text-[0.95vmin] leading-snug text-slate-300"
+                          className="rounded border border-slate-800 bg-slate-900/60 px-1.5 py-1 text-[length:var(--hud-sm)] leading-snug text-slate-300"
                         >
                           {describeEnemySecret(enemy, kind)}
                         </li>
@@ -253,12 +253,12 @@ function MenuButton({
       }}
       className="flex w-full items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-2 text-left outline-none transition hover:border-slate-600 hover:bg-slate-800/70 focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
     >
-      <span aria-hidden="true" className="text-[1.15vmin]">
+      <span aria-hidden="true" className="text-[length:var(--hud-sm)]">
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[1.02vmin] font-bold text-slate-200">{title}</span>
-        <span className="block truncate text-[0.85vmin] text-slate-500">{detail}</span>
+        <span className="block text-[length:var(--hud-sm)] font-bold text-slate-200">{title}</span>
+        <span className="block truncate text-[length:var(--hud-xs)] text-slate-500">{detail}</span>
       </span>
       <span aria-hidden="true" className="text-slate-600">
         ›
@@ -275,7 +275,7 @@ function BackButton({ onClick }: { onClick: () => void }) {
         onClick();
         event.currentTarget.blur();
       }}
-      className="w-full rounded-lg border border-slate-800 px-2 py-1 text-[0.95vmin] font-semibold text-slate-400 hover:border-slate-600 hover:text-slate-200"
+      className="w-full rounded-lg border border-slate-800 px-2 py-1 text-[length:var(--hud-sm)] font-semibold text-slate-400 hover:border-slate-600 hover:text-slate-200"
     >
       ‹ Voltar
     </button>

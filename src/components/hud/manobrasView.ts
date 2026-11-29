@@ -1,5 +1,5 @@
 import {
-  ACOES_MANOBRAS_COMBATE,
+  ACOES_MANOBRAS,
   type AcaoCategoria,
   type AcaoManobra,
 } from '@/data/actionsManobras';
@@ -44,21 +44,26 @@ export const MANOBRA_QUICK_GROUPS: ManobraQuickGroup[] = [
     categorias: ['Manobras de save'],
   },
   { id: 'agarrao', label: 'Agarrão', icon: '⛓', categorias: ['Agarrão'] },
+  { id: 'descanso', label: 'Descanso (PD)', icon: '☾', categorias: ['Descanso'] },
 ];
 
 export function getManobrasDoGrupo(groupId: string): AcaoManobra[] {
   const group = MANOBRA_QUICK_GROUPS.find((candidate) => candidate.id === groupId);
   if (!group) return [];
   const categorias = new Set(group.categorias);
-  return ACOES_MANOBRAS_COMBATE.filter((entry) => categorias.has(entry.categoria));
+  return ACOES_MANOBRAS.filter((entry) => categorias.has(entry.categoria));
 }
 
 export function getGrupoManobras(id: string): ManobraQuickGroup | null {
   return MANOBRA_QUICK_GROUPS.find((group) => group.id === id) ?? null;
 }
 
-/** PA necessários para habilitar o botão; null quando a regra não é executável. */
+/** Custo em PA (combate) ou PD (Descanso); null quando não é executável. */
 export function custoManobra(entry: AcaoManobra): number | null {
+  if (entry.categoria === 'Descanso') {
+    const pd = /^(\d+)\s+PD\b/.exec(entry.custo);
+    return pd ? Number(pd[1]) : null;
+  }
   const ruleCost = getManeuverPaCost(entry.id);
   if (ruleCost !== null) return ruleCost;
   const match = /^(\d+)\s+PA\b/.exec(entry.custo);
@@ -70,7 +75,13 @@ export function podeUsarManobra(
   entry: AcaoManobra,
   state: GameUIState | null,
 ): boolean {
-  if (state?.phase !== 'PLAYER_TURN') return false;
+  if (!state) return false;
+  if (entry.categoria === 'Descanso') {
+    if (!['PLAYER_TURN', 'VICTORY', 'DEFEAT'].includes(state.phase)) return false;
+    const cost = custoManobra(entry);
+    return cost !== null && (state.player.pd ?? 0) >= cost;
+  }
+  if (state.phase !== 'PLAYER_TURN') return false;
   if (!entry.comando && !getManeuverRule(entry.id)) return false;
   const cost = custoManobra(entry);
   return cost === null || (state.player.pa ?? 0) >= cost;
@@ -95,6 +106,11 @@ export function applyAcaoManobra(
         commands.suppress();
         break;
     }
+    return;
+  }
+
+  if (entry.categoria === 'Descanso') {
+    commands.useRestAction(entry.id);
     return;
   }
 

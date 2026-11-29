@@ -32,17 +32,17 @@ export function HudEnemiesPanel() {
       className="hud-panel p-3"
     >
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-[1.02vmin] font-bold uppercase tracking-wide text-slate-400">
+        <h2 className="text-[length:var(--hud-sm)] font-bold uppercase tracking-wide text-slate-400">
           Contatos
         </h2>
-        <span className="text-[0.95vmin] text-slate-600">
+        <span className="text-[length:var(--hud-sm)] text-slate-600">
           {enemies.filter((enemy) => !enemy.defeated).length} ativos
         </span>
       </div>
 
       <div className="space-y-2">
         {enemies.length === 0 && (
-          <p className="text-[1.02vmin] text-slate-600">Carregando inimigos…</p>
+          <p className="text-[length:var(--hud-sm)] text-slate-600">Carregando inimigos…</p>
         )}
         {enemies.map((enemy) => {
           const alive = !enemy.defeated;
@@ -62,16 +62,16 @@ export function HudEnemiesPanel() {
             >
               <div className="flex items-center justify-between gap-2">
                 <p
-                  className={`truncate text-[1.1vmin] font-semibold ${
+                  className={`truncate text-[length:var(--hud-sm)] font-semibold ${
                     alive ? 'text-rose-300' : 'text-slate-500 line-through'
                   }`}
                 >
                   {enemy.name}
-                  <span className="ml-1 text-[0.85vmin] font-normal text-slate-500">
+                  <span className="ml-1 text-[length:var(--hud-xs)] font-normal text-slate-500">
                     {TIER_LABELS[enemy.tier]}
                   </span>
                 </p>
-                <span className="shrink-0 font-mono text-[0.95vmin] text-slate-500">
+                <span className="shrink-0 font-mono text-[length:var(--hud-sm)] text-slate-500">
                   {enemy.pa}/{enemy.maxPa} PA
                 </span>
               </div>
@@ -94,23 +94,23 @@ export function HudEnemiesPanel() {
                     details={[describeEnemySecret(enemy, 'RESISTANCE')]}
                     side="right"
                   >
-                    <span className="cursor-help rounded border border-amber-500/40 bg-amber-500/10 px-1 py-0.5 text-[0.85vmin] font-semibold text-amber-300">
+                    <span className="cursor-help rounded border border-amber-500/40 bg-amber-500/10 px-1 py-0.5 text-[length:var(--hud-xs)] font-semibold text-amber-300">
                       RES
                     </span>
                   </HudTooltip>
                 )}
                 {revealed.has('RESISTANCE') && (enemy.flags.innateArmor ?? 0) > 0 && (
-                  <span className="rounded border border-slate-600 bg-slate-800 px-1 py-0.5 text-[0.85vmin] font-semibold text-slate-300">
+                  <span className="rounded border border-slate-600 bg-slate-800 px-1 py-0.5 text-[length:var(--hud-xs)] font-semibold text-slate-300">
                     Armadura {enemy.flags.innateArmor}
                   </span>
                 )}
                 {revealed.has('RESISTANCE') && enemy.flags.soulShield && (
-                  <span className="rounded border border-sky-500/40 bg-sky-500/10 px-1 py-0.5 text-[0.85vmin] font-semibold text-sky-300">
+                  <span className="rounded border border-sky-500/40 bg-sky-500/10 px-1 py-0.5 text-[length:var(--hud-xs)] font-semibold text-sky-300">
                     Soul Shield
                   </span>
                 )}
                 {revealed.has('WEAKNESS') && enemy.flags.bluntWeakness && (
-                  <span className="rounded border border-orange-500/40 bg-orange-500/10 px-1 py-0.5 text-[0.85vmin] font-semibold text-orange-300">
+                  <span className="rounded border border-orange-500/40 bg-orange-500/10 px-1 py-0.5 text-[length:var(--hud-xs)] font-semibold text-orange-300">
                     Contundente ×2
                   </span>
                 )}
@@ -120,28 +120,28 @@ export function HudEnemiesPanel() {
                     details={[describeEnemySecret(enemy, 'SPECIAL_ATTACK')]}
                     side="right"
                   >
-                    <span className="cursor-help rounded border border-rose-500/40 bg-rose-500/10 px-1 py-0.5 text-[0.85vmin] font-semibold text-rose-300">
+                    <span className="cursor-help rounded border border-rose-500/40 bg-rose-500/10 px-1 py-0.5 text-[length:var(--hud-xs)] font-semibold text-rose-300">
                       Esp
                     </span>
                   </HudTooltip>
                 )}
                 {enemy.reactionsPerPlayer > 0 && (
-                  <span className="rounded border border-fuchsia-500/40 bg-fuchsia-500/10 px-1 py-0.5 text-[0.85vmin] font-semibold text-fuchsia-300">
+                  <span className="rounded border border-fuchsia-500/40 bg-fuchsia-500/10 px-1 py-0.5 text-[length:var(--hud-xs)] font-semibold text-fuchsia-300">
                     {enemy.reactionsPerPlayer} reação/jogador
                   </span>
                 )}
                 {revealed.has('SPECIAL_ATTACK') && enemy.activatedPhases.length > 0 && (
-                  <span className="rounded border border-rose-500/40 bg-rose-500/10 px-1 py-0.5 text-[0.85vmin] font-semibold text-rose-300">
+                  <span className="rounded border border-rose-500/40 bg-rose-500/10 px-1 py-0.5 text-[length:var(--hud-xs)] font-semibold text-rose-300">
                     Fases {enemy.activatedPhases.length}/{enemy.phases.length}
                   </span>
                 )}
                 {enemy.burningTurns > 0 && (
-                  <span className="rounded border border-orange-500/40 bg-orange-500/10 px-1 py-0.5 text-[0.85vmin] font-semibold text-orange-300">
+                  <span className="rounded border border-orange-500/40 bg-orange-500/10 px-1 py-0.5 text-[length:var(--hud-xs)] font-semibold text-orange-300">
                     🔥 {enemy.burningTurns}t
                   </span>
                 )}
                 {enemy.numbedPA > 0 && (
-                  <span className="rounded border border-sky-500/40 bg-sky-500/10 px-1 py-0.5 text-[0.85vmin] font-semibold text-sky-300">
+                  <span className="rounded border border-sky-500/40 bg-sky-500/10 px-1 py-0.5 text-[length:var(--hud-xs)] font-semibold text-sky-300">
                     ❄️ -{enemy.numbedPA} PA
                   </span>
                 )}
@@ -149,7 +149,7 @@ export function HudEnemiesPanel() {
 
               {revealed.has('WEAKNESS') && weakPoints.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                  <span className="text-[0.85vmin] uppercase tracking-wide text-slate-500">
+                  <span className="text-[length:var(--hud-xs)] uppercase tracking-wide text-slate-500">
                     Called shot
                   </span>
                   {weakPoints.map(([point, bonus]) => (
@@ -163,7 +163,7 @@ export function HudEnemiesPanel() {
                         )
                       }
                       aria-pressed={state?.calledShot === point}
-                      className={`rounded border px-1 py-0.5 text-[0.85vmin] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-40 ${
+                      className={`rounded border px-1 py-0.5 text-[length:var(--hud-xs)] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-40 ${
                         state?.calledShot === point
                           ? 'border-amber-400/60 bg-amber-400/15 text-amber-200'
                           : 'border-slate-700 bg-slate-800 text-slate-300'

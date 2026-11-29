@@ -1,6 +1,10 @@
 import * as Phaser from 'phaser';
 
-import { RUNAS_DATABASE, type Runa } from '@/data/runas';
+import {
+  RUNAS_DATABASE,
+  type EfeitoMagia,
+  type Runa,
+} from '@/data/runas';
 import { ACOES_MANOBRAS_COMBATE } from '@/data/actionsManobras';
 import { EXAMPLE_ENEMIES } from '@/data/enemies';
 import { TEXTURE_KEYS } from '@/game/assets';
@@ -17,7 +21,12 @@ import {
 import {
   getManeuverRule,
   type ManeuverEffect,
+  type ManeuverRule,
 } from '@/game/combat/maneuvers';
+import {
+  applyManeuverStatuses,
+  clearTurnStatuses,
+} from '@/game/combat/statusEffects';
 import {
   applyAttackToEnemy,
   cloneEnemyState,
@@ -51,6 +60,12 @@ import {
   isSelfCast,
   spellComplexity,
 } from '@/game/magicRules';
+import {
+  applyMagicEffects,
+  getMagicLevelBonus,
+  getMagicRangeTiles,
+} from '@/game/magicEffects';
+import { applyRestAction } from '@/game/rest';
 import type {
   ImportedAbilitySummary,
   ImportedCharacterLoadout,
@@ -434,6 +449,13 @@ export class TacticalScene extends Phaser.Scene {
       magicLocked: false,
       exhausted: false,
       forcaBuffDice: 0,
+      pd: baseStats.pd ?? 6,
+      maxPd: baseStats.maxPd ?? 6,
+      restBonuses: baseStats.restBonuses ?? {},
+      minorActionsLeft: 2,
+      conditions: [],
+      freeRerolls: 0,
+      autoSuccesses: 0,
       ...this.freshClassBuffs(),
     });
 
@@ -585,6 +607,16 @@ export class TacticalScene extends Phaser.Scene {
       numbedPA: previous?.numbedPA ?? 0,
       rd: previous?.rd ?? 0,
       maneuverAttackPenalty: previous?.maneuverAttackPenalty ?? 0,
+      exposedDice: previous?.exposedDice ?? 0,
+      slowedPA: previous?.slowedPA ?? 0,
+      prone: previous?.prone ?? false,
+      staggered: previous?.staggered ?? false,
+      grappledBy: previous?.grappledBy ?? null,
+      restrained: previous?.restrained ?? false,
+      charmed: previous?.charmed ?? false,
+      disarmed: previous?.disarmed ?? false,
+      conditions: previous?.conditions ?? [],
+      magicPenaltyDice: previous?.magicPenaltyDice ?? 0,
     };
   }
 
@@ -881,7 +913,7 @@ export class TacticalScene extends Phaser.Scene {
     this.resetActionCounts();
     this.classAbilityUsedThisRound = false;
     this.clearClassBuffs();
-    for (const enemy of this.enemies) enemy.stats.maneuverAttackPenalty = 0;
+    clearTurnStatuses(this.player.stats, this.enemies);
 
     this.player.stats.pa = this.player.stats.maxPa;
     this.player.stats.pm = this.player.stats.maxPm;
@@ -894,6 +926,44 @@ export class TacticalScene extends Phaser.Scene {
       `--- Turno #${this.initiativeRound} | ${this.player.stats.maxPa} PA e PM restaurados (não acumulam). Limiar Arcano permanece em ${this.player.stats.arcaneHeat}. ---`,
       'info',
     );
+    this.recomputeReachable();
+    this.redrawOverlays();
+    this.emitUIState();
+  }
+
+  /** Ações menores: duas grátis por turno; as seguintes custam 1 PA. */
+  public useMinorAction(actionId: string) {
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    const labels: Record<string, string> = {
+      sacar: 'Sacar item',
+      guardar: 'Guardar item',
+      porta: 'Abrir/fechar porta',
+    };
+    const applied = applyManeuverStatuses([{ kind: 'minorAction' }], {
+      player: this.player.stats,
+      target: null,
+    });
+    this.addLog(
+      `Ação menor — ${labels[actionId] ?? actionId}: ${applied.join(' • ')}.`,
+      'player',
+    );
+    this.emitUIState();
+  }
+
+  /** Descanso: ações fora de combate pagas em PD. */
+  public useRestAction(restId: string) {
+    if (this.isRollPending) return;
+    const result = applyRestAction(this.player.stats, restId);
+    if (!result) {
+      this.addLog(`Descanso indisponível: PD insuficiente ou regra desconhecida.`, 'error');
+      this.emitUIState();
+      return;
+    }
+    this.addLog(
+      `Descanso (${result.pdCost} PD) — ${result.description}.`,
+      'player',
+    );
+    this.spawnFloatingText(this.player.pos, 'Descanso', 0x22c55e);
     this.recomputeReachable();
     this.redrawOverlays();
     this.emitUIState();
@@ -1013,24 +1083,98 @@ export class TacticalScene extends Phaser.Scene {
 
     this.player.stats.pa -= rule.paCost;
     this.contextTarget = null;
-    const applied = this.applyManeuverEffects(rule.effects, target);
 
-    this.addLog(
-      `Manobra — ${this.maneuverName(maneuverId)} (${rule.paCost} PA): ${
-        applied.length > 0 ? applied.join(' • ') : 'sem efeito adicional'
-      }.`,
-      'player',
-    );
-    this.spawnFloatingText(this.player.pos, this.maneuverName(maneuverId), 0xdcbc72);
-    this.recomputeReachable();
-    this.redrawOverlays();
-    this.emitUIState();
+    if (rule.test) {
+      const difficulty =
+        rule.test.difficulty === 'enemy'
+          ? this.getAttackDifficulty(target)
+          : rule.test.difficulty;
+      const rollParams = {
+        baseDice: this.getManeuverTestDice(rule, target),
+        difficulty,
+        repeatPenalty: getRepeatPenaltyDice(this.actionCounts.BASIC_ATTACK),
+        exhaustedPenalty: this.player.stats.exhausted ? 1 : 0,
+      };
+      const roll = rollDicePool(rollParams);
+
+      this.presentPlayerRoll({
+        label: rule.test.label,
+        tone: 'player',
+        attackerName: this.player.stats.name,
+        defenderName: target?.stats.name ?? 'Cena',
+        rollParams,
+        roll,
+        defenderRoll: null,
+        defenderDifficulty: difficulty,
+        describe: (final) => ({
+          result:
+            final.mos >= 0
+              ? `Sucesso (MoS ${final.mos}) — efeitos aplicados`
+              : `Falha (MoS ${final.mos}) — sem efeito`,
+          tone: final.mos >= 0 ? 'player' : 'error',
+        }),
+        commit: (final) => {
+          if (final.mos < 0) {
+            this.addLog(`${rule.test?.label} falhou (MoS ${final.mos}).`, 'error', final);
+            this.finishManeuver();
+            return;
+          }
+          const applied = this.applyManeuverEffects(rule.effects, target, final);
+          this.logManeuver(maneuverId, rule.paCost, applied);
+          this.finishManeuver();
+        },
+      });
+      return;
+    }
+
+    const applied = this.applyManeuverEffects(rule.effects, target);
+    this.logManeuver(maneuverId, rule.paCost, applied);
+    this.finishManeuver();
   }
 
   private maneuverName(maneuverId: string): string {
     return (
       ACOES_MANOBRAS_COMBATE.find((entry) => entry.id === maneuverId)?.nome ?? maneuverId
     );
+  }
+
+  private logManeuver(maneuverId: string, paCost: number, applied: string[]) {
+    this.addLog(
+      `Manobra — ${this.maneuverName(maneuverId)} (${paCost} PA): ${
+        applied.length > 0 ? applied.join(' • ') : 'sem efeito adicional'
+      }.`,
+      'player',
+    );
+    this.spawnFloatingText(this.player.pos, this.maneuverName(maneuverId), 0xdcbc72);
+  }
+
+  private finishManeuver() {
+    this.recomputeReachable();
+    this.redrawOverlays();
+    this.emitUIState();
+  }
+
+  private getManeuverTestDice(rule: ManeuverRule, target: EnemyEntity | null): number {
+    const stats = this.player.stats;
+    switch (rule.test?.dice) {
+      case 'fixed':
+        return rule.test.fixedDice ?? stats.attribute;
+      case 'magic':
+        return (
+          stats.attribute +
+          stats.magicBonus +
+          (stats.runeBonusDice?.magia ?? 0) +
+          (stats.runeBonusDice?.pericia ?? 0) +
+          (stats.restBonuses?.physicalBonus ?? 0) +
+          (rule.id === 'medicina' ? (this.importedLoadout?.skills['medicina'] ?? 0) : 0)
+        );
+      default:
+        return (
+          this.getPhysicalAttackDice(target?.stats.id) +
+          this.getInitiativeBonusDice() +
+          (stats.restBonuses?.physicalBonus ?? 0)
+        );
+    }
   }
 
   private resolveManeuverTarget(
@@ -1053,9 +1197,14 @@ export class TacticalScene extends Phaser.Scene {
   private applyManeuverEffects(
     effects: ManeuverEffect[],
     target: EnemyEntity | null,
+    roll: DiceRollResult | null = null,
   ): string[] {
     const stats = this.player.stats;
-    const applied: string[] = [];
+    const applied = applyManeuverStatuses(effects, {
+      player: stats,
+      target: target?.stats ?? null,
+      roll,
+    });
 
     for (const effect of effects) {
       switch (effect.kind) {
@@ -1095,26 +1244,9 @@ export class TacticalScene extends Phaser.Scene {
           applied.push(`oculto (+${effect.difficultyBonus} de dificuldade para ataques inimigos)`);
           break;
         }
-        case 'revealSecret': {
-          const chosen =
-            target ??
-            this.getAliveEnemies().sort(
-              (a, b) =>
-                chebyshevDistance(this.player.pos, a.pos) -
-                chebyshevDistance(this.player.pos, b.pos),
-            )[0];
-          if (!chosen) {
-            applied.push('sem criatura para procurar');
-            break;
-          }
-          const known = this.revealedSecrets.get(chosen.stats.id) ?? [];
-          const secret = nextEnemySecret(chosen.stats, known);
-          if (secret) {
-            this.revealedSecrets.set(chosen.stats.id, [...known, secret]);
-            applied.push(`pista sobre ${chosen.stats.name}: ${describeEnemySecret(chosen.stats, secret)}`);
-          } else {
-            applied.push(`${chosen.stats.name} já foi completamente analisado`);
-          }
+        case 'revealSecret':
+        case 'investigate': {
+          applied.push(this.revealEnemySecret(target));
           break;
         }
         case 'mark': {
@@ -1135,10 +1267,98 @@ export class TacticalScene extends Phaser.Scene {
           applied.push(`-${effect.amount}d6 nos ataques de ${target.stats.name}`);
           break;
         }
+        case 'push': {
+          if (!target) break;
+          const moved = this.pushEnemyAway(target, roll && roll.mos >= 4 ? 2 : 1);
+          applied.push(`${target.stats.name} empurrado ${moved} espaço(s)`);
+          break;
+        }
+        case 'throw': {
+          if (!target) break;
+          const distance = Math.max(1, Math.min(4, 1 + Math.floor((roll?.mos ?? 0) / 2)));
+          const moved = this.pushEnemyAway(target, distance);
+          this.applySegmentsToEnemy(target, Math.max(1, moved), 'Arremessar (impacto)');
+          applied.push(`${target.stats.name} arremessado ${moved} espaço(s) e ferido no impacto`);
+          break;
+        }
+        case 'collide': {
+          if (!target) break;
+          const forca = this.importedLoadout?.stats?.attribute ?? stats.attribute;
+          const damage = forca + 2;
+          this.applySegmentsToEnemy(target, damage, 'Colidir (ignora RD)');
+          applied.push(`${damage} dano direto em ${target.stats.name} (RD ignorada)`);
+          break;
+        }
+        case 'prepare': {
+          stats.preparedManeuverId = 'tactical-ataque-basico';
+          stats.preparedTrigger = 'ENEMY_MOVE';
+          applied.push('Ataque básico preparado para quando um inimigo entrar no alcance');
+          break;
+        }
+        case 'humanShield': {
+          if (!target || target.stats.grappledBy !== 'player') {
+            applied.push('sem alvo agarrado para usar como escudo');
+            break;
+          }
+          stats.humanShieldEnemyId = target.stats.id;
+          applied.push(`${target.stats.name} receberá o próximo ataque no seu lugar`);
+          break;
+        }
       }
     }
 
     return applied;
+  }
+
+  /** Revela uma pista do alvo (ou do inimigo mais próximo). */
+  private revealEnemySecret(target: EnemyEntity | null): string {
+    const chosen =
+      target ??
+      this.getAliveEnemies().sort(
+        (a, b) =>
+          chebyshevDistance(this.player.pos, a.pos) -
+          chebyshevDistance(this.player.pos, b.pos),
+      )[0];
+    if (!chosen) return 'sem criatura para investigar';
+
+    const known = this.revealedSecrets.get(chosen.stats.id) ?? [];
+    const secret = nextEnemySecret(chosen.stats, known);
+    if (!secret) return `${chosen.stats.name} já foi completamente analisado`;
+    this.revealedSecrets.set(chosen.stats.id, [...known, secret]);
+    return `pista sobre ${chosen.stats.name}: ${describeEnemySecret(chosen.stats, secret)}`;
+  }
+
+  /** Move o inimigo para longe do jogador, respeitando obstáculos e ocupação. */
+  private pushEnemyAway(enemy: EnemyEntity, tiles: number): number {
+    const path: GridPos[] = [];
+    let current = enemy.pos;
+
+    for (let step = 0; step < tiles; step += 1) {
+      const obstacles = this.getObstaclesFor(current);
+      const candidates = getFreeAdjacentTiles(current, obstacles)
+        .filter(
+          (tile) =>
+            chebyshevDistance(this.player.pos, tile) >
+            chebyshevDistance(this.player.pos, current),
+        )
+        .sort(
+          (a, b) =>
+            chebyshevDistance(this.player.pos, b) -
+            chebyshevDistance(this.player.pos, a),
+        );
+      if (candidates.length === 0) break;
+      current = candidates[0];
+      path.push(current);
+    }
+
+    if (path.length === 0) return 0;
+    this.moveEntityAlongPath(enemy, path, () => {
+      if (this.isDestroyed) return;
+      this.recomputeReachable();
+      this.redrawOverlays();
+      this.emitUIState();
+    });
+    return path.length;
   }
 
   private rollArcanaFuryEffects(): ClassAbilityRule['effects'] {
@@ -1499,6 +1719,33 @@ export class TacticalScene extends Phaser.Scene {
       options: [],
     };
 
+    if (ctx.trigger === 'ENEMY_MOVE' && this.player.stats.preparedManeuverId) {
+      const preparedId = this.player.stats.preparedManeuverId;
+      this.player.stats.preparedManeuverId = null;
+      this.player.stats.preparedTrigger = undefined;
+      this.reactionAvailable = false;
+      const attack = rollDicePool({
+        baseDice: this.getPhysicalAttackDice(ctx.attacker.stats.id),
+        difficulty: this.getAttackDifficulty(ctx.attacker),
+        exhaustedPenalty: this.player.stats.exhausted ? 1 : 0,
+      });
+      this.applyAttackOutcome(
+        ctx.attacker,
+        attack,
+        'Ação preparada',
+        'reaction',
+        'BASIC_ATTACK',
+      );
+      this.addLog(
+        `Ação preparada (${this.maneuverName(preparedId)}) disparou contra ${ctx.attacker.stats.name}.`,
+        'reaction',
+        attack,
+      );
+      if ((this.phase as TurnPhase) === 'VICTORY') return;
+      this.resumeEnemyAfterReaction(ctx);
+      return;
+    }
+
     if (!this.reactionAvailable) {
       this.addLog(
         `Reação já usada neste turno — ${ctx.attacker.stats.name} age sem oposição.`,
@@ -1727,6 +1974,25 @@ export class TacticalScene extends Phaser.Scene {
     const attackerRoll =
       ctx.attackerRoll ??
       rollDicePool({ baseDice: ctx.attacker.stats.attackDice, difficulty: 0 });
+    const shieldId = this.player.stats.humanShieldEnemyId;
+    if (shieldId) {
+      const shield = this.findAliveEnemyById(shieldId);
+      this.player.stats.humanShieldEnemyId = null;
+      if (shield) {
+        this.applySegmentsToEnemy(shield, finalDamage, 'Escudo humano');
+        this.spawnFloatingText(shield.pos, `Escudo: ${finalDamage}`, 0xfacc15);
+        result = `${shield.stats.name} recebeu ${finalDamage} dano no seu lugar`;
+        finalDamage = 0;
+      }
+    }
+    const resistance = Object.values(this.player.stats.runeResistance ?? {}).reduce(
+      (sum, value) => sum + value,
+      0,
+    );
+    if (resistance > 0 && finalDamage > 0) {
+      finalDamage = Math.max(0, finalDamage - resistance);
+      result = `${result ? `${result} • ` : ''}RD arcana ${resistance}`;
+    }
     if (this.player.stats.classImmuneToDamage) {
       finalDamage = 0;
       result = 'Recuar: dano anulado';
@@ -1949,10 +2215,12 @@ export class TacticalScene extends Phaser.Scene {
   /** Pool físico do Codex: atributo + perícia + especialização aplicável. */
   private getPhysicalAttackDice(targetId?: string) {
     const stats = this.player.stats;
+    const target = targetId ? this.findAliveEnemyById(targetId) : null;
     const markedDice =
       targetId && stats.classMarkedEnemyId === targetId
         ? (stats.classMarkedDice ?? 0)
         : 0;
+    const isRanged = target ? manhattanDistance(this.player.pos, target.pos) > 1 : false;
     return (
       stats.combatAttributeDice +
       stats.combatSkillDice +
@@ -1960,12 +2228,58 @@ export class TacticalScene extends Phaser.Scene {
       stats.attackBonus +
       stats.forcaBuffDice +
       (stats.classAttackDice ?? 0) +
-      markedDice
+      markedDice +
+      (target?.stats.exposedDice ?? 0) +
+      (target?.stats.restrained ? 1 : 0) +
+      (stats.chargeAttackDice ?? 0) +
+      (stats.runeBonusDice?.fisico ?? 0) +
+      (isRanged ? (stats.aimDice ?? 0) : 0) +
+      (stats.restBonuses?.physicalBonus ?? 0) +
+      (stats.restBonuses?.weaponRollBonus ?? 0)
     );
   }
 
+  private getAttackDifficulty(target: EnemyEntity | null): number {
+    return Math.max(0, (target?.stats.difficulty ?? 1) - (target?.stats.prone ? 1 : 0));
+  }
+
+  /** Dano extra de manobras/magias que dura até o próximo ataque. */
+  private getAttackBonusDamage(kind: 'BASIC_ATTACK' | 'MAGIC' | 'COMPLEX_ATTACK'): number {
+    const stats = this.player.stats;
+    const melee = kind !== 'MAGIC';
+    const heavy = melee ? (stats.heavyAttackDamage ?? 0) : 0;
+    const conjured = melee ? (stats.conjuredWeaponDamage ?? 0) : 0;
+    const rune = melee ? (stats.runeAttackDamage ?? 0) : 0;
+    const weapon = melee ? (stats.restBonuses?.weaponDamageBonus ?? 0) : 0;
+    return (
+      heavy +
+      conjured +
+      rune +
+      weapon +
+      (stats.classDamage ?? 0) -
+      (stats.nextAttackDamagePenalty ?? 0)
+    );
+  }
+
+  /** Efeitos de um único ataque são consumidos após a resolução. */
+  private consumeAttackModifiers(kind: 'BASIC_ATTACK' | 'MAGIC' | 'COMPLEX_ATTACK') {
+    const stats = this.player.stats;
+    stats.heavyAttackDamage = 0;
+    stats.nextAttackDamagePenalty = 0;
+    stats.chargeAttackDice = 0;
+    stats.chargeDefensePenalty = 0;
+    if (kind === 'MAGIC') stats.aimDice = 0;
+    if (kind !== 'MAGIC') stats.sweepActive = false;
+  }
+
   private getDefenseDice() {
-    return this.player.stats.defenseDice + (this.player.stats.classDefenseDice ?? 0);
+    const stats = this.player.stats;
+    return (
+      stats.defenseDice +
+      (stats.classDefenseDice ?? 0) +
+      (stats.runeBonusDice?.defesa ?? 0) -
+      (stats.chargeDefensePenalty ?? 0)
+    );
   }
 
   private getSaveDc() {
@@ -1978,14 +2292,18 @@ export class TacticalScene extends Phaser.Scene {
       this.addLog('PA insuficiente (Ataque Básico = 1 PA).', 'error');
       return;
     }
-    if (!isMeleeAdjacent(this.player.pos, target.pos)) {
-      this.addLog('Inimigo fora de alcance corpo a corpo (inclui diagonais).', 'error');
+    const reach = 1 + (this.player.stats.reachBonus ?? 0);
+    if (chebyshevDistance(this.player.pos, target.pos) > reach) {
+      this.addLog(`Inimigo fora de alcance (${reach} espaço(s)).`, 'error');
       return;
     }
 
     const repeatPenalty = getRepeatPenaltyDice(this.actionCounts.BASIC_ATTACK);
     const physicalPenalty =
       (this.player.stats.exhausted ? 1 : 0) + (this.isOvercharged() ? 2 : 0);
+    const difficulty = this.getAttackDifficulty(target);
+    const bonusDamage = this.getAttackBonusDamage('BASIC_ATTACK');
+    const sweep = Boolean(this.player.stats.sweepActive);
 
     this.player.stats.pa -= 1;
     this.actionCounts.BASIC_ATTACK += 1;
@@ -2004,7 +2322,7 @@ export class TacticalScene extends Phaser.Scene {
         this.getPhysicalAttackDice(target.stats.id) +
         this.getInitiativeBonusDice() +
         weakPointDice,
-      difficulty: target.stats.difficulty,
+      difficulty,
       repeatPenalty,
       exhaustedPenalty: physicalPenalty,
     };
@@ -2017,7 +2335,7 @@ export class TacticalScene extends Phaser.Scene {
       defenderName: target.stats.name,
       rollParams,
       roll,
-      ...defenseDisplay(target.stats.difficulty),
+      ...defenseDisplay(difficulty),
       describe: (final) =>
         this.describeAttackOutcome(
           target,
@@ -2025,17 +2343,20 @@ export class TacticalScene extends Phaser.Scene {
           'Ataque Básico',
           'player',
           'BASIC_ATTACK',
-          this.player.stats.classDamage ?? 0,
+          bonusDamage,
         ),
-      commit: (final) =>
+      commit: (final) => {
         this.commitAttackOutcome(
           target,
           final,
           'Ataque Básico',
           'player',
           'BASIC_ATTACK',
-          this.player.stats.classDamage ?? 0,
-        ),
+          bonusDamage,
+        );
+        if (sweep) this.applySweep(target, final, 'BASIC_ATTACK', bonusDamage, reach);
+        this.consumeAttackModifiers('BASIC_ATTACK');
+      },
     });
   }
 
@@ -2044,14 +2365,18 @@ export class TacticalScene extends Phaser.Scene {
       this.addLog('PA insuficiente (Golpe Sísmico = 2 PA).', 'error');
       return;
     }
-    if (!isMeleeAdjacent(this.player.pos, target.pos)) {
-      this.addLog('Inimigo fora de alcance corpo a corpo (inclui diagonais).', 'error');
+    const reach = 1 + (this.player.stats.reachBonus ?? 0);
+    if (chebyshevDistance(this.player.pos, target.pos) > reach) {
+      this.addLog(`Inimigo fora de alcance (${reach} espaço(s)).`, 'error');
       return;
     }
 
     const repeatPenalty = getRepeatPenaltyDice(this.actionCounts.COMPLEX_ATTACK);
     const physicalPenalty =
       (this.player.stats.exhausted ? 1 : 0) + (this.isOvercharged() ? 2 : 0);
+    const difficulty = this.getAttackDifficulty(target);
+    const bonusDamage = this.getAttackBonusDamage('COMPLEX_ATTACK');
+    const sweep = Boolean(this.player.stats.sweepActive);
 
     this.player.stats.pa -= COMPLEX_PA_COST;
     this.actionCounts.COMPLEX_ATTACK += 1;
@@ -2071,7 +2396,7 @@ export class TacticalScene extends Phaser.Scene {
         2 +
         this.getInitiativeBonusDice() +
         weakPointDice,
-      difficulty: target.stats.difficulty,
+      difficulty,
       repeatPenalty,
       exhaustedPenalty: physicalPenalty,
     };
@@ -2084,7 +2409,7 @@ export class TacticalScene extends Phaser.Scene {
       defenderName: target.stats.name,
       rollParams,
       roll,
-      ...defenseDisplay(target.stats.difficulty),
+      ...defenseDisplay(difficulty),
       describe: (final) =>
         this.describeAttackOutcome(
           target,
@@ -2092,17 +2417,46 @@ export class TacticalScene extends Phaser.Scene {
           'Golpe Sísmico (2 PA)',
           'player',
           'COMPLEX_ATTACK',
-          this.player.stats.classDamage ?? 0,
+          bonusDamage,
         ),
-      commit: (final) =>
+      commit: (final) => {
         this.commitAttackOutcome(
           target,
           final,
           'Golpe Sísmico (2 PA)',
           'player',
           'COMPLEX_ATTACK',
-          this.player.stats.classDamage ?? 0,
-        ),
+          bonusDamage,
+        );
+        if (sweep) this.applySweep(target, final, 'COMPLEX_ATTACK', bonusDamage, reach);
+        this.consumeAttackModifiers('COMPLEX_ATTACK');
+      },
+    });
+  }
+
+  /** Varrer: o mesmo ataque atinge cada inimigo no alcance, com -1 dano por extra. */
+  private applySweep(
+    origin: EnemyEntity,
+    roll: DiceRollResult,
+    kind: 'BASIC_ATTACK' | 'COMPLEX_ATTACK',
+    bonusDamage: number,
+    reach: number,
+  ) {
+    const extras = this.getAliveEnemies().filter(
+      (enemy) =>
+        enemy.stats.id !== origin.stats.id &&
+        chebyshevDistance(this.player.pos, enemy.pos) <= reach,
+    );
+    extras.forEach((enemy, index) => {
+      if (this.phase === 'VICTORY') return;
+      this.commitAttackOutcome(
+        enemy,
+        roll,
+        `Varrer (${kind})`,
+        'player',
+        kind,
+        bonusDamage - index - 1,
+      );
     });
   }
 
@@ -2138,6 +2492,7 @@ export class TacticalScene extends Phaser.Scene {
       .map((runaId) => RUNAS_DATABASE.find((entry) => entry.id === runaId))
       .filter((runa): runa is Runa => Boolean(runa));
     const selfCast = isSelfCast(castRunes);
+    const rangeTiles = getMagicRangeTiles(castRunes);
 
     if (selfCast) {
       if (tile.col !== this.player.pos.col || tile.row !== this.player.pos.row) {
@@ -2147,11 +2502,17 @@ export class TacticalScene extends Phaser.Scene {
     } else {
       const enemy = this.findAliveEnemyAt(tile);
       if (!enemy) {
-        this.addLog(`Clique em um inimigo vivo até 3 tiles para lançar ${label}.`, 'error');
+        this.addLog(
+          `Clique em um inimigo vivo até ${rangeTiles} tiles para lançar ${label}.`,
+          'error',
+        );
         return;
       }
-      if (manhattanDistance(this.player.pos, enemy.pos) > 3) {
-        this.addLog('Inimigo fora do alcance da magia (alcance 3).', 'error');
+      if (manhattanDistance(this.player.pos, enemy.pos) > rangeTiles) {
+        this.addLog(
+          `Inimigo fora do alcance da magia (alcance ${rangeTiles}).`,
+          'error',
+        );
         return;
       }
     }
@@ -2160,7 +2521,9 @@ export class TacticalScene extends Phaser.Scene {
     const exhaustedPenalty = this.player.stats.exhausted ? 1 : 0;
     const effectiveLevel = Math.min(
       7,
-      primaryRuna.nivel + (this.runeInvestments[primaryRuna.id] ?? 0),
+      primaryRuna.nivel +
+        (this.runeInvestments[primaryRuna.id] ?? 0) +
+        getMagicLevelBonus(castRunes),
     );
     // Cx da magia: a Inteligência-chave reduz a dificuldade de SAVE/Mácula.
     const complexity = spellComplexity(castRunes, this.player.stats.keyAttribute);
@@ -2168,6 +2531,7 @@ export class TacticalScene extends Phaser.Scene {
     const magicDice =
       this.player.stats.attribute +
       this.player.stats.magicBonus +
+      (this.player.stats.runeBonusDice?.magia ?? 0) +
       investedPm +
       (this.player.stats.classMagicDice ?? 0) +
       this.getInitiativeBonusDice();
@@ -2192,46 +2556,49 @@ export class TacticalScene extends Phaser.Scene {
         : `${label} → ${primaryRuna.nome} N${effectiveLevel}`;
 
     // Codex: magias que se autoaplicam (Reforço/Cura) não exigem teste.
-    // Os efeitos são aplicados na hora; nenhum overlay de dados é aberto.
+    // Todos os efeitos passam pelo dispatcher por tipo, nunca pelo nome da runa.
     if (selfCast) {
-      if (castRunes.some((rune) => rune.nome === 'Cura')) {
-        const healAmount = Math.max(
-          0,
-          Math.min(effectiveLevel, this.player.stats.maxPv - this.player.stats.pv),
+      const pvAntes = this.player.stats.pv;
+      const effects: EfeitoMagia[] = castRunes.flatMap((runa) => runa.efeitos);
+      const outcome = applyMagicEffects(effects, {
+        player: this.player.stats,
+        target: null,
+        effectiveLevel,
+        investedPm,
+      });
+
+      const deltaPv = this.player.stats.pv - pvAntes;
+      if (deltaPv !== 0) {
+        const iso = gridToIso(this.player.pos.col, this.player.pos.row, this.origin);
+        this.updateHpBar(
+          this.player.hpBar,
+          iso.x,
+          iso.y,
+          this.player.stats.pv,
+          this.player.stats.maxPv,
         );
-        if (healAmount > 0) {
-          this.player.stats.pv += healAmount;
-          const iso = gridToIso(this.player.pos.col, this.player.pos.row, this.origin);
-          this.updateHpBar(
-            this.player.hpBar,
-            iso.x,
-            iso.y,
-            this.player.stats.pv,
-            this.player.stats.maxPv,
-          );
-          this.spawnFloatingText(this.player.pos, `+${healAmount} PV`, 0x22c55e);
-        }
-        this.addLog(
-          `${castLabel} → ${healAmount > 0 ? `curou +${healAmount} PV` : 'PV já cheio'} (sem teste).`,
-          'arcane',
+        this.spawnFloatingText(
+          this.player.pos,
+          `${deltaPv > 0 ? '+' : ''}${deltaPv} PV`,
+          deltaPv > 0 ? 0x22c55e : 0xf43f5e,
         );
       }
-
-      if (castRunes.some((rune) => rune.nome === 'Força')) {
-        const buffDice = 1 + Math.floor(investedPm / 2);
-        this.player.stats.forcaBuffDice += buffDice;
-        this.spawnFloatingText(this.player.pos, `+${buffDice}d6 Força!`, 0xfacc15);
-        this.addLog(
-          `${castLabel} → +${buffDice}d6 em ataques físicos (sem teste).`,
-          'arcane',
-        );
+      if (
+        (this.player.stats.runeAttackDamage ?? 0) > 0 ||
+        (this.player.stats.runeBonusDice?.fisico ?? 0) > 0
+      ) {
+        this.spawnFloatingText(this.player.pos, 'Reforço ativo', 0xfacc15);
       }
+      this.addLog(
+        `${castLabel} → ${outcome.descriptions.join(' • ') || 'sem efeito numérico'} (sem teste).`,
+        'arcane',
+      );
 
-      if (!castRunes.some((rune) => rune.nome === 'Cura' || rune.nome === 'Força')) {
-        this.addLog(
-          `${castLabel} ativada sem teste; efeito específico ainda não é simulado no Tactical.`,
-          'arcane',
-        );
+      if (this.player.stats.pv <= 0) {
+        this.phase = 'DEFEAT';
+        this.addLog('Derrota! Seus PV chegaram a 0.', 'error');
+        this.emitUIState();
+        return;
       }
 
       this.recomputeReachable();
@@ -2241,9 +2608,11 @@ export class TacticalScene extends Phaser.Scene {
     }
 
     const target = this.findAliveEnemyAt(tile)!;
+    const difficulty = this.getAttackDifficulty(target);
+    const magicBonusDamage = this.getAttackBonusDamage('MAGIC');
     const rollParams = {
       baseDice: magicDice,
-      difficulty: target.stats.difficulty,
+      difficulty,
       repeatPenalty,
       exhaustedPenalty,
     };
@@ -2256,7 +2625,7 @@ export class TacticalScene extends Phaser.Scene {
       defenderName: target.stats.name,
       rollParams,
       roll,
-      ...defenseDisplay(target.stats.difficulty),
+      ...defenseDisplay(difficulty),
       magicTest: true,
       describe: (final) =>
         this.describeAttackOutcome(
@@ -2265,7 +2634,7 @@ export class TacticalScene extends Phaser.Scene {
           castLabel,
           'arcane',
           'MAGIC',
-          investedPm + (this.player.stats.classDamage ?? 0),
+          investedPm + magicBonusDamage,
         ),
       commit: (final) => {
         const landed = final.mos - target.stats.rd >= 0;
@@ -2302,13 +2671,29 @@ export class TacticalScene extends Phaser.Scene {
           });
         }
 
-        if (landed && !resisted) {
-          const hasRune = (nome: string) =>
-            runaIds.some(
-              (id) => RUNAS_DATABASE.find((entry) => entry.id === id)?.nome === nome,
-            );
-          if (hasRune('Fogo')) target.stats.burningTurns = 1 + Math.floor(effectiveLevel / 2);
-          if (hasRune('Gelo')) target.stats.numbedPA = effectiveLevel >= 4 ? 2 : 1;
+        const effects: EfeitoMagia[] = castRunes.flatMap((runa) => runa.efeitos);
+        const outcome = applyMagicEffects(effects, {
+          player: this.player.stats,
+          target: target.stats,
+          effectiveLevel,
+          investedPm,
+          roll: final,
+          affectTarget: landed && !resisted,
+        });
+        if (outcome.descriptions.length > 0) {
+          this.addLog(`${castLabel}: ${outcome.descriptions.join(' • ')}.`, 'arcane');
+        }
+        if (
+          landed &&
+          !resisted &&
+          outcome.enemySegments > 0 &&
+          (this.phase as TurnPhase) !== 'VICTORY'
+        ) {
+          this.applySegmentsToEnemy(
+            target,
+            outcome.enemySegments,
+            `${castLabel} (transbordo)`,
+          );
         }
         this.commitAttackOutcome(
           target,
@@ -2316,8 +2701,9 @@ export class TacticalScene extends Phaser.Scene {
           castLabel,
           'arcane',
           'MAGIC',
-          investedPm + (this.player.stats.classDamage ?? 0),
+          investedPm + magicBonusDamage + outcome.spellDamage,
         );
+        this.consumeAttackModifiers('MAGIC');
       },
     });
   }
@@ -2621,7 +3007,10 @@ export class TacticalScene extends Phaser.Scene {
       if (!enemy.stats.defeated && enemy.stats.pv > 0) {
         const state = cloneEnemyState(enemy.stats as CombatEnemyState);
         const pa =
-          getEnemyActions(state) + this.clockBonusPA - enemy.stats.numbedPA;
+          getEnemyActions(state) +
+          this.clockBonusPA -
+          enemy.stats.numbedPA -
+          (enemy.stats.slowedPA ?? 0);
         this.syncEnemyEntity(enemy, state);
         enemy.stats.pa = Math.max(0, pa);
         enemy.stats.numbedPA = 0;
@@ -2667,6 +3056,16 @@ export class TacticalScene extends Phaser.Scene {
       const enemy = this.enemies.find((e) => e.stats.id === id);
 
       if (!enemy || enemy.stats.pv <= 0 || enemy.stats.pa <= 0) {
+        this.enemyTurnQueue.shift();
+        continue;
+      }
+
+      if (enemy.stats.grappledBy || enemy.stats.restrained) {
+        enemy.stats.pa = 0;
+        this.addLog(
+          `${enemy.stats.name} está agarrado/restringido e não pode se mover.`,
+          'player',
+        );
         this.enemyTurnQueue.shift();
         continue;
       }
@@ -2740,9 +3139,15 @@ export class TacticalScene extends Phaser.Scene {
           1,
           enemy.stats.attackDice +
             this.getInitiativeBonusDice() -
-            (enemy.stats.maneuverAttackPenalty ?? 0),
+            (enemy.stats.maneuverAttackPenalty ?? 0) -
+            (isProjectileSpell ? (enemy.stats.magicPenaltyDice ?? 0) : 0),
         ),
-        difficulty: 1 + (this.player.stats.classEnemyDifficulty ?? 0),
+        difficulty:
+          1 +
+          (this.player.stats.classEnemyDifficulty ?? 0) +
+          (isProjectileSpell
+            ? (this.player.stats.restBonuses?.mentalDefenseBonus ?? 0)
+            : 0),
         repeatPenalty,
       });
 
@@ -3099,8 +3504,23 @@ export class TacticalScene extends Phaser.Scene {
   private presentPlayerRoll(
     params: Omit<PendingPlayerRollContext, 'id' | 'rerollsUsed' | 'lastRerolledIndices'>,
   ) {
+    const auto = this.player.stats.autoSuccesses ?? 0;
+    let roll = params.roll;
+    if (auto > 0) {
+      const successes = roll.successes + auto;
+      roll = {
+        ...roll,
+        successes,
+        mos: successes - roll.difficulty,
+        tier: classifyMoS(successes - roll.difficulty),
+      };
+      this.player.stats.autoSuccesses = 0;
+      this.addLog(`Reforço: ${auto} sucesso(s) automático(s) aplicado(s).`, 'arcane');
+    }
+
     const pending: PendingPlayerRollContext = {
       ...params,
+      roll,
       id: ++this.diceRollSeq,
       rerollsUsed: 0,
       lastRerolledIndices: [],
@@ -3117,6 +3537,11 @@ export class TacticalScene extends Phaser.Scene {
       this.player.stats.keyAttribute === 'carisma' &&
       this.carMagicRerollAvailable
     ) {
+      return 0;
+    }
+    const free = this.player.stats.freeRerolls ?? 0;
+    if (free > 0) {
+      this.player.stats.freeRerolls = free - 1;
       return 0;
     }
     return PERFECTIONIST_IMPETUS.rerollCost;

@@ -45,10 +45,10 @@ function DiceColumn({
 
   return (
     <div className={`min-w-0 rounded-lg border p-[1vmin] ${accent}`}>
-      <p className="text-[0.85vmin] font-bold uppercase tracking-widest opacity-80">
+      <p className="text-[length:var(--hud-xs)] font-bold uppercase tracking-widest opacity-80">
         {label}
       </p>
-      <p className="truncate text-[1.02vmin] font-semibold text-slate-100">
+      <p className="truncate text-[length:var(--hud-sm)] font-semibold text-slate-100">
         {name}
       </p>
       <div className="mt-[0.7vmin] flex min-h-[3vmin] flex-wrap items-center gap-[0.5vmin]">
@@ -61,7 +61,7 @@ function DiceColumn({
                 <span
                   key={index}
                   aria-hidden="true"
-                  className={`flex h-[3vmin] w-[3vmin] items-center justify-center rounded border font-mono text-[1.1vmin] font-bold shadow-md ${
+                  className={`flex h-[3vmin] w-[3vmin] items-center justify-center rounded border font-mono text-[length:var(--hud-sm)] font-bold shadow-md ${
                     highlighted
                       ? 'border-rose-400 bg-rose-200 text-rose-900 ring-1 ring-rose-400/60'
                       : 'border-brass bg-slate-100 text-slate-950'
@@ -72,20 +72,20 @@ function DiceColumn({
               );
             })}
             {roll.rolls.length > MAX_FACES && (
-              <span className="font-mono text-[0.95vmin] text-slate-500">
+              <span className="font-mono text-[length:var(--hud-sm)] text-slate-500">
                 +{roll.rolls.length - MAX_FACES}
               </span>
             )}
           </>
         ) : difficulty !== undefined ? (
-          <span className="rounded border border-dashed border-slate-500 bg-slate-900/70 px-[1vmin] py-[0.4vmin] text-[0.95vmin] font-semibold text-slate-300">
+          <span className="rounded border border-dashed border-slate-500 bg-slate-900/70 px-[1vmin] py-[0.4vmin] text-[length:var(--hud-sm)] font-semibold text-slate-300">
             Meta: {difficulty} sucesso{difficulty === 1 ? '' : 's'}
           </span>
         ) : (
-          <span className="text-[1.02vmin] text-slate-600">sem rolagem</span>
+          <span className="text-[length:var(--hud-sm)] text-slate-600">sem rolagem</span>
         )}
       </div>
-      <p className="mt-1 font-mono text-[0.95vmin] text-slate-400">
+      <p className="mt-1 font-mono text-[length:var(--hud-sm)] text-slate-400">
         {roll
           ? `${roll.successes} sucs • MoS ${roll.mos >= 0 ? `+${roll.mos}` : roll.mos}`
           : '—'}
@@ -153,10 +153,10 @@ export function HudDiceRollOverlay() {
     >
       <div className="hud-panel p-[1.2vmin]">
         <div className="flex items-baseline justify-between gap-2">
-          <p className="truncate text-[1.02vmin] font-bold uppercase tracking-wide text-slate-200">
+          <p className="truncate text-[length:var(--hud-sm)] font-bold uppercase tracking-wide text-slate-200">
             {roll.label}
           </p>
-          <p className="shrink-0 text-[0.85vmin] font-semibold uppercase tracking-widest text-slate-600">
+          <p className="shrink-0 text-[length:var(--hud-xs)] font-semibold uppercase tracking-widest text-slate-600">
             {decision ? 'decisão pendente' : 'ataque vs defesa'}
           </p>
         </div>
@@ -184,7 +184,7 @@ export function HudDiceRollOverlay() {
         </div>
 
         <p
-          className={`mt-2 text-center text-[1.1vmin] font-bold ${RESULT_TONES[roll.tone]} ${
+          className={`mt-2 text-center text-[length:var(--hud-sm)] font-bold ${RESULT_TONES[roll.tone]} ${
             rolling ? 'opacity-40' : 'opacity-100'
           }`}
         >
@@ -193,10 +193,10 @@ export function HudDiceRollOverlay() {
 
         {decision && (
           <div className="mt-[1vmin] rounded-lg border border-rose-500/30 bg-rose-500/10 px-[1vmin] py-[0.7vmin]">
-            <p className="text-[0.95vmin] font-bold uppercase tracking-wide text-rose-200">
+            <p className="text-[length:var(--hud-sm)] font-bold uppercase tracking-wide text-rose-200">
               {freeReroll ? 'Atributo-chave Carisma' : 'Ímpeto do Perfeccionista'}
             </p>
-            <p className="text-[0.95vmin] text-rose-100/80">
+            <p className="text-[length:var(--hud-sm)] text-rose-100/80">
               {freeReroll
                 ? '1 re-rolagem grátis por rodada • '
                 : '1 Ímpeto re-rola até 2 dados falhos • '}
@@ -214,11 +214,11 @@ export function HudDiceRollOverlay() {
                 event.currentTarget.blur();
                 commands?.rerollFailedDice();
               }}
-              className="rounded-md border border-rose-400/40 bg-rose-500/15 px-2 py-1 text-[0.95vmin] font-bold text-rose-200 hover:bg-rose-500/25 disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-slate-800/60 disabled:text-slate-500"
+              className="rounded-md border border-rose-400/40 bg-rose-500/15 px-2 py-1 text-[length:var(--hud-sm)] font-bold text-rose-200 hover:bg-rose-500/25 disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-slate-800/60 disabled:text-slate-500"
             >
               Re-rolar ({freeReroll ? 'grátis' : `${decision.rerollCost} Ímpeto`}) ·{' '}
               {impetus} disp.
-              <kbd className="ml-1 rounded border border-current/30 px-1 font-mono text-[0.85vmin]">
+              <kbd className="ml-1 rounded border border-current/30 px-1 font-mono text-[length:var(--hud-xs)]">
                 R
               </kbd>
             </button>
@@ -229,10 +229,10 @@ export function HudDiceRollOverlay() {
               event.currentTarget.blur();
               commands?.confirmDiceRoll();
             }}
-            className="rounded-md border border-sky-400/40 bg-sky-500/15 px-2 py-1 text-[0.95vmin] font-bold text-sky-200 hover:bg-sky-500/25"
+            className="rounded-md border border-sky-400/40 bg-sky-500/15 px-2 py-1 text-[length:var(--hud-sm)] font-bold text-sky-200 hover:bg-sky-500/25"
           >
             Continuar
-            <kbd className="ml-1 rounded border border-current/30 px-1 font-mono text-[0.85vmin]">
+            <kbd className="ml-1 rounded border border-current/30 px-1 font-mono text-[length:var(--hud-xs)]">
               Enter
             </kbd>
           </button>

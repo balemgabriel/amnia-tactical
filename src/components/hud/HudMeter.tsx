@@ -32,7 +32,7 @@ export function HudMeter({
 
   return (
     <div className="space-y-[0.7vmin]">
-      <div className="flex items-baseline justify-between gap-[0.8vmin] text-[1.02vmin]">
+      <div className="flex items-baseline justify-between gap-[0.8vmin] text-[length:var(--hud-sm)]">
         <span className="font-semibold uppercase tracking-wide text-slate-400">
           {label}
         </span>
@@ -58,7 +58,7 @@ export function HudMeter({
           style={{ width: `${ratio}%` }}
         />
       </div>
-      {note && <p className="text-[0.95vmin] text-slate-500">{note}</p>}
+      {note && <p className="text-[length:var(--hud-sm)] text-slate-500">{note}</p>}
     </div>
   );
 }

@@ -25,7 +25,7 @@ export function HudManeuverList({
   compact = false,
 }: HudManeuverListProps) {
   if (entries.length === 0) {
-    return <p className="text-[1.02vmin] text-slate-500">Nenhuma manobra nesta categoria.</p>;
+    return <p className="text-[length:var(--hud-sm)] text-slate-500">Nenhuma manobra nesta categoria.</p>;
   }
 
   return (
@@ -39,16 +39,16 @@ export function HudManeuverList({
             className="rounded border border-slate-800 bg-slate-950/60 px-2 py-1.5"
           >
             <div className="flex items-baseline justify-between gap-1">
-              <span className="text-[1.02vmin] font-semibold text-slate-200">{entry.nome}</span>
-              <span className="shrink-0 font-mono text-[0.85vmin] text-slate-500">
+              <span className="text-[length:var(--hud-sm)] font-semibold text-slate-200">{entry.nome}</span>
+              <span className="shrink-0 font-mono text-[length:var(--hud-xs)] text-slate-500">
                 {entry.custo}
               </span>
             </div>
             {entry.teste && (
-              <p className="text-[0.95vmin] leading-snug text-slate-500">Teste: {entry.teste}</p>
+              <p className="text-[length:var(--hud-sm)] leading-snug text-slate-500">Teste: {entry.teste}</p>
             )}
             {!compact && (
-              <p className="text-[0.95vmin] leading-snug text-slate-400">{entry.efeito}</p>
+              <p className="text-[length:var(--hud-sm)] leading-snug text-slate-400">{entry.efeito}</p>
             )}
             {usable ? (
               <button
@@ -58,16 +58,21 @@ export function HudManeuverList({
                   event.currentTarget.blur();
                   onUsed?.();
                 }}
-                className="mt-1 rounded border border-emerald-500/50 bg-emerald-500/10 px-1.5 py-0.5 text-[0.85vmin] font-bold text-emerald-300 hover:bg-emerald-500/20"
+                className="mt-1 rounded border border-emerald-500/50 bg-emerald-500/10 px-1.5 py-0.5 text-[length:var(--hud-xs)] font-bold text-emerald-300 hover:bg-emerald-500/20"
               >
                 Usar
               </button>
             ) : (
-              <p className="mt-1 text-[0.85vmin] font-semibold uppercase text-slate-600">
+              <p className="mt-1 text-[length:var(--hud-xs)] font-semibold uppercase text-slate-600">
                 {state?.phase !== 'PLAYER_TURN'
                   ? 'Só no seu turno'
-                  : cost !== null && (state?.player.pa ?? 0) < cost
-                    ? 'PA insuficiente'
+                  : cost !== null &&
+                      (entry.categoria === 'Descanso'
+                        ? (state?.player.pd ?? 0) < cost
+                        : (state?.player.pa ?? 0) < cost)
+                    ? entry.categoria === 'Descanso'
+                      ? 'PD insuficiente'
+                      : 'PA insuficiente'
                     : entry.implementada
                       ? 'Disponível no prompt de reação'
                       : 'Possibilidade — regra não implementada'}

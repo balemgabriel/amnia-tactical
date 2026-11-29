@@ -117,6 +117,65 @@ export interface PlayerStats {
   classImmuneToDamage?: boolean;
   classHidden?: boolean;
   classEnemyDifficulty?: number;
+
+  // Efeitos das manobras e magias do Codex. Todos são temporários (turno/cena)
+  // e reconstruídos pelo motor; a ficha externa não os fornece.
+  /** Ações menores gratuitas restantes (2 por turno). */
+  minorActionsLeft?: number;
+  /** Ataque pesado: +dano base no próximo ataque corpo a corpo. */
+  heavyAttackDamage?: number;
+  /** Estender: +alcance em tiles; o dano correspondente é descontado no ataque. */
+  reachBonus?: number;
+  /** Redução de dano acumulada de modificadores (Estender/Varrer). */
+  nextAttackDamagePenalty?: number;
+  /** Mirar: +1d6 por uso no próximo ataque à distância (máx. 2). */
+  aimDice?: number;
+  /** Investida: +d6 no ataque e -d6 na defesa até o próximo turno. */
+  chargeAttackDice?: number;
+  chargeDefensePenalty?: number;
+  /** Varrer: próximo ataque atinge todos os alvos ao alcance. */
+  sweepActive?: boolean;
+  /** Ação preparada: executada como reação quando o gatilho acontecer. */
+  preparedManeuverId?: string | null;
+  preparedTrigger?: ReactionTrigger;
+  /** Escudo humano: inimigo agarrado que recebe o ataque no seu lugar. */
+  humanShieldEnemyId?: string | null;
+  /** Saltar: metros conquistados no teste; usado por modelagem vertical. */
+  jumpMeters?: number;
+  /** Pontos de Descanso (fora de combate); recarregados ao reiniciar a cena. */
+  pd?: number;
+  maxPd?: number;
+  /** Bônus persistentes de Descanso, válidos até o próximo descanso. */
+  restBonuses?: RestBonuses;
+  /** Resistências concedidas por runas (categoria → valor). */
+  runeResistance?: Record<string, number>;
+  /** Condições textuais aplicadas ao conjurador (Mácula incluída). */
+  conditions?: string[];
+  /** Re-rolagens gratuitas concedidas por Reforço. */
+  freeRerolls?: number;
+  /** Sucessos automáticos concedidos por Reforço no próximo teste. */
+  autoSuccesses?: number;
+  /** Arma/objeto temporário criado por magia. */
+  conjuredWeaponDamage?: number;
+  conjuredWeaponDice?: number;
+  /** Bônus persistente de dados por runa (FOR, DEFESA, MAGIA...). */
+  runeBonusDice?: Record<string, number>;
+  /** Dano persistente concedido por runas em ataques físicos. */
+  runeAttackDamage?: number;
+}
+
+/** Bônus de Descanso (PD); persistem entre cenas até um novo Descanso. */
+export interface RestBonuses {
+  skillBonus?: number;
+  physicalBonus?: number;
+  mentalDefenseBonus?: number;
+  occultAdvantage?: boolean;
+  weaponDamageBonus?: number;
+  weaponRollBonus?: number;
+  knowledgeDice?: number;
+  stressReduced?: boolean;
+  impetusHalfRecovered?: boolean;
+  cleanedConditions?: string[];
 }
 
 /**
@@ -135,6 +194,26 @@ export interface EnemyStats extends CombatEnemyState {
   numbedPA: number;     // Condição "Membros Adormecidos" da Runa de Gelo
   rd: number;           // RD visual legado; o pipeline usa innateArmor/resilience
   maneuverAttackPenalty?: number; // -d6 em ataques por Intimidar/Provocar
+  /** Expor/Restringir: dados extras de ataque contra este inimigo. */
+  exposedDice?: number;
+  /** Atingir tendões: PA extra para mover. */
+  slowedPA?: number;
+  /** Derrubar/Empurrar/Atropelar: alvo no chão. */
+  prone?: boolean;
+  /** MoS 2 em Empurrar: desequilibrado (-1d6 em ataques). */
+  staggered?: boolean;
+  /** Agarrar/Atropelar: deslocamento zero enquanto durar o agarrão. */
+  grappledBy?: string | null;
+  /** Restringir: -1d6 em ataques e +1d6 contra ele. */
+  restrained?: boolean;
+  /** Acalmar animal: MoS 4+ encanta; MoS 2+ apenas prejudica. */
+  charmed?: boolean;
+  /** Desarmar: o item cai e o ataque desarmado perde dados. */
+  disarmed?: boolean;
+  /** Condições textuais aplicadas por runas (Queimando, Medo etc.). */
+  conditions?: string[];
+  /** -d6 em testes de magia impostos por runas de Projeção. */
+  magicPenaltyDice?: number;
 }
 
 export interface DiceRollResult {
@@ -234,6 +313,10 @@ export interface GameCommands {
   useClassAbility: () => void;
   /** Executa uma manobra do Codex; o alvo pode vir do clique direito. */
   useManeuver: (maneuverId: string, targetEnemyId?: string) => void;
+  /** Ação menor gratuita (sacar/guardar/abrir porta); extras custam 1 PA. */
+  useMinorAction: (actionId: string) => void;
+  /** Ação de Descanso (fora de combate), paga em PD. */
+  useRestAction: (restId: string) => void;
   closeContextMenu: () => void;
   resetBattle: () => void;
   applyImportedCharacter: (loadout: ImportedCharacterLoadout) => void;

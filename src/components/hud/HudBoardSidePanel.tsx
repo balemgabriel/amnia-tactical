@@ -19,7 +19,7 @@ export function HudBoardSidePanel() {
   return (
     <aside
       aria-label="Grupo e contatos"
-      className={`absolute right-[1vmin] top-[1vmin] z-30 flex max-h-[calc(100%-24vmin)] flex-col overflow-hidden hud-glass transition-[width] duration-200 ${
+      className={`absolute right-[1vmin] top-[1vmin] z-30 flex max-h-[calc(100%-26vmin)] flex-col overflow-hidden hud-glass transition-[width] duration-200 ${
         expanded ? 'w-[min(18rem,20vw,calc(100%-2vmin))]' : 'w-[5vmin]'
       }`}
     >
@@ -37,19 +37,19 @@ export function HudBoardSidePanel() {
       >
         {expanded ? (
           <>
-            <span className="flex min-w-0 items-center gap-1.5 truncate text-[0.95vmin] font-bold uppercase tracking-wide text-slate-300">
+            <span className="flex min-w-0 items-center gap-1.5 truncate text-[length:var(--hud-sm)] font-bold uppercase tracking-wide text-slate-300">
               <span aria-hidden="true">👥</span>
               Grupo &amp; contatos
-              <span className="font-mono text-[0.85vmin] font-normal text-slate-500">
+              <span className="font-mono text-[length:var(--hud-xs)] font-normal text-slate-500">
                 {activeEnemies} ativo(s)
               </span>
             </span>
-            <span aria-hidden="true" className="text-[1.1vmin] text-slate-400">
+            <span aria-hidden="true" className="text-[length:var(--hud-sm)] text-slate-400">
               ▾
             </span>
           </>
         ) : (
-          <span aria-hidden="true" className="mx-auto text-[1.15vmin]">
+          <span aria-hidden="true" className="mx-auto text-[length:var(--hud-sm)]">
             👥
           </span>
         )}

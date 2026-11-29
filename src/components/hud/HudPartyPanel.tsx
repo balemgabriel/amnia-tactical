@@ -23,10 +23,10 @@ export function HudPartyPanel() {
       className="hud-panel p-3"
     >
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-[1.02vmin] font-bold uppercase tracking-wide text-slate-400">
+        <h2 className="text-[length:var(--hud-sm)] font-bold uppercase tracking-wide text-slate-400">
           Grupo
         </h2>
-        <span className="text-[0.95vmin] text-slate-600">
+        <span className="text-[length:var(--hud-sm)] text-slate-600">
           {members.length || 1}/{slotCount}
         </span>
       </div>
@@ -42,8 +42,8 @@ export function HudPartyPanel() {
               >
                 <div className="h-[4vmin] w-[4vmin] shrink-0 rounded-md border border-slate-800 bg-slate-900" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[1.1vmin] text-slate-600">Slot vazio</p>
-                  <p className="text-[0.95vmin] text-slate-700">Aguardando personagem</p>
+                  <p className="truncate text-[length:var(--hud-sm)] text-slate-600">Slot vazio</p>
+                  <p className="text-[length:var(--hud-sm)] text-slate-700">Aguardando personagem</p>
                 </div>
               </div>
             );
@@ -70,7 +70,7 @@ export function HudPartyPanel() {
               <div className="flex items-center gap-2">
                 {/* TODO(assets): trocar o initials por <Image src={member.portraitUrl} />. */}
                 <div
-                  className={`flex h-[4vmin] w-[4vmin] shrink-0 items-center justify-center rounded-md border text-[1.1vmin] font-bold ${
+                  className={`flex h-[4vmin] w-[4vmin] shrink-0 items-center justify-center rounded-md border text-[length:var(--hud-sm)] font-bold ${
                     member.isActive
                       ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
                       : 'border-slate-700 bg-slate-800 text-slate-400'
@@ -81,11 +81,11 @@ export function HudPartyPanel() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
-                    <p className="truncate text-[1.1vmin] font-semibold text-slate-200">
+                    <p className="truncate text-[length:var(--hud-sm)] font-semibold text-slate-200">
                       {member.name}
                     </p>
                     {member.isActive && (
-                      <span className="rounded bg-sky-500/20 px-1 py-0.5 text-[0.85vmin] font-bold uppercase text-sky-300">
+                      <span className="rounded bg-sky-500/20 px-1 py-0.5 text-[length:var(--hud-xs)] font-bold uppercase text-sky-300">
                         Ativo
                       </span>
                     )}
@@ -110,7 +110,7 @@ export function HudPartyPanel() {
                       details={['Condição ativa — ver detalhes no topo.']}
                       side="right"
                     >
-                      <span className="cursor-help rounded border border-amber-500/40 bg-amber-500/10 px-1 py-0.5 text-[0.85vmin] font-semibold text-amber-300">
+                      <span className="cursor-help rounded border border-amber-500/40 bg-amber-500/10 px-1 py-0.5 text-[length:var(--hud-xs)] font-semibold text-amber-300">
                         {condition}
                       </span>
                     </HudTooltip>
@@ -123,7 +123,7 @@ export function HudPartyPanel() {
       </div>
 
       {!commands?.selectPartyMember && (
-        <p className="mt-2 text-[0.95vmin] text-slate-600">
+        <p className="mt-2 text-[length:var(--hud-sm)] text-slate-600">
           {/* TODO(game): plugar troca de personagem quando houver party real. */}
           Troca rápida ainda não conectada ao combate.
         </p>

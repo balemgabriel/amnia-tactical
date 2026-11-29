@@ -187,7 +187,7 @@ export function HudActionBar({
         onPointerUp={endResize}
         onPointerCancel={cancelResize}
         onKeyDown={(event) => handleResizeKeyDown(event, side)}
-        className={`pointer-events-auto absolute top-1/2 z-10 flex h-[7vmin] w-[1.6vmin] -translate-y-1/2 touch-none cursor-ew-resize items-center justify-center rounded border bg-slate-950/80 text-[0.9vmin] text-slate-500 backdrop-blur-sm outline-none transition hover:border-amber-400/60 hover:text-amber-200 focus-visible:ring-2 focus-visible:ring-amber-300 ${
+        className={`pointer-events-auto absolute top-1/2 z-10 flex h-[7vmin] w-[1.6vmin] -translate-y-1/2 touch-none cursor-ew-resize items-center justify-center rounded border bg-slate-950/80 text-[length:var(--hud-xs)] text-slate-500 backdrop-blur-sm outline-none transition hover:border-amber-400/60 hover:text-amber-200 focus-visible:ring-2 focus-visible:ring-amber-300 ${
           isLeft ? '-left-[0.8vmin]' : '-right-[0.8vmin]'
         } ${resizing === side ? 'border-amber-400 text-amber-200' : 'border-slate-700/60'}`}
       >
@@ -272,7 +272,7 @@ export function HudActionBar({
                 <span
                   key={`item-${index}`}
                   aria-hidden="true"
-                  className="hud-slot-empty h-[4.4vmin] w-[4.4vmin]"
+                  className="hud-slot-empty h-[5.2vmin] w-[5.2vmin]"
                 />
               ))}
             </div>
@@ -282,7 +282,7 @@ export function HudActionBar({
             <HudActionsManobrasPanel />
           </div>
 
-          <p className="mt-[1vmin] hidden text-center text-[0.95vmin] leading-relaxed text-slate-500 md:block">
+          <p className="mt-[1vmin] hidden text-center text-[length:var(--hud-sm)] leading-relaxed text-slate-500 md:block">
             1-2 ações • 3 habilidade da classe • 4+ runas/magias • Q supressão • Enter encerra turno
           </p>
 

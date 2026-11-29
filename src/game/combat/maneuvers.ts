@@ -1,11 +1,11 @@
 import type { ActionMode } from '@/types/game';
 
 /**
- * Efeitos das manobras que o Tactical já sabe resolver.
+ * Efeitos executáveis das manobras publicadas no Codex.
  *
- * As descrições completas continuam em `data/actionsManobras.ts`; aqui ficam
- * apenas as regras executáveis. Manobras sem entry neste mapa são referência
- * do Codex e não ganham botão "Usar" na UI.
+ * As descrições completas ficam em `data/actionsManobras.ts`; aqui estão apenas
+ * as regras que o motor resolve. `test` representa o teste oposto/simples que
+ * antecede a aplicação dos efeitos (MoS mínimo inclusivo).
  */
 export type ManeuverEffect =
   | { kind: 'setActionMode'; mode: ActionMode }
@@ -16,7 +16,41 @@ export type ManeuverEffect =
   | { kind: 'hidden'; difficultyBonus: number }
   | { kind: 'revealSecret' }
   | { kind: 'mark'; attackDice: number; damage: number }
-  | { kind: 'enemyAttackPenalty'; amount: number };
+  | { kind: 'enemyAttackPenalty'; amount: number }
+  | { kind: 'expose'; amount: number }
+  | { kind: 'slowPA'; amount: number }
+  | { kind: 'prone' }
+  | { kind: 'stagger' }
+  | { kind: 'heavyDamage'; amount: number }
+  | { kind: 'reach'; tiles: number; damagePenalty: number }
+  | { kind: 'aim'; amount: number }
+  | { kind: 'charge' }
+  | { kind: 'sweep' }
+  | { kind: 'grapple' }
+  | { kind: 'escape' }
+  | { kind: 'restrain' }
+  | { kind: 'charm' }
+  | { kind: 'disarm' }
+  | { kind: 'push' }
+  | { kind: 'throw' }
+  | { kind: 'collide' }
+  | { kind: 'trample' }
+  | { kind: 'medicine' }
+  | { kind: 'investigate' }
+  | { kind: 'jump' }
+  | { kind: 'prepare' }
+  | { kind: 'minorAction' }
+  | { kind: 'humanShield' }
+  | { kind: 'ifMos'; minMos: number; effects: ManeuverEffect[] };
+
+export interface ManeuverTest {
+  label: string;
+  /** Pool usado no teste; `fixed` usa `fixedDice`. */
+  dice: 'physical' | 'magic' | 'fixed';
+  fixedDice?: number;
+  /** `enemy` usa a dificuldade do alvo; número usa DC fixa do Codex. */
+  difficulty: 'enemy' | number;
+}
 
 export interface ManeuverRule {
   id: string;
@@ -24,6 +58,8 @@ export interface ManeuverRule {
   paCost: number;
   /** Exige uma criatura apontada (botão direito) ou a criatura mais próxima. */
   needsEnemy?: boolean;
+  /** Quando presente, os efeitos só são aplicados se o teste passar. */
+  test?: ManeuverTest;
   effects: ManeuverEffect[];
 }
 
@@ -98,6 +134,170 @@ const RULES: ManeuverRule[] = [
       { kind: 'enemyAttackPenalty', amount: 1 },
       { kind: 'defenseDice', amount: 1 },
     ],
+  },
+
+  // Ações e interação/perícias.
+  {
+    id: 'acoes-menores',
+    paCost: 0,
+    effects: [{ kind: 'minorAction' }],
+  },
+  {
+    id: 'acalmar-animal',
+    paCost: 1,
+    needsEnemy: true,
+    test: { label: 'Acalmar animal', dice: 'magic', difficulty: 'enemy' },
+    effects: [
+      { kind: 'ifMos', minMos: 2, effects: [{ kind: 'stagger' }] },
+      { kind: 'ifMos', minMos: 4, effects: [{ kind: 'charm' }] },
+    ],
+  },
+  {
+    id: 'investigar',
+    paCost: 1,
+    test: { label: 'Investigar', dice: 'magic', difficulty: 3 },
+    effects: [{ kind: 'investigate' }],
+  },
+  {
+    id: 'medicina',
+    paCost: 1,
+    test: { label: 'Medicina', dice: 'magic', difficulty: 2 },
+    effects: [{ kind: 'medicine' }],
+  },
+  {
+    id: 'saltar',
+    paCost: 1,
+    test: { label: 'Saltar', dice: 'physical', difficulty: 4 },
+    effects: [{ kind: 'jump' }],
+  },
+  {
+    id: 'preparar-acao',
+    paCost: 1,
+    effects: [{ kind: 'prepare' }],
+  },
+
+  // Ofensivas.
+  {
+    id: 'desarmar',
+    paCost: 1,
+    needsEnemy: true,
+    test: { label: 'Desarmar', dice: 'physical', difficulty: 'enemy' },
+    effects: [{ kind: 'disarm' }],
+  },
+  {
+    id: 'agarrar',
+    paCost: 1,
+    needsEnemy: true,
+    test: { label: 'Agarrar', dice: 'physical', difficulty: 'enemy' },
+    effects: [{ kind: 'grapple' }],
+  },
+  {
+    id: 'escapar',
+    paCost: 1,
+    needsEnemy: true,
+    test: { label: 'Escapar', dice: 'physical', difficulty: 'enemy' },
+    effects: [{ kind: 'escape' }],
+  },
+  {
+    id: 'empurrar',
+    paCost: 1,
+    needsEnemy: true,
+    test: { label: 'Empurrar', dice: 'physical', difficulty: 'enemy' },
+    effects: [
+      { kind: 'push' },
+      { kind: 'ifMos', minMos: 2, effects: [{ kind: 'stagger' }] },
+      { kind: 'ifMos', minMos: 4, effects: [{ kind: 'prone' }] },
+    ],
+  },
+  {
+    id: 'investida',
+    paCost: 1,
+    needsEnemy: true,
+    test: { label: 'Investida', dice: 'physical', difficulty: 'enemy' },
+    effects: [{ kind: 'charge' }],
+  },
+  {
+    id: 'atropelar',
+    paCost: 1,
+    needsEnemy: true,
+    test: { label: 'Atropelar', dice: 'physical', difficulty: 'enemy' },
+    effects: [{ kind: 'trample' }],
+  },
+
+  // Modificadores de ataque.
+  {
+    id: 'ataque-pesado',
+    paCost: 1,
+    effects: [{ kind: 'heavyDamage', amount: 1 }],
+  },
+  {
+    id: 'estender',
+    paCost: 1,
+    effects: [{ kind: 'reach', tiles: 1, damagePenalty: 1 }],
+  },
+  {
+    id: 'varrer',
+    paCost: 1,
+    effects: [{ kind: 'sweep' }],
+  },
+  {
+    id: 'mirar',
+    paCost: 1,
+    effects: [{ kind: 'aim', amount: 1 }],
+  },
+
+  // Manobras de save (aplicadas quando o ataque acerta).
+  {
+    id: 'expor',
+    paCost: 1,
+    needsEnemy: true,
+    effects: [{ kind: 'expose', amount: 1 }],
+  },
+  {
+    id: 'atingir-tendoes',
+    paCost: 1,
+    needsEnemy: true,
+    effects: [{ kind: 'slowPA', amount: 1 }],
+  },
+  {
+    id: 'impedir',
+    paCost: 1,
+    needsEnemy: true,
+    effects: [{ kind: 'enemyAttackPenalty', amount: 1 }],
+  },
+  {
+    id: 'derrubar',
+    paCost: 1,
+    needsEnemy: true,
+    effects: [{ kind: 'prone' }],
+  },
+
+  // Agarrão.
+  {
+    id: 'escudo-humano',
+    paCost: 2,
+    needsEnemy: true,
+    effects: [{ kind: 'humanShield' }],
+  },
+  {
+    id: 'restringir',
+    paCost: 2,
+    needsEnemy: true,
+    effects: [{ kind: 'restrain' }],
+  },
+  {
+    id: 'colidir',
+    paCost: 1,
+    needsEnemy: true,
+    test: { label: 'Colidir', dice: 'physical', difficulty: 'enemy' },
+    effects: [{ kind: 'collide' }],
+  },
+  {
+    id: 'arremessar',
+    paCost: 1,
+    needsEnemy: true,
+    test: { label: 'Arremessar', dice: 'physical', difficulty: 'enemy' },
+    effects: [{ kind: 'throw' }],
   },
 ];
 

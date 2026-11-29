@@ -33,10 +33,10 @@ export function HudPaTracker({
     // senão os slots ao lado “pulam” quando o texto muda.
     <div className="flex w-[min(20rem,30vmin)] max-w-full shrink-0 flex-col items-center gap-[0.5vmin]">
       <div className="flex items-baseline justify-center gap-[1.2vmin]">
-        <span className="text-[1.02vmin] font-bold uppercase tracking-wide text-slate-400">
+        <span className="text-[length:var(--hud-sm)] font-bold uppercase tracking-wide text-slate-400">
           Pontos de Ação
         </span>
-        <span className="font-mono text-[1.25vmin] font-bold text-emerald-300">
+        <span className="font-mono text-[length:var(--hud-md)] font-bold text-emerald-300">
           {pa}/{maxPa}
         </span>
       </div>
@@ -69,7 +69,7 @@ export function HudPaTracker({
       </div>
 
       <p
-        className="h-[1.4vmin] w-full truncate text-center text-[0.95vmin] text-slate-500"
+        className="h-[2.2vmin] w-full truncate text-center text-[length:var(--hud-sm)] text-slate-500"
         title={previewText}
         aria-live="polite"
       >

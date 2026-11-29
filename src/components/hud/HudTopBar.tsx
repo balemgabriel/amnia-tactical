@@ -51,14 +51,14 @@ export function HudTopBar() {
     >
       <div className="flex items-start gap-[1vmin]">
         {/* TODO(assets): retrato/emblema do personagem ativo. */}
-        <div className="hud-portrait flex h-[4.5vmin] w-[4.5vmin] shrink-0 items-center justify-center text-[1.5vmin] text-sky-300">
+        <div className="hud-portrait flex h-[4.5vmin] w-[4.5vmin] shrink-0 items-center justify-center text-[length:var(--hud-icon-sm)] text-sky-300">
           ⚔
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-[1.25vmin] text-slate-50">
+          <p className="truncate font-display text-[length:var(--hud-md)] text-slate-50">
             {player?.name ?? 'Carregando personagem…'}
           </p>
-          <p className="truncate text-[0.95vmin] text-slate-500">
+          <p className="truncate text-[length:var(--hud-sm)] text-slate-500">
             {activeInitiative
               ? `${activeInitiative.card.label} · ${activeInitiative.actor.label}`
               : 'Iniciativa: aguardando cartas'}
@@ -68,11 +68,11 @@ export function HudTopBar() {
 
       <div className="mt-[1vmin] flex flex-wrap items-center gap-[0.7vmin]">
         <span
-          className={`rounded-[3px] px-[1vmin] py-[0.3vmin] text-[0.95vmin] font-bold ring-1 ${PHASE_CLASSES[phase]}`}
+          className={`rounded-[3px] px-[1vmin] py-[0.3vmin] text-[length:var(--hud-sm)] font-bold ring-1 ${PHASE_CLASSES[phase]}`}
         >
           {PHASE_LABELS[phase]}
         </span>
-        <span className="rounded-full bg-slate-800 px-[1vmin] py-[0.3vmin] text-[0.95vmin] font-semibold text-slate-300">
+        <span className="rounded-full bg-slate-800 px-[1vmin] py-[0.3vmin] text-[length:var(--hud-sm)] font-semibold text-slate-300">
           Turno {state?.turnNumber ?? 1}
         </span>
         <HudTooltip
@@ -85,10 +85,10 @@ export function HudTopBar() {
         >
           <span
             tabIndex={0}
-            className="flex cursor-help items-center gap-[0.5vmin] rounded-full bg-slate-800 px-[1vmin] py-[0.3vmin] font-mono text-[0.95vmin] text-rose-300 outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+            className="flex cursor-help items-center gap-[0.5vmin] rounded-full bg-slate-800 px-[1vmin] py-[0.3vmin] font-mono text-[length:var(--hud-sm)] text-rose-300 outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
             aria-label={`Relógio de Catástrofe: ${clock} de ${clockMax}`}
           >
-            <span className="text-[0.85vmin] uppercase text-slate-400">Relógio</span>
+            <span className="text-[length:var(--hud-xs)] uppercase text-slate-400">Relógio</span>
             {clock}/{clockMax}
           </span>
         </HudTooltip>
@@ -142,7 +142,7 @@ export function HudTopBar() {
             >
               <span
                 tabIndex={0}
-                className={`cursor-help rounded border px-[0.7vmin] py-[0.3vmin] text-[0.95vmin] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${CONDITION_CLASSES[condition.tone]}`}
+                className={`cursor-help rounded border px-[0.7vmin] py-[0.3vmin] text-[length:var(--hud-sm)] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${CONDITION_CLASSES[condition.tone]}`}
               >
                 {condition.label}
               </span>

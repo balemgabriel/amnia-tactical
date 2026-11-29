@@ -83,6 +83,8 @@ export function PhaserGame({
         useClassAbility: () => tacticalScene.useClassAbility(),
         useManeuver: (maneuverId, targetEnemyId) =>
           tacticalScene.useManeuver(maneuverId, targetEnemyId),
+        useMinorAction: (actionId) => tacticalScene.useMinorAction(actionId),
+        useRestAction: (restId) => tacticalScene.useRestAction(restId),
         closeContextMenu: () => tacticalScene.closeContextMenu(),
         resetBattle: () => tacticalScene.resetBattle(),
         applyImportedCharacter: (loadout) =>

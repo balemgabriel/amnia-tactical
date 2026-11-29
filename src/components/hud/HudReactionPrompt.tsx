@@ -40,25 +40,25 @@ export function HudReactionPrompt() {
       <div className="w-full max-w-md space-y-3 hud-panel hud-panel-alert p-4">
         <div>
           <div className="flex items-center justify-between gap-2">
-            <h2 id="reaction-title" className="text-[1.25vmin] font-bold text-amber-300">
+            <h2 id="reaction-title" className="text-[length:var(--hud-md)] font-bold text-amber-300">
               {TRIGGER_TITLES[pendingReaction.trigger]}
             </h2>
-            <span className="rounded border border-amber-400/40 bg-amber-400/10 px-1.5 py-0.5 text-[0.85vmin] font-bold uppercase tracking-wide text-amber-200">
+            <span className="rounded border border-amber-400/40 bg-amber-400/10 px-1.5 py-0.5 text-[length:var(--hud-xs)] font-bold uppercase tracking-wide text-amber-200">
               1 reação grátis
             </span>
           </div>
-          <p className="mt-1 text-[1.1vmin] text-slate-300">
+          <p className="mt-1 text-[length:var(--hud-sm)] text-slate-300">
             {TRIGGER_DESCRIPTIONS[pendingReaction.trigger]}
           </p>
           {pendingReaction.attackerRoll && (
-            <p className="mt-1 font-mono text-[1.02vmin] text-slate-500">
+            <p className="mt-1 font-mono text-[length:var(--hud-sm)] text-slate-500">
               {pendingReaction.attackerName}: [{pendingReaction.attackerRoll.rolls.join(', ')}] →{' '}
               {pendingReaction.attackerRoll.successes} sucessos • {pendingReaction.potentialDamage}{' '}
               dano potencial
             </p>
           )}
           {pendingReaction.trigger === 'ENEMY_MOVE' && (
-            <p className="mt-1 text-[1.1vmin] text-slate-400">
+            <p className="mt-1 text-[length:var(--hud-sm)] text-slate-400">
               {pendingReaction.attackerName} está se reposicionando.
             </p>
           )}
@@ -71,7 +71,7 @@ export function HudReactionPrompt() {
               type="button"
               disabled={!option.enabled}
               onClick={() => commands?.resolveReaction(option.type)}
-              className={`w-full rounded px-2.5 py-1.5 text-left text-[1.1vmin] transition ${
+              className={`w-full rounded px-2.5 py-1.5 text-left text-[length:var(--hud-sm)] transition ${
                 option.enabled
                   ? 'border border-amber-500/50 bg-amber-500/10 text-amber-100 hover:bg-amber-500/20'
                   : 'cursor-not-allowed border border-slate-800 bg-slate-950/60 opacity-60'
@@ -80,12 +80,12 @@ export function HudReactionPrompt() {
               <span className="flex items-baseline justify-between gap-2">
                 <span className="font-semibold">{option.label}</span>
                 {!option.enabled && option.reason && (
-                  <span className="shrink-0 text-[0.85vmin] uppercase tracking-wide text-slate-500">
+                  <span className="shrink-0 text-[length:var(--hud-xs)] uppercase tracking-wide text-slate-500">
                     {option.reason}
                   </span>
                 )}
               </span>
-              <span className="mt-0.5 block text-[0.95vmin] leading-snug text-slate-400">
+              <span className="mt-0.5 block text-[length:var(--hud-sm)] leading-snug text-slate-400">
                 {option.detail}
               </span>
             </button>
@@ -95,7 +95,7 @@ export function HudReactionPrompt() {
         <button
           type="button"
           onClick={() => commands?.resolveReaction('NONE')}
-          className="w-full rounded bg-slate-800 px-3 py-1.5 text-[1.1vmin] text-slate-300 hover:bg-slate-700"
+          className="w-full rounded bg-slate-800 px-3 py-1.5 text-[length:var(--hud-sm)] text-slate-300 hover:bg-slate-700"
         >
           Não reagir (guarda a reação para o próximo ataque)
         </button>

@@ -105,7 +105,7 @@ export function HudRoot({ children }: HudRootProps) {
         {children}
 
         {/* Status do personagem como coluna lateral esquerda da área jogável. */}
-        <div className="pointer-events-none absolute bottom-[24vmin] left-[1vmin] top-[1vmin] z-30 w-[min(15rem,20vw,calc(100%-2vmin))] overflow-y-auto">
+        <div className="pointer-events-none absolute bottom-[26vmin] left-[1vmin] top-[1vmin] z-30 w-[min(15rem,20vw,calc(100%-2vmin))] overflow-y-auto">
           <div className="pointer-events-auto">
             <HudTopBar />
           </div>
@@ -125,7 +125,7 @@ export function HudRoot({ children }: HudRootProps) {
           <button
             type="button"
             onClick={() => commands?.resetBattle()}
-            className="hud-seal pointer-events-auto absolute bottom-[26vmin] left-1/2 z-40 -translate-x-1/2 px-[1.2vmin] py-[0.6vmin] text-[1.25vmin] hover:brightness-110"
+            className="hud-seal pointer-events-auto absolute bottom-[28vmin] left-1/2 z-40 -translate-x-1/2 px-[1.2vmin] py-[0.6vmin] text-[length:var(--hud-md)] hover:brightness-110"
           >
             Reiniciar combate
           </button>

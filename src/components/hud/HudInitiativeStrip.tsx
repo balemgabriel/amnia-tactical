@@ -40,14 +40,14 @@ export function HudInitiativeStrip() {
 
   return (
     <div className="absolute left-1/2 top-[1vmin] z-20 -translate-x-1/2 hud-glass hud-glass-light px-[1vmin] py-[0.7vmin]">
-      <div className="mb-[0.5vmin] text-center text-[0.85vmin] font-bold uppercase tracking-[0.2em] text-slate-500">
+      <div className="mb-[0.5vmin] text-center text-[length:var(--hud-xs)] font-bold uppercase tracking-[0.2em] text-slate-500">
         Iniciativa
       </div>
       <div className="flex items-end gap-[0.7vmin]">
         {entries.map((entry, index) => {
           const active = entry.id === activeId;
           // Tamanhos em vmin mantêm a mesma dimensão física qualquer que seja o zoom.
-          const tileSize = active ? '3.2vmin' : '2.6vmin';
+          const tileSize = active ? '4vmin' : '3.4vmin';
           const iconSize = active ? '1.6vmin' : '1.3vmin';
 
           return (
@@ -78,7 +78,7 @@ export function HudInitiativeStrip() {
                   {entry.actor.icon ?? '◆'}
                 </span>
                 <span
-                  className={`rounded px-[0.5vmin] font-mono text-[0.85vmin] font-bold leading-tight ${
+                  className={`rounded px-[0.5vmin] font-mono text-[length:var(--hud-xs)] font-bold leading-tight ${
                     active
                       ? 'bg-amber-300 text-slate-950'
                       : 'bg-slate-900/70 text-slate-500'
@@ -87,7 +87,7 @@ export function HudInitiativeStrip() {
                   {entry.card.label}
                 </span>
                 {entry.card.joker && (
-                  <span className="absolute -right-[0.5vmin] -top-[0.5vmin] rounded-full bg-fuchsia-500 px-[0.5vmin] text-[0.75vmin] font-bold text-white">
+                  <span className="absolute -right-[0.5vmin] -top-[0.5vmin] rounded-full bg-fuchsia-500 px-[0.5vmin] text-[length:var(--hud-2xs)] font-bold text-white">
                     +1d6
                   </span>
                 )}

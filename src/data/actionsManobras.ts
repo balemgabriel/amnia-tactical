@@ -102,13 +102,13 @@ export const ACOES_MANOBRAS: AcaoManobra[] = [
   },
 
   // Ações do Codex.
-  codex(
+  { ...codex(
     'acoes-menores',
     'Ações menores',
     'Ações',
     '2 grátis / turno',
     'Sacar, guardar item, abrir porta. Ações extras custam 1 PA.',
-  ),
+  ), implementada: true },
   {
     ...codex(
       'movimento-codex',
@@ -197,51 +197,51 @@ export const ACOES_MANOBRAS: AcaoManobra[] = [
     ...codex('analisar-criatura', 'Analisar criatura', 'Interação e perícias', '1 PA', 'Cada sucesso revela uma informação: defesa, habilidade ou atributo.', 'Natureza/Ocultismo/Religião, DC 4'),
     implementada: true,
   },
-  codex('acalmar-animal', 'Acalmar animal', 'Interação e perícias', '1 PA', 'MoS 2+ prejudica; MoS 4+ encanta.', 'Animais + CAR vs. INT + VON'),
-  codex('investigar', 'Investigar', 'Interação e perícias', '1 PA', 'Encontra compartimentos, mecanismos ou objetos escondidos.', 'Investigação + INT, DC 3-5'),
-  codex('medicina', 'Medicina', 'Interação e perícias', '1 PA', 'Cura temporária, estabiliza sangramento ou ferimento grave.', 'Medicina + INT'),
-  codex('saltar', 'Saltar', 'Interação e perícias', '1 PA', 'Cada sucesso acima de 4 adiciona 1 metro ao salto.', 'FOR + Atletismo'),
-  codex('preparar-acao', 'Preparar ação', 'Interação e perícias', '1 PA', 'Gasta o PA agora e executa a ação como reação quando o gatilho ocorrer.'),
+  { ...codex('acalmar-animal', 'Acalmar animal', 'Interação e perícias', '1 PA', 'MoS 2+ prejudica; MoS 4+ encanta.', 'Animais + CAR vs. INT + VON'), implementada: true },
+  { ...codex('investigar', 'Investigar', 'Interação e perícias', '1 PA', 'Encontra compartimentos, mecanismos ou objetos escondidos.', 'Investigação + INT, DC 3-5'), implementada: true },
+  { ...codex('medicina', 'Medicina', 'Interação e perícias', '1 PA', 'Cura temporária, estabiliza sangramento ou ferimento grave.', 'Medicina + INT'), implementada: true },
+  { ...codex('saltar', 'Saltar', 'Interação e perícias', '1 PA', 'Cada sucesso acima de 4 adiciona 1 metro ao salto.', 'FOR + Atletismo'), implementada: true },
+  { ...codex('preparar-acao', 'Preparar ação', 'Interação e perícias', '1 PA', 'Gasta o PA agora e executa a ação como reação quando o gatilho ocorrer.'), implementada: true },
 
   // Manobras ofensivas.
-  codex('desarmar', 'Desarmar', 'Ofensivas', '1 PA + ataque', 'O item cai; ajustes de tamanho e número de mãos modificam o teste.', 'Atletismo/Briga vs. Atletismo/Briga/Subterfúgio'),
-  codex('agarrar', 'Agarrar', 'Ofensivas', '1 PA', 'Alvo fica agarrado e com deslocamento zero.', 'Briga + FOR vs. ataque do alvo'),
-  codex('escapar', 'Escapar', 'Ofensivas', '1 PA', 'Tenta romper o agarrão.', 'Briga + FOR vs. agarrador'),
-  codex('empurrar', 'Empurrar', 'Ofensivas', '1 PA + ataque', 'MoS 2+ desequilibra; MoS 4+ derruba.', 'FOR + Atletismo vs. ataque do alvo'),
-  codex('investida', 'Investida', 'Ofensivas', '1 PA + ataque', 'Requer 2 espaços/3m de movimento: +1d6 no ataque e -1d6 na defesa.'),
-  codex('atropelar', 'Atropelar', 'Ofensivas', '1 PA + ataque', 'Tenta agarrar e derrubar no mesmo teste.', 'FOR + Atletismo vs. ataque do alvo'),
+  { ...codex('desarmar', 'Desarmar', 'Ofensivas', '1 PA + ataque', 'O item cai; ajustes de tamanho e número de mãos modificam o teste.', 'Atletismo/Briga vs. Atletismo/Briga/Subterfúgio'), implementada: true },
+  { ...codex('agarrar', 'Agarrar', 'Ofensivas', '1 PA', 'Alvo fica agarrado e com deslocamento zero.', 'Briga + FOR vs. ataque do alvo'), implementada: true },
+  { ...codex('escapar', 'Escapar', 'Ofensivas', '1 PA', 'Tenta romper o agarrão.', 'Briga + FOR vs. agarrador'), implementada: true },
+  { ...codex('empurrar', 'Empurrar', 'Ofensivas', '1 PA + ataque', 'MoS 2+ desequilibra; MoS 4+ derruba.', 'FOR + Atletismo vs. ataque do alvo'), implementada: true },
+  { ...codex('investida', 'Investida', 'Ofensivas', '1 PA + ataque', 'Requer 2 espaços/3m de movimento: +1d6 no ataque e -1d6 na defesa.'), implementada: true },
+  { ...codex('atropelar', 'Atropelar', 'Ofensivas', '1 PA + ataque', 'Tenta agarrar e derrubar no mesmo teste.', 'FOR + Atletismo vs. ataque do alvo'), implementada: true },
 
   // Modificadores (acumuláveis, 1 PA cada).
-  codex('ataque-pesado', 'Ataque pesado', 'Modificadores de ataque', '1 PA', '+1 de dano base.'),
-  codex('estender', 'Estender', 'Modificadores de ataque', '1 PA', 'Mais alcance sem sofrer oportunidade; -1 de dano.'),
-  codex('varrer', 'Varrer', 'Modificadores de ataque', '1 PA', 'Atinge vários alvos; -1 de dano por alvo extra.'),
-  codex('mirar', 'Mirar', 'Modificadores de ataque', '1 PA', '+1d6 no próximo ataque à distância (máximo 2 usos).'),
+  { ...codex('ataque-pesado', 'Ataque pesado', 'Modificadores de ataque', '1 PA', '+1 de dano base.'), implementada: true },
+  { ...codex('estender', 'Estender', 'Modificadores de ataque', '1 PA', 'Mais alcance sem sofrer oportunidade; -1 de dano.'), implementada: true },
+  { ...codex('varrer', 'Varrer', 'Modificadores de ataque', '1 PA', 'Atinge vários alvos; -1 de dano por alvo extra.'), implementada: true },
+  { ...codex('mirar', 'Mirar', 'Modificadores de ataque', '1 PA', '+1d6 no próximo ataque à distância (máximo 2 usos).'), implementada: true },
 
   // Manobras de save (quando o ataque acerta).
-  codex('expor', 'Expor', 'Manobras de save', '1 PA', 'Alvo recebe +1d6 em ataques contra ele até seu próximo turno.'),
-  codex('atingir-tendoes', 'Atingir tendões', 'Manobras de save', '1 PA', 'Alvo fica lento: mover custa +1 PA.'),
-  codex('impedir', 'Impedir', 'Manobras de save', '1 PA', 'Alvo fica impedido (-1d6 em ataques).'),
-  codex('derrubar', 'Derrubar', 'Manobras de save', '1 PA', 'Alvo cai e fica prostrado.'),
+  { ...codex('expor', 'Expor', 'Manobras de save', '1 PA', 'Alvo recebe +1d6 em ataques contra ele até seu próximo turno.'), implementada: true },
+  { ...codex('atingir-tendoes', 'Atingir tendões', 'Manobras de save', '1 PA', 'Alvo fica lento: mover custa +1 PA.'), implementada: true },
+  { ...codex('impedir', 'Impedir', 'Manobras de save', '1 PA', 'Alvo fica impedido (-1d6 em ataques).'), implementada: true },
+  { ...codex('derrubar', 'Derrubar', 'Manobras de save', '1 PA', 'Alvo cai e fica prostrado.'), implementada: true },
 
   // Agarrão (exige estar agarrando).
-  codex('escudo-humano', 'Escudo humano', 'Agarrão', '2 PA + reação', 'O alvo agarrado recebe o ataque no seu lugar.'),
-  codex('restringir', 'Restringir', 'Agarrão', '2 PA', 'Alvo sofre -1d6 em ataques e ataques contra ele ganham +1d6.'),
-  codex('colidir', 'Colidir', 'Agarrão', '1 PA', 'Dano = FOR + 2, ignorando RD.', 'FOR + Atletismo vs. ataque do alvo'),
-  codex('arremessar', 'Arremessar', 'Agarrão', '1 PA', 'Joga o alvo longe conforme a diferença de sucessos.', 'FOR + Atletismo vs. ataque do alvo'),
+  { ...codex('escudo-humano', 'Escudo humano', 'Agarrão', '2 PA + reação', 'O alvo agarrado recebe o ataque no seu lugar.'), implementada: true },
+  { ...codex('restringir', 'Restringir', 'Agarrão', '2 PA', 'Alvo sofre -1d6 em ataques e ataques contra ele ganham +1d6.'), implementada: true },
+  { ...codex('colidir', 'Colidir', 'Agarrão', '1 PA', 'Dano = FOR + 2, ignorando RD.', 'FOR + Atletismo vs. ataque do alvo'), implementada: true },
+  { ...codex('arremessar', 'Arremessar', 'Agarrão', '1 PA', 'Joga o alvo longe conforme a diferença de sucessos.', 'FOR + Atletismo vs. ataque do alvo'), implementada: true },
 
   // Descanso (fora de combate; PD em vez de PA).
-  codex('descanso-estudar', 'Estudar', 'Descanso', '1 PD', '+1 em uma perícia até o próximo descanso.'),
-  codex('descanso-aquecimento', 'Aquecimento', 'Descanso', '1 PD', '+1 em testes físicos.'),
-  codex('descanso-descansar', 'Descansar', 'Descanso', '1 PD', 'Recupera 6 PV.'),
-  codex('descanso-meditacao', 'Meditação', 'Descanso', '1 PD', '+5 na defesa mental até o próximo descanso.'),
-  codex('descanso-ritual', 'Preparar ritual', 'Descanso', '1 PD', 'Vantagem em um tipo de ocultismo ou religião.'),
-  codex('descanso-curar', 'Curar ferimentos', 'Descanso', '2 PD', 'Teste de Medicina + INT, DC 2: cura 4 PV + 2 por sucesso extra.'),
-  codex('descanso-afiar', 'Afiar arma', 'Descanso', '2 PD', '+1 de dano base da arma corpo a corpo.'),
-  codex('descanso-limpar', 'Limpar arma', 'Descanso', '2 PD', '+2 na rolagem da arma.'),
-  codex('descanso-refeicao', 'Preparar refeição', 'Descanso', '2 PD', 'Reduz estresse e dá vantagem física por uma cena.'),
-  codex('descanso-bebida', 'Preparar bebida', 'Descanso', '2 PD', 'Recupera metade do Ímpeto.'),
-  codex('descanso-pesquisa', 'Pesquisa', 'Descanso', '2 PD', '+2 dados em testes de um conhecimento.'),
-  codex('descanso-meditacao-limpa', 'Meditação (limpar)', 'Descanso', '2 PD', 'Remove uma condição mental ou Mácula Arcana.'),
+  { ...codex('descanso-estudar', 'Estudar', 'Descanso', '1 PD', '+1 em uma perícia até o próximo descanso.'), implementada: true },
+  { ...codex('descanso-aquecimento', 'Aquecimento', 'Descanso', '1 PD', '+1 em testes físicos.'), implementada: true },
+  { ...codex('descanso-descansar', 'Descansar', 'Descanso', '1 PD', 'Recupera 6 PV.'), implementada: true },
+  { ...codex('descanso-meditacao', 'Meditação', 'Descanso', '1 PD', '+5 na defesa mental até o próximo descanso.'), implementada: true },
+  { ...codex('descanso-ritual', 'Preparar ritual', 'Descanso', '1 PD', 'Vantagem em um tipo de ocultismo ou religião.'), implementada: true },
+  { ...codex('descanso-curar', 'Curar ferimentos', 'Descanso', '2 PD', 'Teste de Medicina + INT, DC 2: cura 4 PV + 2 por sucesso extra.'), implementada: true },
+  { ...codex('descanso-afiar', 'Afiar arma', 'Descanso', '2 PD', '+1 de dano base da arma corpo a corpo.'), implementada: true },
+  { ...codex('descanso-limpar', 'Limpar arma', 'Descanso', '2 PD', '+2 na rolagem da arma.'), implementada: true },
+  { ...codex('descanso-refeicao', 'Preparar refeição', 'Descanso', '2 PD', 'Reduz estresse e dá vantagem física por uma cena.'), implementada: true },
+  { ...codex('descanso-bebida', 'Preparar bebida', 'Descanso', '2 PD', 'Recupera metade do Ímpeto.'), implementada: true },
+  { ...codex('descanso-pesquisa', 'Pesquisa', 'Descanso', '2 PD', '+2 dados em testes de um conhecimento.'), implementada: true },
+  { ...codex('descanso-meditacao-limpa', 'Meditação (limpar)', 'Descanso', '2 PD', 'Remove uma condição mental ou Mácula Arcana.'), implementada: true },
 ];
 
 export const ACOES_CATEGORIAS: AcaoCategoria[] = [

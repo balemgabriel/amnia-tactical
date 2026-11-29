@@ -6,6 +6,16 @@
   --background: #020617;
   --foreground: #e2e8f0;
   color-scheme: dark;
+
+  /* Tipografia do HUD: piso legível em telas menores, teto para não crescer demais.
+     A geometria dos painéis continua em vmin; só texto e glifos usam esta escala. */
+  --hud-2xs: clamp(9px, 1.25vmin, 11px);
+  --hud-xs: clamp(10px, 1.5vmin, 12px);
+  --hud-sm: clamp(11px, 1.8vmin, 13px);
+  --hud-md: clamp(12px, 2.2vmin, 15px);
+  --hud-lg: clamp(14px, 2.8vmin, 18px);
+  --hud-icon-sm: clamp(15px, 2.4vmin, 22px);
+  --hud-icon: clamp(18px, 3.4vmin, 26px);
 }
 
 html,

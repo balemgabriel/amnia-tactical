@@ -1,11 +1,75 @@
 import { describe, expect, it } from 'vitest';
 
-import { ACOES_MANOBRAS_COMBATE } from '@/data/actionsManobras';
+import { ACOES_MANOBRAS, ACOES_MANOBRAS_COMBATE } from '@/data/actionsManobras';
+import { EXAMPLE_ENEMIES } from '@/data/enemies';
+import { createEnemyState } from '@/game/combat/enemies';
 import {
   getManeuverPaCost,
   getManeuverRule,
   getManeuverRuleIds,
 } from '@/game/combat/maneuvers';
+import {
+  applyManeuverStatus,
+  applyManeuverStatuses,
+  clearTurnStatuses,
+} from '@/game/combat/statusEffects';
+import { getRestRuleIds } from '@/game/rest';
+import type { DiceRollResult, EnemyStats, PlayerStats } from '@/types/game';
+
+const player = (): PlayerStats => ({
+  name: 'Teste',
+  keyAttribute: null,
+  saveDc: 2,
+  pv: 10,
+  maxPv: 20,
+  pm: 5,
+  maxPm: 5,
+  pa: 6,
+  maxPa: 6,
+  arcaneHeat: 0,
+  arcaneLimit: 7,
+  magicLocked: false,
+  impetus: 2,
+  maxImpetus: 5,
+  attribute: 3,
+  destreza: 2,
+  attackBonus: 0,
+  magicBonus: 0,
+  combatSkillId: 'briga',
+  combatSkillNome: 'Briga',
+  combatAttributeDice: 3,
+  combatSkillDice: 2,
+  combatSpecializationDice: 0,
+  defenseDice: 2,
+  exhausted: false,
+  forcaBuffDice: 0,
+  pd: 6,
+  maxPd: 6,
+});
+
+const enemy = (): EnemyStats => ({
+  ...createEnemyState(EXAMPLE_ENEMIES[0]),
+  pv: 5,
+  maxPv: 5,
+  pa: 2,
+  maxPa: 2,
+  difficulty: 2,
+  attackDice: 4,
+  burningTurns: 0,
+  numbedPA: 0,
+  rd: 0,
+});
+
+const roll = (mos: number, successes = 2): DiceRollResult => ({
+  rolls: [],
+  diceCount: 0,
+  repeatPenalty: 0,
+  exhaustedPenalty: 0,
+  successes,
+  difficulty: successes - mos,
+  mos,
+  tier: mos >= 4 ? 'CRITICAL' : mos >= 0 ? 'BASIC' : 'FAIL',
+});
 
 describe('manobras defensivas executáveis', () => {
   it('marca todas as manobras defensivas como implementadas', () => {
@@ -58,5 +122,197 @@ describe('manobras defensivas executáveis', () => {
     expect(ids).toContain('tactical-ataque-complexo');
     expect(ids).toContain('tactical-supressao');
     expect(ids).toContain('analisar-criatura');
+  });
+});
+
+describe('cobertura das manobras do catálogo', () => {
+  it('marca todas as entradas publicadas como implementadas', () => {
+    expect(ACOES_MANOBRAS.length).toBe(58);
+    for (const entry of ACOES_MANOBRAS) {
+      expect(entry.implementada).toBe(true);
+    }
+  });
+
+  it('dá regra executável a toda manobra de combate fora das reações', () => {
+    // Reação é resolvida pelo prompt; Movimento (Codex) usa o comando MOVE.
+    const foraDasRegras = new Set(['tactical-reacao', 'movimento-codex']);
+    const pendentes = ACOES_MANOBRAS_COMBATE.filter(
+      (entry) =>
+        entry.categoria !== 'Reações' &&
+        !foraDasRegras.has(entry.id) &&
+        !getManeuverRule(entry.id),
+    );
+
+    expect(pendentes.map((entry) => entry.id)).toEqual([]);
+
+    const ids = getManeuverRuleIds();
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(getManeuverPaCost('inexistente')).toBeNull();
+  });
+
+  it('mantém as 7 reações resolvidas pelo prompt de reação', () => {
+    const reacoes = ACOES_MANOBRAS_COMBATE.filter(
+      (entry) => entry.categoria === 'Reações',
+    );
+    expect(reacoes.map((entry) => entry.id)).toEqual([
+      'aparar',
+      'ataque-oportunidade',
+      'contra-ataque',
+      'pivo',
+      'duelo-magia',
+      'proteger',
+      'levantar-escudo',
+    ]);
+  });
+
+  it('oferece uma regra de Descanso para cada entrada em PD', () => {
+    const descanso = ACOES_MANOBRAS.filter(
+      (entry) => entry.categoria === 'Descanso',
+    );
+    expect(descanso.length).toBe(12);
+    expect(getRestRuleIds()).toEqual(descanso.map((entry) => entry.id));
+  });
+});
+
+describe('efeitos de estado das manobras', () => {
+  it('aplica exposto, lento, prostrado e desequilibrado no alvo', () => {
+    const alvo = enemy();
+    const heroi = player();
+    const context = { player: heroi, target: alvo };
+
+    expect(applyManeuverStatus({ kind: 'expose', amount: 1 }, context)).toContain(
+      '+1d6',
+    );
+    expect(applyManeuverStatus({ kind: 'slowPA', amount: 1 }, context)).toContain(
+      '+1 PA',
+    );
+    expect(applyManeuverStatus({ kind: 'prone' }, context)).toContain('prostrado');
+    expect(applyManeuverStatus({ kind: 'stagger' }, context)).toContain(
+      'desequilibrado',
+    );
+
+    expect(alvo.exposedDice).toBe(1);
+    expect(alvo.slowedPA).toBe(1);
+    expect(alvo.prone).toBe(true);
+    expect(alvo.staggered).toBe(true);
+    expect(alvo.maneuverAttackPenalty).toBe(2);
+  });
+
+  it('aplica agarrão, restrição, encanto e desarme', () => {
+    const alvo = enemy();
+    const context = { player: player(), target: alvo };
+
+    applyManeuverStatus({ kind: 'grapple' }, context);
+    expect(alvo.grappledBy).toBe('player');
+
+    expect(applyManeuverStatus({ kind: 'escape' }, context)).toContain('solto');
+    expect(alvo.grappledBy).toBeNull();
+
+    applyManeuverStatus({ kind: 'restrain' }, context);
+    expect(alvo.restrained).toBe(true);
+    expect(alvo.exposedDice).toBe(1);
+    expect(alvo.maneuverAttackPenalty).toBe(1);
+
+    applyManeuverStatus({ kind: 'charm' }, context);
+    applyManeuverStatus({ kind: 'disarm' }, context);
+    expect(alvo.charmed).toBe(true);
+    expect(alvo.disarmed).toBe(true);
+
+    applyManeuverStatus({ kind: 'trample' }, context);
+    expect(alvo.prone).toBe(true);
+    expect(alvo.grappledBy).toBe('player');
+  });
+
+  it('acumula bônus de ataque e limita Mirar a 2 dados', () => {
+    const heroi = player();
+    const context = { player: heroi, target: null };
+
+    applyManeuverStatus({ kind: 'heavyDamage', amount: 1 }, context);
+    applyManeuverStatus({ kind: 'reach', tiles: 1, damagePenalty: 1 }, context);
+    applyManeuverStatus({ kind: 'charge' }, context);
+    applyManeuverStatus({ kind: 'sweep' }, context);
+    applyManeuverStatuses(
+      [{ kind: 'aim', amount: 1 }, { kind: 'aim', amount: 1 }, { kind: 'aim', amount: 1 }],
+      context,
+    );
+
+    expect(heroi.heavyAttackDamage).toBe(1);
+    expect(heroi.reachBonus).toBe(1);
+    expect(heroi.nextAttackDamagePenalty).toBe(1);
+    expect(heroi.chargeAttackDice).toBe(1);
+    expect(heroi.chargeDefensePenalty).toBe(1);
+    expect(heroi.sweepActive).toBe(true);
+    expect(heroi.aimDice).toBe(2);
+  });
+
+  it('consome as duas ações menores gratuitas antes de cobrar 1 PA', () => {
+    const heroi = player();
+    heroi.minorActionsLeft = 2;
+    const context = { player: heroi, target: null };
+
+    expect(applyManeuverStatus({ kind: 'minorAction' }, context)).toContain('restam 1');
+    expect(applyManeuverStatus({ kind: 'minorAction' }, context)).toContain('restam 0');
+    expect(heroi.pa).toBe(6);
+    expect(applyManeuverStatus({ kind: 'minorAction' }, context)).toContain('-1 PA');
+    expect(heroi.pa).toBe(5);
+  });
+
+  it('aplica efeitos condicionais somente com MoS suficiente', () => {
+    const heroi = player();
+    const fraco = enemy();
+    const forte = enemy();
+    const efeitos = [
+      {
+        kind: 'ifMos' as const,
+        minMos: 4,
+        effects: [{ kind: 'charm' as const }],
+      },
+    ];
+
+    expect(applyManeuverStatuses(efeitos, { player: heroi, target: fraco, roll: roll(3) })).toEqual(
+      [],
+    );
+    expect(fraco.charmed).not.toBe(true);
+    expect(
+      applyManeuverStatuses(efeitos, { player: heroi, target: forte, roll: roll(4) }),
+    ).toEqual([expect.stringContaining('encantado')]);
+    expect(forte.charmed).toBe(true);
+  });
+
+  it('cura com Medicina e limpa ferimentos sem tocar em PV máximo', () => {
+    const heroi = player();
+    heroi.pv = 8;
+    heroi.conditions = ['Sangramento', 'Medo'];
+    heroi.exhausted = true;
+
+    expect(
+      applyManeuverStatus({ kind: 'medicine' }, { player: heroi, target: null }),
+    ).toContain('+4 PV');
+    expect(heroi.pv).toBe(12);
+    expect(heroi.conditions).toEqual(['Medo']);
+    expect(heroi.exhausted).toBe(false);
+  });
+
+  it('limpa apenas os efeitos de turno', () => {
+    const heroi = player();
+    heroi.aimDice = 2;
+    heroi.preparedManeuverId = 'tactical-ataque-basico';
+    heroi.pd = 4;
+    heroi.restBonuses = { weaponDamageBonus: 1 };
+    const alvo = enemy();
+    alvo.prone = true;
+    alvo.exposedDice = 2;
+    alvo.maneuverAttackPenalty = 1;
+
+    clearTurnStatuses(heroi, [{ stats: alvo }]);
+
+    expect(heroi.aimDice).toBe(0);
+    expect(heroi.preparedManeuverId).toBeNull();
+    expect(heroi.minorActionsLeft).toBe(2);
+    expect(heroi.pd).toBe(4);
+    expect(heroi.restBonuses).toEqual({ weaponDamageBonus: 1 });
+    expect(alvo.prone).toBe(false);
+    expect(alvo.exposedDice).toBe(0);
+    expect(alvo.maneuverAttackPenalty).toBe(0);
   });
 });

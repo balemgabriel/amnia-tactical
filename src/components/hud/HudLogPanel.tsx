@@ -19,8 +19,8 @@ type LogCorner = 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right';
 const LOG_CORNER_KEY = 'amnia:hud-log-corner';
 
 const CORNER_CLASSES: Record<LogCorner, string> = {
-  'bottom-left': 'bottom-[24.5vmin] left-[1vmin]',
-  'bottom-right': 'bottom-[24.5vmin] right-[1vmin]',
+  'bottom-left': 'bottom-[26.5vmin] left-[1vmin]',
+  'bottom-right': 'bottom-[26.5vmin] right-[1vmin]',
   'top-left': 'top-[1vmin] left-[1vmin]',
   'top-right': 'top-[1vmin] right-[1vmin]',
 };
@@ -202,18 +202,18 @@ export function HudLogPanel() {
         {...dragHandlers}
         onClick={handleClick}
         aria-label={`Abrir log de combate (${unread} novo(s)).${dragHint}`}
-        className={`absolute ${positionClass} ${draggingClass} z-30 flex touch-none items-center gap-[0.7vmin] hud-glass px-[1vmin] py-[0.4vmin] font-mono text-[0.95vmin] text-slate-300 backdrop-blur-sm transition hover:bg-slate-950/70 ${
+        className={`absolute ${positionClass} ${draggingClass} z-30 flex touch-none items-center gap-[0.7vmin] hud-glass px-[1vmin] py-[0.4vmin] font-mono text-[length:var(--hud-sm)] text-slate-300 backdrop-blur-sm transition hover:bg-slate-950/70 ${
           unread > 0 ? 'animate-pulse border-slate-400/60' : ''
         }`}
         style={dragStyle}
       >
         <span aria-hidden="true">💬</span>
         {unread > 0 && (
-          <span className="rounded-full bg-slate-200/90 px-1.5 text-[0.85vmin] font-bold text-slate-900">
+          <span className="rounded-full bg-slate-200/90 px-1.5 text-[length:var(--hud-xs)] font-bold text-slate-900">
             {unread}
           </span>
         )}
-        <span className="text-[0.85vmin] uppercase tracking-wide text-slate-500">
+        <span className="text-[length:var(--hud-xs)] uppercase tracking-wide text-slate-500">
           log
         </span>
       </button>
@@ -231,14 +231,14 @@ export function HudLogPanel() {
         aria-label={`Arraste o log para outro canto. Canto atual: ${CORNER_LABELS[corner]}.`}
         className={`flex shrink-0 touch-none items-center justify-between border-b border-slate-700/50 px-2 py-1 ${draggingClass}`}
       >
-        <span className="flex items-center gap-1.5 text-[0.85vmin] font-bold uppercase tracking-widest text-slate-400">
+        <span className="flex items-center gap-1.5 text-[length:var(--hud-xs)] font-bold uppercase tracking-widest text-slate-400">
           <span aria-hidden="true">💬</span> log de combate
         </span>
         <button
           type="button"
           onClick={toggle}
           aria-label="Fechar log"
-          className="rounded px-1.5 text-[1.1vmin] leading-none text-slate-500 hover:bg-slate-800/70 hover:text-slate-200"
+          className="rounded px-1.5 text-[length:var(--hud-sm)] leading-none text-slate-500 hover:bg-slate-800/70 hover:text-slate-200"
         >
           ×
         </button>
@@ -252,18 +252,18 @@ export function HudLogPanel() {
               key={entry.id}
               className={`rounded border px-1.5 py-1 ${style.bubble}`}
             >
-              <p className="text-[0.75vmin] font-bold uppercase tracking-wide opacity-70">
+              <p className="text-[length:var(--hud-2xs)] font-bold uppercase tracking-wide opacity-70">
                 {style.label}
               </p>
-              <p className="text-[0.95vmin] leading-snug">{entry.message}</p>
+              <p className="text-[length:var(--hud-sm)] leading-snug">{entry.message}</p>
               {entry.roll && (
-                <p className="mt-0.5 font-mono text-[0.85vmin] opacity-60">
+                <p className="mt-0.5 font-mono text-[length:var(--hud-xs)] opacity-60">
                   [{entry.roll.rolls.join(', ')}] → {entry.roll.successes} sucs • MoS{' '}
                   {entry.roll.mos >= 0 ? `+${entry.roll.mos}` : entry.roll.mos}
                 </p>
               )}
               {entry.macula && (
-                <p className="mt-0.5 text-[0.85vmin] text-purple-300">
+                <p className="mt-0.5 text-[length:var(--hud-xs)] text-purple-300">
                   Mácula: {entry.macula}
                 </p>
               )}

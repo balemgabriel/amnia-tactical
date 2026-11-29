@@ -4,9 +4,10 @@ import { MANOBRA_QUICK_GROUPS, getManobrasDoGrupo } from '@/components/hud/manob
 import { ACOES_MANOBRAS_COMBATE } from '@/data/actionsManobras';
 
 describe('manobras nas ações rápidas', () => {
-  it('não inclui manobras de Descanso', () => {
+  it('mantém Descanso fora do combate, mas disponível em grupo próprio', () => {
     expect(ACOES_MANOBRAS_COMBATE.some((entry) => entry.categoria === 'Descanso')).toBe(false);
-    expect(MANOBRA_QUICK_GROUPS.some((group) => group.categorias.includes('Descanso'))).toBe(false);
+    expect(MANOBRA_QUICK_GROUPS.some((group) => group.categorias.includes('Descanso'))).toBe(true);
+    expect(getManobrasDoGrupo('descanso').length).toBe(12);
   });
 
   it('expõe grupos de ofensivas, agarrão, reações e manobras defensivas', () => {
