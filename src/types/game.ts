@@ -62,6 +62,10 @@ export interface BoardContextTarget {
   enemyId: string | null;
   xRatio: number;
   yRatio: number;
+  /** Altura do tile clicado (0 = chão); usada pelas ações de verticalidade. */
+  elevation?: number;
+  /** Superfície do tile permite Escalar quando Δh >= 2. */
+  climbable?: boolean;
 }
 
 /** Atributo-chave de conjuração segundo o Codex (INT, CAR ou VON). */
@@ -159,6 +163,12 @@ export interface PlayerStats {
   runeBonusDice?: Record<string, number>;
   /** Dano persistente concedido por runas em ataques físicos. */
   runeAttackDamage?: number;
+  /** Dados extras de perícia concedidos por equipamentos da loja. */
+  shopSkillDice?: Record<string, number>;
+  /** Dados extras em Saves de Vontade concedidos por itens da loja. */
+  shopWillSaveDice?: number;
+  /** Pulo heroico (MoS 3+): +1d6 no próximo ataque físico. */
+  heroicJumpAttackDice?: number;
 }
 
 /** Bônus de Descanso (PD); persistem entre cenas até um novo Descanso. */
@@ -286,9 +296,23 @@ export interface PartyMemberSummary {
   portraitUrl?: string; // TODO(assets): retrato definitivo do personagem
 }
 
+/** NPC ajudante contratado na loja (máximo 2). */
+export interface CompanionSummary {
+  id: string;
+  name: string;
+  pv: number;
+  maxPv: number;
+  role: 'attacker' | 'healer' | 'support';
+  range: number;
+  isActive: boolean;
+  conditions: string[];
+}
+
 /** Contrato usado pela UI para falar com o combate. Phaser fica fora deste arquivo. */
 export interface GameCommands {
   setActionMode: (mode: ActionMode) => void;
+  /** Sobe/pula/escala até um tile elevado adjacente (menu de contexto). */
+  verticalMove: (tile: GridPos) => void;
   selectRuna: (runaId: string) => void;
   /** Seleciona `rune:<id>`, `spell:<id>` ou `mode:<ActionMode>`. */
   selectAbility: (abilityId: string) => void;
@@ -357,10 +381,15 @@ export interface GameUIState {
   movementTilesPerPa: number;
   suppressionRecovery: number;
   player: PlayerStats;
+  /** Posição e altura atuais do jogador (verticalidade tile-a-tile). */
+  playerPos?: GridPos;
+  playerElevation?: number;
   /** Ponto fraco escolhido para called shots; null = ataque normal. */
   calledShot: WeakPoint | null;
-  // TODO(game): o combate ainda não emite party; o HUD usa fallback com 1 membro.
+  /** Jogador + companheiros vivos, para o painel de grupo do HUD. */
   party?: PartyMemberSummary[];
+  /** Aliados NPCs contratados (0-2), com PV e papel atualizados. */
+  companions?: CompanionSummary[];
   enemies: EnemyStats[];
   /** Ordem agrupada de iniciativa e grupo ativo. */
   initiative: InitiativeEntry[];

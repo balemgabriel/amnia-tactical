@@ -2,11 +2,14 @@
 
 import { AppShell } from '@/components/hud/AppShell';
 import { GameStoreProvider } from '@/state/gameStore';
+import { ShopProvider } from '@/state/shopStore';
 
 export default function TacticalGamePage() {
   return (
     <GameStoreProvider>
-      <AppShell />
+      <ShopProvider>
+        <AppShell />
+      </ShopProvider>
     </GameStoreProvider>
   );
 }

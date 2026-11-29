@@ -14,6 +14,7 @@ import {
 } from '@/data/runas';
 import { ACOES_MANOBRAS_COMBATE } from '@/data/actionsManobras';
 import { EXAMPLE_ENEMIES } from '@/data/enemies';
+import { getShopItem } from '@/data/shop';
 import { TEXTURE_KEYS } from '@/game/assets';
 import {
   formatClassAbilityCost,
@@ -56,6 +57,10 @@ import {
   rollDicePool,
 } from '@/game/dice';
 import {
+  DEFAULT_PLAYER_STATS,
+  PLAYTEST_RUNA_IDS,
+} from '@/game/defaultLoadout';
+import {
   PERFECTIONIST_IMPETUS,
   countFailedDice,
   gainImpetus,
@@ -74,6 +79,15 @@ import {
   getMagicRangeTiles,
 } from '@/game/magicEffects';
 import { applyRestAction } from '@/game/rest';
+import {
+  HEIGHT_STEP_PX,
+  MAX_TILE_HEIGHT,
+  getAthleticsDice,
+  heightLabel,
+  planVerticalMove,
+  resolveVerticalPlan,
+  type VerticalPlan,
+} from '@/game/verticality';
 import type {
   ImportedAbilitySummary,
   ImportedCharacterLoadout,
@@ -103,6 +117,7 @@ import type {
   BoardContextTarget,
   ClassAbilityView,
   CombatLogEntry,
+  CompanionSummary,
   EnemySecretKind,
   DiceRollDecision,
   DiceRollDisplay,
@@ -110,6 +125,7 @@ import type {
   EnemyStats,
   GameUIState,
   GridPos,
+  PartyMemberSummary,
   PendingReaction,
   PlayerStats,
   ReactionOption,
@@ -123,56 +139,24 @@ import type {
   InitiativeEntry,
   WeakPoint,
 } from '@/types/combat';
+import type { CompanionDefinition } from '@/types/shop';
+import { MAX_COMPANIONS } from '@/types/shop';
 
-const MAX_PLAYER_PA = 4;
 const ENEMY_CLOCK_MAX = 8;
 
-// Loadout inicial do playtest puxado diretamente do RUNAS_DATABASE
-const PLAYTEST_RUNA_IDS = [
-  'elemento_fogo_n2',
-  'elemento_gelo_n2',
-  'reforco_forca_n2',
-  'miscelaneas_cura_n2',
-] as const;
+/** Obstáculo do tabuleiro com altura (Z) e superfície escalável. */
+interface ObstacleTile extends GridPos {
+  height: number;
+  climbable: boolean;
+}
 
-const DEFAULT_PLAYER_STATS: PlayerStats = {
-  name: 'Arcanista',
-  // Placeholder com Vontade-chave: SAVE DC já inclui o +1 do atributo-chave.
-  keyAttribute: 'vontade',
-  saveDc: 3,
-  pv: 20,
-  maxPv: 20,
-  pm: 12,
-  maxPm: 12,
-  pa: MAX_PLAYER_PA,
-  maxPa: MAX_PLAYER_PA,
-  arcaneHeat: 0,
-  arcaneLimit: 7,
-  magicLocked: false,
-  // Placeholder Arcanista: Ímpeto do Perfeccionista (barra do beta cheia).
-  impetus: PERFECTIONIST_IMPETUS.spaces,
-  maxImpetus: PERFECTIONIST_IMPETUS.spaces,
-  attribute: 4,
-  destreza: 2,
-  attackBonus: 2,
-  magicBonus: 3,
-  combatSkillId: 'armas-brancas',
-  combatSkillNome: 'Armas Brancas',
-  combatAttributeDice: 4,
-  combatSkillDice: 0,
-  combatSpecializationDice: 0,
-  defenseDice: 5,
-  exhausted: false,
-  forcaBuffDice: 0,
-};
-
-const INITIAL_OBSTACLES: GridPos[] = [
-  { col: 3, row: 3 },
-  { col: 3, row: 4 },
-  { col: 4, row: 6 },
-  { col: 6, row: 2 },
-  { col: 6, row: 5 },
-  { col: 7, row: 5 },
+const INITIAL_OBSTACLES: ObstacleTile[] = [
+  { col: 3, row: 3, height: 1, climbable: false },
+  { col: 3, row: 4, height: 2, climbable: false },
+  { col: 4, row: 6, height: 1, climbable: false },
+  { col: 6, row: 2, height: 3, climbable: true },
+  { col: 6, row: 5, height: 2, climbable: true },
+  { col: 7, row: 5, height: 1, climbable: false },
 ];
 
 interface PlayerEntity {
@@ -180,6 +164,10 @@ interface PlayerEntity {
   stats: PlayerStats;
   sprite: Phaser.GameObjects.Image;
   hpBar: Phaser.GameObjects.Graphics;
+  /** Sombra no chão: permanece na posição 2D enquanto o sprite sobe. */
+  shadow: Phaser.GameObjects.Ellipse;
+  /** Altura atual (Z); 0 = chão. */
+  elevation: number;
 }
 
 interface EnemyEntity {
@@ -189,6 +177,22 @@ interface EnemyEntity {
   hpBar: Phaser.GameObjects.Graphics;
   attacksThisTurn: number;
   flankedThisTurn: boolean;
+}
+
+/** Aliado comprado na loja; age sozinho na própria carta de iniciativa. */
+interface CompanionEntity {
+  definition: CompanionDefinition;
+  pos: GridPos;
+  stats: {
+    pv: number;
+    maxPv: number;
+    pa: number;
+    maxPa: number;
+    conditions: string[];
+  };
+  sprite: Phaser.GameObjects.Image;
+  hpBar: Phaser.GameObjects.Graphics;
+  attacksThisTurn: number;
 }
 
 interface PendingReactionContext {
@@ -248,6 +252,7 @@ interface PendingPlayerRollContext {
 export class TacticalScene extends Phaser.Scene {
   private origin: IsoOrigin = { x: 430, y: 120 };
   private blocked = createEmptyGrid();
+  private obstacles = new Map<string, ObstacleTile>();
 
   private tileSprites: Phaser.GameObjects.Image[] = [];
   private highlightGraphics!: Phaser.GameObjects.Graphics;
@@ -255,6 +260,8 @@ export class TacticalScene extends Phaser.Scene {
 
   private player!: PlayerEntity;
   private enemies: EnemyEntity[] = [];
+  private companions: CompanionEntity[] = [];
+  private selectedCompanionId: string | null = null;
 
   private availableRunas: Runa[] = [];
   private selectedRunaId: string = PLAYTEST_RUNA_IDS[0];
@@ -350,6 +357,7 @@ export class TacticalScene extends Phaser.Scene {
       classImmuneToDamage: false,
       classHidden: false,
       classEnemyDifficulty: 0,
+      heroicJumpAttackDice: 0,
     };
   }
 
@@ -413,6 +421,9 @@ export class TacticalScene extends Phaser.Scene {
     this.carMagicRerollAvailable = true;
 
     this.blocked = createEmptyGrid();
+    this.obstacles = new Map(
+      INITIAL_OBSTACLES.map((obstacle) => [posKey(obstacle), obstacle]),
+    );
     for (const obs of INITIAL_OBSTACLES) {
       this.blocked[obs.row][obs.col] = true;
     }
@@ -422,11 +433,18 @@ export class TacticalScene extends Phaser.Scene {
 
     this.player?.sprite.destroy();
     this.player?.hpBar.destroy();
+    this.player?.shadow.destroy();
     for (const e of this.enemies) {
       e.sprite.destroy();
       e.hpBar.destroy();
     }
     this.enemies = [];
+    for (const companion of this.companions) {
+      companion.sprite.destroy();
+      companion.hpBar.destroy();
+    }
+    this.companions = [];
+    this.selectedCompanionId = null;
 
     this.renderTileSprites();
 
@@ -468,6 +486,27 @@ export class TacticalScene extends Phaser.Scene {
       autoSuccesses: 0,
       ...this.freshClassBuffs(),
     });
+
+    const companionDefs = (this.importedLoadout?.shop?.companions ?? []).slice(
+      0,
+      MAX_COMPANIONS,
+    );
+    const companionSpawns = [
+      { col: 0, row: 8 },
+      { col: 2, row: 8 },
+    ];
+    this.companions = companionDefs
+      .filter((definition) => definition && definition.id)
+      .map((definition, index) =>
+        this.createCompanionEntity(companionSpawns[index], definition),
+      );
+    if (this.companions.length > 0) {
+      this.selectedCompanionId = this.companions[0].definition.id;
+      this.addLog(
+        `Companheiros contratados: ${this.companions.map((c) => c.definition.name).join(', ')} (${this.companions.length}/${MAX_COMPANIONS}).`,
+        'player',
+      );
+    }
 
     const enemySpawns = [
       { definition: EXAMPLE_ENEMIES[0], pos: { col: 4, row: 5 } },
@@ -544,10 +583,21 @@ export class TacticalScene extends Phaser.Scene {
         this.tileSprites.push(floor);
 
         if (this.blocked[row][col]) {
+          const obstacle = this.obstacles.get(posKey({ col, row }));
+          const height = obstacle?.height ?? 1;
+          const tint = obstacle?.climbable
+            ? 0x86efac
+            : height === 1
+              ? 0xfbbf24
+              : height === 2
+                ? 0x38bdf8
+                : 0xa78bfa;
           const pillar = this.add
-            .image(iso.x, iso.y, TEXTURE_KEYS.TILE_PILLAR)
+            .image(iso.x, iso.y - (height - 1) * HEIGHT_STEP_PX, TEXTURE_KEYS.TILE_PILLAR)
             .setOrigin(0.5, 0.75)
-            .setDepth(10 + col + row);
+            .setDepth(10 + col + row)
+            .setScale(1, 1 + (height - 1) * 0.18)
+            .setTint(tint);
           this.tileSprites.push(pillar);
         }
       }
@@ -556,6 +606,9 @@ export class TacticalScene extends Phaser.Scene {
 
   private createPlayerEntity(pos: GridPos, stats: PlayerStats): PlayerEntity {
     const iso = gridToIso(pos.col, pos.row, this.origin);
+    const shadow = this.add
+      .ellipse(iso.x, iso.y, 28, 11, 0x020617, 0.42)
+      .setDepth(2);
     const sprite = this.add
       .image(iso.x, iso.y, TEXTURE_KEYS.HERO)
       .setOrigin(0.5, 0.8125)
@@ -564,7 +617,17 @@ export class TacticalScene extends Phaser.Scene {
     const hpBar = this.add.graphics().setDepth(50);
     this.updateHpBar(hpBar, iso.x, iso.y, stats.pv, stats.maxPv);
 
-    return { pos: { ...pos }, stats, sprite, hpBar };
+    return { pos: { ...pos }, stats, sprite, hpBar, shadow, elevation: 0 };
+  }
+
+  /** Altura efetiva do jogador (Z); 0 significa chão. */
+  private getPlayerHeight(): number {
+    return this.player?.elevation ?? 0;
+  }
+
+  /** Equivale a `canReach(target)` do documento: null quando não há ação possível. */
+  private canReachObstacle(obstacle: ObstacleTile): boolean {
+    return planVerticalMove(this.getPlayerHeight(), obstacle.height, obstacle) !== null;
   }
 
   /** Aplica segmentos diretos (queimadura, soul shield) ao relógio do inimigo. */
@@ -664,6 +727,35 @@ export class TacticalScene extends Phaser.Scene {
       hpBar,
       attacksThisTurn: 0,
       flankedThisTurn: false,
+    };
+  }
+
+  private createCompanionEntity(
+    pos: GridPos,
+    definition: CompanionDefinition,
+  ): CompanionEntity {
+    const safePos = this.blocked[pos.row]?.[pos.col] ? { col: 0, row: 9 } : pos;
+    const iso = gridToIso(safePos.col, safePos.row, this.origin);
+    const sprite = this.add
+      .image(iso.x, iso.y, TEXTURE_KEYS.ALLY)
+      .setOrigin(0.5, 0.8125)
+      .setDepth(10 + safePos.col + safePos.row);
+    const hpBar = this.add.graphics().setDepth(50);
+    this.updateHpBar(hpBar, iso.x, iso.y, definition.pv, definition.pv);
+
+    return {
+      definition,
+      pos: { ...safePos },
+      stats: {
+        pv: definition.pv,
+        maxPv: definition.pv,
+        pa: 1,
+        maxPa: 1,
+        conditions: [],
+      },
+      sprite,
+      hpBar,
+      attacksThisTurn: 0,
     };
   }
 
@@ -883,6 +975,11 @@ export class TacticalScene extends Phaser.Scene {
     this.initiativeEntries = dealInitiative(
       [{ id: 'player', name: this.player.stats.name }],
       this.enemies.map((enemy) => enemy.stats),
+      undefined,
+      this.companions.map((companion) => ({
+        id: companion.definition.id,
+        name: companion.definition.name,
+      })),
     );
     this.activeInitiativeId = this.initiativeEntries[0]?.id ?? null;
     const ordem = this.initiativeEntries
@@ -896,6 +993,10 @@ export class TacticalScene extends Phaser.Scene {
     const active = this.getActiveInitiativeEntry();
     if (!active || isPlayerEntry(active)) {
       this.startPlayerTurn();
+      return;
+    }
+    if (active.actor.kind === 'ALLY') {
+      this.startCompanionTurn(active.actor.entityIds[0]);
       return;
     }
     this.startEnemyTurn();
@@ -946,9 +1047,220 @@ export class TacticalScene extends Phaser.Scene {
     this.emitUIState();
   }
 
+  // =========================================================================
+  // Companheiros (aliados NPCs da loja)
+  // =========================================================================
+
+  /** Cada aliado tem uma carta própria; cura, ataca ou apoia e passa a vez. */
+  private startCompanionTurn(companionId: string | undefined) {
+    const companion = this.companions.find((c) => c.definition.id === companionId);
+    if (!companion || companion.stats.pv <= 0) {
+      this.advanceInitiative();
+      return;
+    }
+
+    this.phase = 'ANIMATING';
+    this.activeAbilityId = null;
+    this.hoveredTile = null;
+    this.highlightGraphics.clear();
+    this.pathGraphics.clear();
+    companion.stats.pa = companion.stats.maxPa;
+    companion.attacksThisTurn = 0;
+    this.selectedCompanionId = companion.definition.id;
+    this.emitUIState();
+
+    const finish = () => {
+      if (!this.isDestroyed) this.finishCompanionTurn();
+    };
+
+    if (companion.definition.role === 'healer') {
+      this.time.delayedCall(320, () => {
+        if (this.isDestroyed) return;
+        this.companionHeal(companion);
+        finish();
+      });
+      return;
+    }
+
+    if (companion.definition.damage <= 0) {
+      this.addLog(`${companion.definition.name} presta apoio ao grupo.`, 'player');
+      this.time.delayedCall(320, finish);
+      return;
+    }
+
+    const enemies = this.getAliveEnemies();
+    if (enemies.length === 0) {
+      finish();
+      return;
+    }
+
+    const target = [...enemies].sort(
+      (a, b) =>
+        chebyshevDistance(companion.pos, a.pos) - chebyshevDistance(companion.pos, b.pos),
+    )[0];
+    const distance = chebyshevDistance(companion.pos, target.pos);
+
+    if (distance <= companion.definition.range) {
+      this.time.delayedCall(320, () => {
+        if (this.isDestroyed) return;
+        this.companionAttack(companion, target);
+        finish();
+      });
+      return;
+    }
+
+    const obstacles = this.getObstaclesFor(companion.pos);
+    const adjacent = getFreeAdjacentTiles(target.pos, obstacles);
+    let bestPath: GridPos[] | null = null;
+    for (const tile of adjacent) {
+      const candidate = findPath(companion.pos, tile, obstacles);
+      if (candidate && (!bestPath || candidate.length < bestPath.length)) {
+        bestPath = candidate;
+      }
+    }
+    if (!bestPath || bestPath.length === 0) {
+      this.addLog(
+        `${companion.definition.name} não encontrou caminho até ${target.stats.name}.`,
+        'info',
+      );
+      finish();
+      return;
+    }
+
+    const steps = bestPath.slice(0, 1);
+    companion.stats.pa = Math.max(0, companion.stats.pa - steps.length);
+    this.emitUIState();
+    this.moveEntityAlongPath(companion, steps, finish);
+  }
+
+  private finishCompanionTurn() {
+    if (this.phase === 'VICTORY' || this.phase === 'DEFEAT') return;
+    this.advanceInitiative();
+  }
+
+  /** Curandeiro: estabiliza o jogador primeiro, depois o aliado mais ferido. */
+  private companionHeal(companion: CompanionEntity) {
+    const candidates = [
+      {
+        name: this.player.stats.name,
+        pv: this.player.stats.pv,
+        maxPv: this.player.stats.maxPv,
+        apply: (amount: number) => {
+          this.player.stats.pv = Math.min(this.player.stats.maxPv, this.player.stats.pv + amount);
+          const iso = gridToIso(this.player.pos.col, this.player.pos.row, this.origin);
+          this.updateHpBar(
+            this.player.hpBar,
+            iso.x,
+            iso.y,
+            this.player.stats.pv,
+            this.player.stats.maxPv,
+          );
+        },
+      },
+      ...this.companions
+        .filter((entry) => entry !== companion && entry.stats.pv > 0)
+        .map((entry) => ({
+          name: entry.definition.name,
+          pv: entry.stats.pv,
+          maxPv: entry.stats.maxPv,
+          apply: (amount: number) => {
+            entry.stats.pv = Math.min(entry.stats.maxPv, entry.stats.pv + amount);
+            const iso = gridToIso(entry.pos.col, entry.pos.row, this.origin);
+            this.updateHpBar(entry.hpBar, iso.x, iso.y, entry.stats.pv, entry.stats.maxPv);
+          },
+        })),
+    ]
+      .filter((entry) => entry.pv < entry.maxPv)
+      .sort((a, b) => a.pv / a.maxPv - b.pv / b.maxPv);
+
+    const patient = candidates[0];
+    if (!patient) {
+      this.addLog(`${companion.definition.name} não encontrou feridos para curar.`, 'player');
+      return;
+    }
+    const healed = Math.min(3, patient.maxPv - patient.pv);
+    patient.apply(healed);
+    this.spawnFloatingText(companion.pos, `+${healed} PV`, 0x4ade80);
+    this.addLog(
+      `${companion.definition.name} estabilizou ${patient.name}: +${healed} PV.`,
+      'player',
+    );
+    this.emitUIState();
+  }
+
+  /** Ataque simples: dados do aliado contra a dificuldade do alvo. */
+  private companionAttack(companion: CompanionEntity, target: EnemyEntity) {
+    const state = target.stats as CombatEnemyState;
+    const roll = rollDicePool({
+      baseDice: Math.max(1, companion.definition.dice + this.getInitiativeBonusDice()),
+      difficulty: Math.max(0, target.stats.difficulty),
+    });
+    const { state: nextState, resolution } = applyAttackToEnemy(
+      cloneEnemyState(state),
+      {
+        mos: roll.mos,
+        weaponDamage: companion.definition.damage,
+        bonus: 0,
+        damageType: 'CORTE',
+        tier: state.tier,
+        flags: state.flags,
+        resilienceActive: hasResilience(state),
+        segmentsPerDamage: 1,
+      } satisfies AttackParams,
+    );
+    this.syncEnemyEntity(target, nextState);
+
+    const result = resolution.mookInstantDefeat
+      ? `MOOK derrotado • MoS ${roll.mos}`
+      : resolution.ricochet
+        ? `Ricochete • MoS ${roll.mos}`
+        : resolution.validAttack && resolution.segments > 0
+          ? `+${resolution.segments} seg • ${resolution.finalDamage} dano`
+          : `Falha • MoS ${roll.mos}`;
+
+    if (nextState.defeated || resolution.mookInstantDefeat) {
+      target.sprite.setVisible(false);
+      target.hpBar.setVisible(false);
+    } else if (resolution.segments > 0) {
+      this.spawnFloatingText(target.pos, `+${resolution.segments} seg`, 0x4ade80);
+    }
+
+    this.showDiceRoll({
+      label: `${companion.definition.name} atacou`,
+      attackerName: companion.definition.name,
+      attackerRoll: roll,
+      defenderName: target.stats.name,
+      ...defenseDisplay(target.stats.difficulty),
+      result,
+      tone: 'player',
+    });
+    this.addLog(`${companion.definition.name} → ${target.stats.name}: ${result}.`, 'player', roll);
+
+    if (this.getAliveEnemies().length === 0) {
+      this.phase = 'VICTORY';
+      this.highlightGraphics.clear();
+      this.pathGraphics.clear();
+      this.addLog('Vitória! Todos os inimigos foram derrotados.', 'info');
+      this.player.stats.impetus = 0;
+    }
+    this.emitUIState();
+  }
+
+  /** Seleção do painel de grupo; o aliado continua agindo automaticamente. */
+  public selectPartyMember(id: string) {
+    if (!this.companions.some((companion) => companion.definition.id === id)) return;
+    this.selectedCompanionId = id;
+    this.addLog(`${id} selecionado no grupo.`, 'info');
+    this.emitUIState();
+  }
+
   /** Ações menores: duas grátis por turno; as seguintes custam 1 PA. */
   public useMinorAction(actionId: string) {
     if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    if (actionId.startsWith('item:')) {
+      this.useShopConsumable(actionId.slice('item:'.length));
+      return;
+    }
     const labels: Record<string, string> = {
       sacar: 'Sacar item',
       guardar: 'Guardar item',
@@ -962,6 +1274,47 @@ export class TacticalScene extends Phaser.Scene {
       `Ação menor — ${labels[actionId] ?? actionId}: ${applied.join(' • ')}.`,
       'player',
     );
+    this.emitUIState();
+  }
+
+  /**
+   * Consumível comprado na loja. A quantidade é debitada pelo HUD (dono da
+   * loja); aqui só os efeitos imediatos no estado do combate são aplicados.
+   */
+  private useShopConsumable(itemId: string) {
+    const item = getShopItem(itemId);
+    const effect = item?.effect;
+    if (!item?.stackable || !effect) {
+      this.addLog('Consumível desconhecido.', 'error');
+      this.emitUIState();
+      return;
+    }
+    const stats = this.player.stats;
+    const applied: string[] = [];
+    if (effect.healPv) {
+      const healed = Math.min(stats.maxPv - stats.pv, effect.healPv);
+      stats.pv += Math.max(0, healed);
+      applied.push(`+${Math.max(0, healed)} PV`);
+    }
+    if (effect.tempPm) {
+      stats.pm += effect.tempPm;
+      applied.push(`+${effect.tempPm} PM até o próximo turno`);
+    }
+    if (effect.impetus) {
+      const next = Math.min(stats.maxImpetus, stats.impetus + effect.impetus);
+      applied.push(`+${next - stats.impetus} Ímpeto`);
+      stats.impetus = next;
+    }
+    if (effect.shield) {
+      const next = Math.min(3, (stats.shield ?? 0) + effect.shield);
+      stats.shield = next;
+      applied.push(`RD ${next}`);
+    }
+    if (applied.length === 0) {
+      applied.push('efeito situacional (ver descrição do item)');
+    }
+    this.spawnFloatingText(this.player.pos, item.name, 0x4ade80);
+    this.addLog(`Item (${item.name}): ${applied.join(' • ')}.`, 'player');
     this.emitUIState();
   }
 
@@ -2148,11 +2501,14 @@ export class TacticalScene extends Phaser.Scene {
           return;
         }
         const enemy = this.findAliveEnemyAt(tile);
+        const obstacle = this.obstacles.get(posKey(tile));
         this.contextTarget = {
           tile: { ...tile },
           enemyId: enemy?.stats.id ?? null,
           xRatio: Phaser.Math.Clamp(pointer.worldX / this.scale.width, 0, 1),
           yRatio: Phaser.Math.Clamp(pointer.worldY / this.scale.height, 0, 1),
+          elevation: obstacle?.height ?? 0,
+          climbable: obstacle?.climbable ?? false,
         };
         this.emitUIState();
         return;
@@ -2198,7 +2554,7 @@ export class TacticalScene extends Phaser.Scene {
     const path = findPath(
       this.player.pos,
       tile,
-      this.getObstaclesFor(this.player.pos),
+      this.getObstaclesFor(this.player.pos, this.getPlayerHeight()),
     );
     if (!path || path.length === 0) return;
 
@@ -2217,13 +2573,194 @@ export class TacticalScene extends Phaser.Scene {
       'player',
     );
 
-    this.moveEntityAlongPath(this.player, path, () => {
-      if (this.isDestroyed) return;
+    this.moveEntityAlongPath(
+      this.player,
+      path,
+      () => {
+        if (this.isDestroyed) return;
+        this.phase = 'PLAYER_TURN';
+        this.recomputeReachable();
+        this.redrawOverlays();
+        this.emitUIState();
+      },
+      (step) => this.obstacles.get(posKey(step))?.height ?? 0,
+    );
+  }
+
+  // =========================================================================
+  // Verticalidade (Add later/verticalidade.md)
+  // =========================================================================
+
+  /**
+   * Ação de verticalidade chamada pelo menu de contexto. O movimento 2D normal
+   * permanece intacto: só um tile elevado adjacente aciona este fluxo.
+   */
+  public verticalMove(tile: GridPos) {
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    if (chebyshevDistance(this.player.pos, tile) !== 1) {
+      this.addLog('Escolha um tile elevado adjacente ao personagem.', 'error');
+      this.emitUIState();
+      return;
+    }
+    if (
+      this.findAliveEnemyAt(tile) ||
+      this.companions.some(
+        (companion) =>
+          companion.stats.pv > 0 &&
+          companion.pos.col === tile.col &&
+          companion.pos.row === tile.row,
+      )
+    ) {
+      this.addLog('O tile está ocupado.', 'error');
+      this.emitUIState();
+      return;
+    }
+
+    const obstacle = this.obstacles.get(posKey(tile));
+    if (!obstacle) {
+      this.addLog('Não há elevação neste tile.', 'error');
+      this.emitUIState();
+      return;
+    }
+
+    const plan = planVerticalMove(this.getPlayerHeight(), obstacle.height, obstacle);
+    if (!plan) {
+      this.addLog(
+        `Não há ação de verticalidade de ${heightLabel(this.getPlayerHeight())} para ${heightLabel(obstacle.height)}.`,
+        'error',
+      );
+      this.emitUIState();
+      return;
+    }
+    if (this.player.stats.pa < plan.paCost) {
+      this.addLog(`${plan.label} custa ${plan.paCost} PA; você tem ${this.player.stats.pa}.`, 'error');
+      this.emitUIState();
+      return;
+    }
+
+    this.player.stats.pa -= plan.paCost;
+    this.contextTarget = null;
+    this.hoveredTile = null;
+    this.highlightGraphics.clear();
+    this.pathGraphics.clear();
+    this.addLog(
+      `${plan.label} para ${heightLabel(obstacle.height)} (Δh ${plan.deltaH}) — -${plan.paCost} PA.`,
+      'player',
+    );
+
+    if (plan.kind === 'STEP_UP') {
+      this.commitVerticalMove(tile, obstacle, plan, null);
+      return;
+    }
+
+    const rollParams = {
+      baseDice: getAthleticsDice(
+        this.player.stats,
+        this.importedLoadout?.skills ?? {},
+      ),
+      difficulty: plan.difficulty,
+      repeatPenalty: getRepeatPenaltyDice(this.actionCounts.MOVE),
+      exhaustedPenalty: this.player.stats.exhausted ? 1 : 0,
+    };
+    const roll = rollDicePool(rollParams);
+
+    this.presentPlayerRoll({
+      label: `${plan.label} · FOR + Atletismo`,
+      tone: 'player',
+      attackerName: this.player.stats.name,
+      defenderName: heightLabel(obstacle.height),
+      rollParams,
+      roll,
+      defenderRoll: null,
+      describe: (final) => {
+        const resolution = resolveVerticalPlan(plan, final);
+        if (!resolution.success) {
+          return { result: `Falha • MoS ${final.mos} • ${resolution.damage} de dano`, tone: 'error' };
+        }
+        if (resolution.heroic) {
+          return { result: `Pulo heroico! MoS ${final.mos} • +1d6 no próximo ataque`, tone: 'player' };
+        }
+        return {
+          result:
+            resolution.extraHeight > 0
+              ? `Sucesso • MoS ${final.mos} • +${resolution.extraHeight} unidade(s)`
+              : `Sucesso • MoS ${final.mos}`,
+          tone: 'player',
+        };
+      },
+      commit: (final) => this.commitVerticalMove(tile, obstacle, plan, final),
+    });
+  }
+
+  /** Aplica o resultado confirmado (ou o Subir automático). */
+  private commitVerticalMove(
+    tile: GridPos,
+    obstacle: ObstacleTile,
+    plan: VerticalPlan,
+    roll: DiceRollResult | null,
+  ) {
+    const resolution = roll
+      ? resolveVerticalPlan(plan, roll)
+      : { success: true, heroic: false, damage: 0, extraHeight: 0, heroBonusDice: 0 };
+
+    if (!resolution.success) {
+      this.damagePlayer(resolution.damage, `Falha ao ${plan.label.toLowerCase()}`, 0xf87171);
+      this.addLog(
+        `${plan.label} falhou (MoS ${roll?.mos ?? 0}): ${resolution.damage} de dano; você ficou no chão.`,
+        'error',
+        roll ?? undefined,
+      );
       this.phase = 'PLAYER_TURN';
       this.recomputeReachable();
       this.redrawOverlays();
       this.emitUIState();
-    });
+      return;
+    }
+
+    if (resolution.heroic) {
+      this.player.stats.heroicJumpAttackDice =
+        (this.player.stats.heroicJumpAttackDice ?? 0) + resolution.heroBonusDice;
+      this.addLog('Pulo heroico: +1d6 no próximo ataque físico.', 'player');
+    }
+    if (plan.kind === 'CLIMB' && resolution.extraHeight > 0) {
+      this.addLog(
+        `Escalada eficiente: +${resolution.extraHeight} unidade(s) de altura sem PA extra.`,
+        'player',
+      );
+    }
+
+    const finalHeight = Math.min(
+      obstacle.height + resolution.extraHeight,
+      MAX_TILE_HEIGHT + 2,
+    );
+    this.phase = 'ANIMATING';
+    this.emitUIState();
+    this.moveEntityAlongPath(
+      this.player,
+      [tile],
+      () => {
+        if (this.isDestroyed) return;
+        this.player.elevation = finalHeight;
+        this.updatePlayerShadow();
+        this.phase = 'PLAYER_TURN';
+        this.recomputeReachable();
+        this.redrawOverlays();
+        this.emitUIState();
+      },
+      () => finalHeight,
+    );
+  }
+
+  /** Sombra projetada no chão, menor e mais fraca quanto maior a altura. */
+  private updatePlayerShadow() {
+    const iso = gridToIso(this.player.pos.col, this.player.pos.row, this.origin);
+    const elevation = this.getPlayerHeight();
+    this.player.shadow.setPosition(iso.x, iso.y);
+    this.player.shadow.setScale(
+      Math.max(0.45, 1 - elevation * 0.12),
+      Math.max(0.45, 1 - elevation * 0.12),
+    );
+    this.player.shadow.setAlpha(Math.max(0.12, 0.42 - elevation * 0.08));
   }
 
   /** Pool físico do Codex: atributo + perícia + especialização aplicável. */
@@ -2248,6 +2785,7 @@ export class TacticalScene extends Phaser.Scene {
       (stats.chargeAttackDice ?? 0) +
       (stats.runeBonusDice?.fisico ?? 0) +
       (isRanged ? (stats.aimDice ?? 0) : 0) +
+      (stats.heroicJumpAttackDice ?? 0) +
       (stats.restBonuses?.physicalBonus ?? 0) +
       (stats.restBonuses?.weaponRollBonus ?? 0)
     );
@@ -2283,7 +2821,10 @@ export class TacticalScene extends Phaser.Scene {
     stats.chargeAttackDice = 0;
     stats.chargeDefensePenalty = 0;
     if (kind === 'MAGIC') stats.aimDice = 0;
-    if (kind !== 'MAGIC') stats.sweepActive = false;
+    if (kind !== 'MAGIC') {
+      stats.sweepActive = false;
+      stats.heroicJumpAttackDice = 0;
+    }
   }
 
   private getDefenseDice() {
@@ -2974,6 +3515,17 @@ export class TacticalScene extends Phaser.Scene {
     });
   }
 
+  /** Gate de IA para alvos elevados (documento de verticalidade). */
+  private enemyCanReachHeight(enemy: EnemyEntity): boolean {
+    const deltaH = this.getPlayerHeight();
+    if (deltaH <= 1) return true;
+    return (
+      enemy.stats.tier === 'ELITE' ||
+      enemy.stats.tier === 'LENDARIO' ||
+      Boolean(enemy.stats.flags?.canClimb)
+    );
+  }
+
   private processNextEnemyStep() {
     if (this.isDestroyed) return;
     if (this.player.stats.pv <= 0) {
@@ -2996,6 +3548,19 @@ export class TacticalScene extends Phaser.Scene {
         this.addLog(
           `${enemy.stats.name} está agarrado/restringido e não pode se mover.`,
           'player',
+        );
+        this.enemyTurnQueue.shift();
+        continue;
+      }
+
+      // Verticalidade: inimigos comuns só vencem Δh <= 1; ELITE+ ou flags.canClimb
+      // escalam. Com o jogador no chão (Δh 0) nada muda no combate existente.
+      const playerHeight = this.getPlayerHeight();
+      if (playerHeight > 1 && !this.enemyCanReachHeight(enemy)) {
+        enemy.stats.pa = 0;
+        this.addLog(
+          `${enemy.stats.name} não alcança ${heightLabel(playerHeight)} sem equipamento de escalada.`,
+          'enemy',
         );
         this.enemyTurnQueue.shift();
         continue;
@@ -3124,9 +3689,13 @@ export class TacticalScene extends Phaser.Scene {
       sprite: Phaser.GameObjects.Image;
       hpBar: Phaser.GameObjects.Graphics;
       stats: { pv: number; maxPv: number };
+      elevation?: number;
+      shadow?: Phaser.GameObjects.Ellipse;
     },
     path: GridPos[],
     onComplete: () => void,
+    /** Altura de cada passo; omitido para inimigos/aliados (sempre no chão). */
+    elevationFor?: (pos: GridPos) => number,
   ) {
     const stepNext = (index: number) => {
       if (this.isDestroyed) return;
@@ -3137,16 +3706,24 @@ export class TacticalScene extends Phaser.Scene {
 
       const nextPos = path[index];
       const targetIso = gridToIso(nextPos.col, nextPos.row, this.origin);
+      const elevation = elevationFor?.(nextPos) ?? 0;
       entity.pos = { ...nextPos };
+      if (elevationFor) {
+        entity.elevation = elevation;
+        if (entity === this.player) this.updatePlayerShadow();
+      }
       entity.sprite.setDepth(10 + nextPos.col + nextPos.row);
 
       this.tweens.add({
         targets: entity.sprite,
         x: targetIso.x,
-        y: targetIso.y,
-        duration: 165,
+        y: targetIso.y - elevation * HEIGHT_STEP_PX,
+        duration: elevationFor ? 150 : 165,
         ease: 'Sine.easeInOut',
         onUpdate: () => {
+          if (elevationFor && entity.shadow) {
+            entity.shadow.setPosition(targetIso.x, targetIso.y);
+          }
           this.updateHpBar(
             entity.hpBar,
             entity.sprite.x,
@@ -3169,11 +3746,10 @@ export class TacticalScene extends Phaser.Scene {
       ? 0
       : Math.max(0, amount + (this.player.stats.classDamageTaken ?? 0));
     this.player.stats.pv = Math.max(0, this.player.stats.pv - total);
-    const iso = gridToIso(this.player.pos.col, this.player.pos.row, this.origin);
     this.updateHpBar(
       this.player.hpBar,
-      iso.x,
-      iso.y,
+      this.player.sprite.x,
+      this.player.sprite.y,
       this.player.stats.pv,
       this.player.stats.maxPv,
     );
@@ -3185,15 +3761,17 @@ export class TacticalScene extends Phaser.Scene {
           ? label
           : `-${total} PV`,
       color,
+      this.getPlayerHeight(),
     );
   }
 
-  private spawnFloatingText(pos: GridPos, text: string, color: number) {
+  private spawnFloatingText(pos: GridPos, text: string, color: number, elevation = 0) {
     const iso = gridToIso(pos.col, pos.row, this.origin);
+    const originY = iso.y - elevation * HEIGHT_STEP_PX;
     const hexColor = `#${color.toString(16).padStart(6, '0')}`;
 
     const label = this.add
-      .text(iso.x, iso.y - 52, text, {
+      .text(iso.x, originY - 52, text, {
         fontFamily: 'monospace',
         fontSize: '13px',
         fontStyle: 'bold',
@@ -3206,7 +3784,7 @@ export class TacticalScene extends Phaser.Scene {
 
     this.tweens.add({
       targets: label,
-      y: iso.y - 82,
+      y: originY - 82,
       alpha: 0,
       duration: 950,
       ease: 'Cubic.easeOut',
@@ -3228,7 +3806,19 @@ export class TacticalScene extends Phaser.Scene {
     return this.getAliveEnemies().find((enemy) => enemy.stats.id === enemyId);
   }
 
-  private getObstaclesFor(movingUnitPos: GridPos): GridObstacles {
+  private getObstaclesFor(movingUnitPos: GridPos, elevation = 0): GridObstacles {
+    // Um personagem elevado pode atravessar obstáculos da mesma altura ou menor.
+    // Inimigos e companheiros chamam sem altura (0): para eles nada muda.
+    const blocked =
+      elevation > 0
+        ? this.blocked.map((row, rowIndex) =>
+            row.map((value, colIndex) => {
+              if (!value) return false;
+              const obstacle = this.obstacles.get(posKey({ col: colIndex, row: rowIndex }));
+              return obstacle ? obstacle.height > elevation : true;
+            }),
+          )
+        : this.blocked;
     const occupiedKeys = new Set<string>();
     if (
       this.player.pos.col !== movingUnitPos.col ||
@@ -3244,7 +3834,16 @@ export class TacticalScene extends Phaser.Scene {
         occupiedKeys.add(posKey(enemy.pos));
       }
     }
-    return { blocked: this.blocked, occupiedKeys };
+    for (const companion of this.companions) {
+      if (companion.stats.pv <= 0) continue;
+      if (
+        companion.pos.col !== movingUnitPos.col ||
+        companion.pos.row !== movingUnitPos.row
+      ) {
+        occupiedKeys.add(posKey(companion.pos));
+      }
+    }
+    return { blocked, occupiedKeys };
   }
 
   private recomputeReachable() {
@@ -3255,7 +3854,7 @@ export class TacticalScene extends Phaser.Scene {
     const tiles = getReachableTiles(
       this.player.pos,
       maxTiles,
-      this.getObstaclesFor(this.player.pos),
+      this.getObstaclesFor(this.player.pos, this.getPlayerHeight()),
     );
     this.reachableTiles = new Map(
       [...tiles.entries()].map(([key, dist]) => [
@@ -3551,6 +4150,41 @@ export class TacticalScene extends Phaser.Scene {
         }
       : null;
 
+    const active = this.getActiveInitiativeEntry();
+    const activeAllyId =
+      active?.actor.kind === 'ALLY' ? (active.actor.entityIds[0] ?? null) : null;
+    const companions: CompanionSummary[] = this.companions
+      .filter((companion) => companion.stats.pv > 0)
+      .map((companion) => ({
+        id: companion.definition.id,
+        name: companion.definition.name,
+        pv: companion.stats.pv,
+        maxPv: companion.stats.maxPv,
+        role: companion.definition.role,
+        range: companion.definition.range,
+        isActive: companion.definition.id === activeAllyId,
+        conditions: [...companion.stats.conditions],
+      }));
+    const party: PartyMemberSummary[] = [
+      {
+        id: 'player',
+        name: this.player.stats.name,
+        pv: this.player.stats.pv,
+        maxPv: this.player.stats.maxPv,
+        shield: this.player.stats.shield,
+        isActive: active?.actor.kind === 'PLAYER',
+        conditions: [...(this.player.stats.conditions ?? [])],
+      },
+      ...companions.map((companion) => ({
+        id: companion.id,
+        name: companion.name,
+        pv: companion.pv,
+        maxPv: companion.maxPv,
+        isActive: companion.isActive,
+        conditions: companion.conditions,
+      })),
+    ];
+
     this.onStateChange({
       phase: this.phase,
       turnNumber: this.turnNumber,
@@ -3566,7 +4200,11 @@ export class TacticalScene extends Phaser.Scene {
       movementTilesPerPa: this.movementTilesPerPa,
       suppressionRecovery: this.suppressionRecovery,
       player: { ...this.player.stats },
+      playerPos: { ...this.player.pos },
+      playerElevation: this.getPlayerHeight(),
       calledShot: this.calledShot,
+      party,
+      companions,
       enemies: this.enemies.map((e) => ({ ...e.stats })),
       initiative: this.initiativeEntries.map((entry) => ({
         ...entry,

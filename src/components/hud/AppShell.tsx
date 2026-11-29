@@ -3,7 +3,10 @@
 import { useState } from 'react';
 
 import { PhaserGame } from '@/components/PhaserGame';
+import { getShopLoadout, shopStateFromSheet } from '@/game/equipmentShop';
+import { withShopLoadout } from '@/game/loadoutWithShop';
 import { useGameStore } from '@/state/gameStore';
+import { useShop } from '@/state/shopStore';
 import type { ImportedCharacterLoadout } from '@/types/characterImport';
 
 import { HudRoot } from './HudRoot';
@@ -15,20 +18,28 @@ type Screen = 'menu' | 'arena';
 /** Porta de entrada: menu primeiro; o Phaser só é montado na arena. */
 export function AppShell() {
   const { clearCommands } = useGameStore();
+  const shop = useShop();
   const [screen, setScreen] = useState<Screen>('menu');
+  /** Ficha-base sem bônus da loja; nunca é mutada pelas compras. */
+  const [baseLoadout, setBaseLoadout] = useState<ImportedCharacterLoadout | null>(null);
   const [initialLoadout, setInitialLoadout] = useState<ImportedCharacterLoadout | null>(null);
+
+  const buildLoadout = (base: ImportedCharacterLoadout | null) =>
+    withShopLoadout(base, getShopLoadout(shop.state));
+
+  const importForShop = (loadout: ImportedCharacterLoadout) => {
+    setBaseLoadout(loadout);
+    shop.setFromSheet(loadout.zigs ?? 0, loadout.metadata.equipment);
+  };
 
   if (screen === 'menu') {
     return (
       <MainMenu
         onEnterArena={() => {
-          setInitialLoadout(null);
+          setInitialLoadout(buildLoadout(baseLoadout));
           setScreen('arena');
         }}
-        onImportAndEnterArena={(loadout) => {
-          setInitialLoadout(loadout);
-          setScreen('arena');
-        }}
+        onImport={importForShop}
       />
     );
   }
@@ -61,7 +72,17 @@ export function AppShell() {
             </button>
           </div>
         </div>
-        <ImportCharacterPanel />
+        <ImportCharacterPanel
+          onApply={(loadout) => {
+            const importedShop = shopStateFromSheet(
+              loadout.zigs ?? 0,
+              loadout.metadata.equipment,
+            );
+            shop.setFromSheet(loadout.zigs ?? 0, loadout.metadata.equipment);
+            setBaseLoadout(loadout);
+            setInitialLoadout(withShopLoadout(loadout, getShopLoadout(importedShop)));
+          }}
+        />
       </header>
 
       <div className="relative min-h-0 flex-1 overflow-hidden">

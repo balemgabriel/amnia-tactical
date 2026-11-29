@@ -8,7 +8,10 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 
-import { useGameState } from '@/state/gameStore';
+import { getShopItem } from '@/data/shop';
+import { getConsumables } from '@/game/equipmentShop';
+import { useGameCommands, useGameState } from '@/state/gameStore';
+import { useShop } from '@/state/shopStore';
 
 import { buildAbilityGroups } from './abilityCatalog';
 import { HudAbilitySlot } from './HudAbilitySlot';
@@ -35,7 +38,7 @@ interface ResizeState {
 const ACTION_WIDTH_KEY = 'amnia:hud-action-width-vmin';
 const MIN_ACTION_WIDTH_VMIN = 28;
 
-/** Espaços de item (ainda sem função no combate): só moldura, como nos RPGs de referência. */
+/** Espaços de item da base: poções e consumíveis comprados na loja. */
 const ITEM_SLOTS = 4;
 
 function Divider() {
@@ -66,9 +69,18 @@ export function HudActionBar({
   onPreviewChange,
 }: HudActionBarProps) {
   const state = useGameState();
+  const commands = useGameCommands();
+  const shop = useShop();
   const { core, runes, spells, utilities } = buildAbilityGroups(state);
   const quickUtilities = utilities.filter((ability) => ability.action.command !== 'endTurn');
   const magicBar = [...runes, ...spells];
+  const itemSlots = getConsumables(shop.state).slice(0, ITEM_SLOTS);
+
+  function consumeItem(itemId: string) {
+    if (!commands || state?.phase !== 'PLAYER_TURN') return;
+    commands.useMinorAction(`item:${itemId}`);
+    shop.use(itemId);
+  }
 
   const [widthVmin, setWidthVmin] = useState<number | null>(null);
   const [widthLoaded, setWidthLoaded] = useState(false);
@@ -268,13 +280,37 @@ export function HudActionBar({
                   compact
                 />
               ))}
-              {Array.from({ length: ITEM_SLOTS }).map((_, index) => (
-                <span
-                  key={`item-${index}`}
-                  aria-hidden="true"
-                  className="hud-slot-empty h-[5.2vmin] w-[5.2vmin]"
-                />
-              ))}
+              {itemSlots.map(({ itemId, quantity }) => {
+                const item = getShopItem(itemId);
+                const label = item?.name ?? itemId;
+                const tip = item?.description ?? 'Consumível da loja';
+                return (
+                  <button
+                    key={itemId}
+                    type="button"
+                    title={`${label} (x${quantity}) — ${tip}`}
+                    aria-label={`Usar ${label}, ${quantity} restantes`}
+                    onClick={() => consumeItem(itemId)}
+                    className="hud-slot relative flex h-[5.2vmin] w-[5.2vmin] flex-col items-center justify-center text-center outline-none transition hover:brightness-125 focus-visible:ring-2 focus-visible:ring-amber-300"
+                  >
+                    <span aria-hidden="true" className="text-[length:var(--hud-sm)] leading-none">
+                      🧪
+                    </span>
+                    <span className="text-[length:var(--hud-xs)] leading-none text-amber-200">
+                      x{quantity}
+                    </span>
+                  </button>
+                );
+              })}
+              {Array.from({ length: Math.max(0, ITEM_SLOTS - itemSlots.length) }).map(
+                (_, index) => (
+                  <span
+                    key={`item-empty-${index}`}
+                    aria-hidden="true"
+                    className="hud-slot-empty h-[5.2vmin] w-[5.2vmin]"
+                  />
+                ),
+              )}
             </div>
 
             <Divider />

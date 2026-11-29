@@ -1,3 +1,4 @@
+import type { ShopLoadout } from '@/types/shop';
 import type { PlayerStats } from '@/types/game';
 
 /** Versões entendidas pelo código exportado pelo app Amnia v2 (Vercel). */
@@ -227,6 +228,9 @@ export interface ImportedCharacterLoadout {
   skills: Record<string, number>;
   /** Especializações das perícias; cada uma aplicável soma +1d6. */
   specializations: ExternalSpecialization[];
+  /** Carteira e compras da loja da arena (opcional para fichas antigas). */
+  zigs?: number;
+  shop?: ShopLoadout;
   metadata: ImportedCharacterMetadata;
   warnings: string[];
 }

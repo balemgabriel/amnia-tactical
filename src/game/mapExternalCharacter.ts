@@ -203,7 +203,7 @@ export function mapExternalSheet(
   }
   if (equipment.length > 0) {
     warnings.add(
-      'Equipamentos foram importados como metadados; efeitos de itens ainda não alteram o combate.',
+      'Itens reconhecidos pelo catálogo da loja entram equipados; os demais ficam como metadados.',
     );
   }
   if (character.modifiers.length > 0 || character.level !== undefined || character.classId || character.ancestryId) {
@@ -359,6 +359,7 @@ export function mapExternalSheet(
     suppressionRecovery,
     skills,
     specializations: character.specializations,
+    zigs: character.zigs,
     metadata: {
       sourceName: character.name,
       sheetVersion: sheet.sheetVersion,

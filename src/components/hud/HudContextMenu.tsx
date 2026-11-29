@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { describeEnemySecret } from '@/game/combat/analysis';
+import { chebyshevDistance } from '@/game/isoMath';
+import { heightLabel, planVerticalMove } from '@/game/verticality';
 import { useGameCommands, useGameState } from '@/state/gameStore';
 
 import { HudManeuverList } from './HudManeuverList';
@@ -42,6 +44,16 @@ export function HudContextMenu() {
   const canSpendPa = state.player.pa >= 1;
   const flipX = contextTarget.xRatio > 0.68;
   const activeGroup = groupId ? getGrupoManobras(groupId) : null;
+  const tileElevation = contextTarget.elevation ?? 0;
+  const verticalPlan = planVerticalMove(
+    state.playerElevation ?? 0,
+    tileElevation,
+    { climbable: contextTarget.climbable ?? false },
+  );
+  const verticalAdjacent = Boolean(
+    state.playerPos &&
+      chebyshevDistance(state.playerPos, contextTarget.tile) === 1,
+  );
 
   function goTo(next: Section) {
     setSection(next);
@@ -76,7 +88,9 @@ export function HudContextMenu() {
                   : 'Inspecionar'}
           </p>
           <p className="truncate text-[length:var(--hud-sm)] text-slate-500">
-            {enemy ? enemy.name : `Tile ${contextTarget.tile.col},${contextTarget.tile.row}`}
+            {enemy
+              ? enemy.name
+              : `Tile ${contextTarget.tile.col},${contextTarget.tile.row} · ${heightLabel(tileElevation)}`}
           </p>
         </div>
         <button
@@ -103,6 +117,29 @@ export function HudContextMenu() {
               onClick={() => {
                 if (!enemy) return;
                 commands?.attackEnemy(enemy.id);
+                commands?.closeContextMenu();
+              }}
+            />
+            <MenuButton
+              icon="⇧"
+              title={verticalPlan?.label ?? 'Verticalidade'}
+              detail={
+                verticalPlan
+                  ? `${verticalPlan.paCost} PA • ${
+                      verticalPlan.difficulty > 0
+                        ? `DC ${verticalPlan.difficulty} (FOR + Atletismo)`
+                        : 'sem teste'
+                    }`
+                  : 'Sem elevação acessível a partir daqui'
+              }
+              disabled={
+                !verticalPlan ||
+                !verticalAdjacent ||
+                state.player.pa < verticalPlan.paCost
+              }
+              onClick={() => {
+                if (!verticalPlan || !verticalAdjacent) return;
+                commands?.verticalMove(contextTarget.tile);
                 commands?.closeContextMenu();
               }}
             />

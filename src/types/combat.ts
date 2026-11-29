@@ -29,6 +29,8 @@ export interface EnemyFlags {
   soulShield?: boolean;
   /** Dano contundente dobra. */
   bluntWeakness?: boolean;
+  /** Verticalidade: pode escalar superfícies com Δh >= 2 (ELITE+ também pode). */
+  canClimb?: boolean;
 }
 
 export type EnemyPhaseBehavior =

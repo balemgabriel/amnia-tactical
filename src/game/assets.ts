@@ -11,6 +11,7 @@ export const TEXTURE_KEYS = {
   TILE_FLOOR_ALT: 'iso-tile-floor-alt',
   TILE_PILLAR: 'iso-tile-pillar',
   HERO: 'unit-hero',
+  ALLY: 'unit-ally',
   CAPANGA: 'unit-capanga',
   ROOK: 'unit-rook',
   ELITE: 'unit-elite',
@@ -24,6 +25,7 @@ export function preloadExternalAssets(scene: Phaser.Scene) {
   scene.load.image(TEXTURE_KEYS.TILE_FLOOR_ALT, '/assets/tiles/floor-alt.png');
   scene.load.image(TEXTURE_KEYS.TILE_PILLAR, '/assets/tiles/pillar.png');
   scene.load.image(TEXTURE_KEYS.HERO, '/assets/sprites/hero.png');
+  scene.load.image(TEXTURE_KEYS.ALLY, '/assets/sprites/hero.png');
   scene.load.image(TEXTURE_KEYS.CAPANGA, '/assets/sprites/capanga.png');
   scene.load.image(TEXTURE_KEYS.ROOK, '/assets/sprites/rook.png');
   scene.load.image(TEXTURE_KEYS.ELITE, '/assets/sprites/elite.png');
@@ -46,6 +48,15 @@ export function ensurePlaytestTextures(scene: Phaser.Scene) {
       trim: '#38bdf8',
       head: '#fde68a',
       weapon: '#c084fc',
+      isElite: false,
+    });
+  }
+  if (!scene.textures.exists(TEXTURE_KEYS.ALLY)) {
+    createCharacterTexture(scene, TEXTURE_KEYS.ALLY, {
+      cloak: '#166534',
+      trim: '#4ade80',
+      head: '#fde68a',
+      weapon: '#a7f3d0',
       isElite: false,
     });
   }

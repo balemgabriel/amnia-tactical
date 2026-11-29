@@ -1,7 +1,9 @@
 'use client';
 
+import { heightLabel } from '@/game/verticality';
 import { useGameCommands, useGameState } from '@/state/gameStore';
 import type { PartyMemberSummary } from '@/types/game';
+import { MAX_COMPANIONS } from '@/types/shop';
 
 import { HudMeter } from './HudMeter';
 import { HudTooltip } from './HudTooltip';
@@ -122,10 +124,28 @@ export function HudPartyPanel() {
         })}
       </div>
 
-      {!commands?.selectPartyMember && (
-        <p className="mt-2 text-[length:var(--hud-sm)] text-slate-600">
-          {/* TODO(game): plugar troca de personagem quando houver party real. */}
-          Troca rápida ainda não conectada ao combate.
+      {state?.companions && state.companions.length > 0 && (
+        <p className="mt-2 text-[length:var(--hud-sm)] text-slate-500">
+          Companheiros {state.companions.length}/{MAX_COMPANIONS} ·{' '}
+          {state.companions
+            .map((companion) => {
+              const role =
+                companion.role === 'healer'
+                  ? 'curandeiro'
+                  : companion.role === 'attacker'
+                    ? 'atacante'
+                    : 'apoio';
+              return `${companion.name} (${role})`;
+            })
+            .join(' · ')}
+        </p>
+      )}
+
+      {(state?.playerElevation ?? 0) > 0 && (
+        <p className="mt-2 text-[length:var(--hud-sm)] text-slate-500">
+          Altura: {heightLabel(state?.playerElevation ?? 0)} (Z=
+          {state?.playerElevation ?? 0}) · botão direito em tiles elevados para Subir,
+          Pular ou Escalar.
         </p>
       )}
     </section>

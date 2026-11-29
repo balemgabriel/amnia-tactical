@@ -2,19 +2,24 @@
 
 import { useState } from 'react';
 
-import { ImportCharacterPanel } from './ImportCharacterPanel';
+import { useShop } from '@/state/shopStore';
 import type { ImportedCharacterLoadout } from '@/types/characterImport';
+
+import { EquipmentShopPanel } from './EquipmentShopPanel';
+import { ImportCharacterPanel } from './ImportCharacterPanel';
 
 interface MainMenuProps {
   onEnterArena: () => void;
-  onImportAndEnterArena: (loadout: ImportedCharacterLoadout) => void;
+  /** Importação guarda a ficha-base e abre a loja antes da arena. */
+  onImport: (loadout: ImportedCharacterLoadout) => void;
 }
 
-type View = 'menu' | 'import';
+type View = 'menu' | 'import' | 'shop';
 
 /** Portal pequeno: o jogo só é montado depois que o jogador escolhe uma opção. */
-export function MainMenu({ onEnterArena, onImportAndEnterArena }: MainMenuProps) {
+export function MainMenu({ onEnterArena, onImport }: MainMenuProps) {
   const [view, setView] = useState<View>('menu');
+  const shop = useShop();
 
   return (
     <main className="flex h-screen items-center justify-center overflow-hidden p-4 text-slate-100">
@@ -23,12 +28,18 @@ export function MainMenu({ onEnterArena, onImportAndEnterArena }: MainMenuProps)
           Amnia Tactical
         </p>
         <h1 className="mt-1 font-display text-3xl tracking-wide text-amber-200 md:text-4xl">
-          {view === 'menu' ? 'Escolha sua próxima ação' : 'Importar ficha do Amnia v2'}
+          {view === 'menu'
+            ? 'Escolha sua próxima ação'
+            : view === 'shop'
+              ? 'Loja de equipamentos'
+              : 'Importar ficha do Amnia v2'}
         </h1>
         <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-slate-400">
           {view === 'menu'
-            ? 'Entre na arena de playtest ou traga uma ficha do criador do Amnia v2.'
-            : 'Cole o código exportado ou o JSON, valide a prévia e entre na arena com o personagem.'}
+            ? 'Entre na arena de playtest, visite a loja de equipamentos ou traga uma ficha do criador do Amnia v2.'
+            : view === 'shop'
+              ? 'Compre com zigs, equipamentos e aliados antes de entrar na arena de teste.'
+              : 'Cole o código exportado ou o JSON, valide a prévia e entre na arena com o personagem.'}
         </p>
 
         {view === 'menu' ? (
@@ -45,6 +56,15 @@ export function MainMenu({ onEnterArena, onImportAndEnterArena }: MainMenuProps)
               detail="Playtest isométrico com o grupo padrão"
               onClick={onEnterArena}
             />
+            <button
+              type="button"
+              onClick={() => setView('shop')}
+              className="mx-auto flex w-full max-w-md items-center justify-center gap-2 rounded-lg border border-slate-800/80 bg-slate-950/40 px-4 py-2 text-xs font-semibold text-slate-400 transition hover:border-amber-500/50 hover:text-amber-200"
+            >
+              <span aria-hidden="true">🛒</span>
+              Loja de equipamentos · {shop.state.zigs} zigs
+              <span className="text-amber-300">›</span>
+            </button>
             <MenuOption
               icon="🎓"
               label="Tutorial"
@@ -52,6 +72,11 @@ export function MainMenu({ onEnterArena, onImportAndEnterArena }: MainMenuProps)
               disabled
             />
           </div>
+        ) : view === 'shop' ? (
+          <EquipmentShopPanel
+            onClose={() => setView('menu')}
+            onEnterArena={onEnterArena}
+          />
         ) : (
           <div className="mt-6 text-left">
             <button
@@ -63,8 +88,8 @@ export function MainMenu({ onEnterArena, onImportAndEnterArena }: MainMenuProps)
             </button>
             <ImportCharacterPanel
               initiallyOpen
-              applyLabel="Entrar na arena com esta ficha"
-              onApply={onImportAndEnterArena}
+              applyLabel="Visitar a loja com esta ficha"
+              onApply={onImport}
             />
           </div>
         )}
