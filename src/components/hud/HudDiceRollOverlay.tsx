@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { getDoubleSixBonus } from '@/game/dice';
 import { useGameCommands, useGameState } from '@/state/gameStore';
 import type { DiceRollDisplay, DiceRollResult } from '@/types/game';
 
@@ -87,9 +88,14 @@ function DiceColumn({
       </div>
       <p className="mt-1 font-mono text-[length:var(--hud-sm)] text-slate-400">
         {roll
-          ? `${roll.successes} sucs • MoS ${roll.mos >= 0 ? `+${roll.mos}` : roll.mos}`
+          ? `${roll.successes} sucs${getDoubleSixBonus(roll.rolls) > 0 ? ` (+${getDoubleSixBonus(roll.rolls)} de 6 duplo)` : ''} • MoS ${roll.mos >= 0 ? `+${roll.mos}` : roll.mos}`
           : '—'}
       </p>
+      {roll && roll.tier === 'CRITICAL' && getDoubleSixBonus(roll.rolls) > 0 && (
+        <p className="text-[length:var(--hud-xs)] font-bold text-amber-300">
+          Crítico por dupla de 6
+        </p>
+      )}
     </div>
   );
 }

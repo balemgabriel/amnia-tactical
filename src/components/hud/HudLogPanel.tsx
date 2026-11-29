@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
+import { getDoubleSixBonus } from '@/game/dice';
 import { useGameState } from '@/state/gameStore';
 import type { CombatLogEntry } from '@/types/game';
 
@@ -258,8 +259,11 @@ export function HudLogPanel() {
               <p className="text-[length:var(--hud-sm)] leading-snug">{entry.message}</p>
               {entry.roll && (
                 <p className="mt-0.5 font-mono text-[length:var(--hud-xs)] opacity-60">
-                  [{entry.roll.rolls.join(', ')}] → {entry.roll.successes} sucs • MoS{' '}
-                  {entry.roll.mos >= 0 ? `+${entry.roll.mos}` : entry.roll.mos}
+                  [{entry.roll.rolls.join(', ')}] → {entry.roll.successes} sucs
+                  {getDoubleSixBonus(entry.roll.rolls) > 0
+                    ? ` (+${getDoubleSixBonus(entry.roll.rolls)} de 6 duplo)`
+                    : ''}{' '}
+                  • MoS {entry.roll.mos >= 0 ? `+${entry.roll.mos}` : entry.roll.mos}
                 </p>
               )}
               {entry.macula && (

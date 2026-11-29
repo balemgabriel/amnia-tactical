@@ -1,6 +1,13 @@
 import * as Phaser from 'phaser';
 
 import {
+  getRunePmCost,
+  getRuneSetPmCost,
+  getRunaLevels,
+  getRunaSlug,
+  getSelectedRuneLevel,
+  MAX_UNLOCKED_RUNE_LEVEL,
+  resolveRunaEntry,
   RUNAS_DATABASE,
   type EfeitoMagia,
   type Runa,
@@ -42,8 +49,9 @@ import {
   weakPointBonusDice,
 } from '@/game/combat';
 import {
-  classifyMoS,
+  classifyRollTier,
   computeDamageFromMoS,
+  getDiceSuccesses,
   getRepeatPenaltyDice,
   rollDicePool,
 } from '@/game/dice';
@@ -117,7 +125,6 @@ import type {
 } from '@/types/combat';
 
 const MAX_PLAYER_PA = 4;
-const COMPLEX_PA_COST = 2;
 const ENEMY_CLOCK_MAX = 8;
 
 // Loadout inicial do playtest puxado diretamente do RUNAS_DATABASE
@@ -199,9 +206,12 @@ interface PendingReactionContext {
 interface ActiveCast {
   abilityId: string;
   label: string;
+  /** IDs originais da ficha; a identidade da runa é o slug, sem o nível. */
   runaIds: string[];
-  basePmCost: number;
-  investedPm: number;
+  /** Entradas reais do catálogo no nível escolhido (1-5 por enquanto). */
+  runes: Runa[];
+  /** Custo já calculado: soma das entradas escolhidas, sem somar PM investido. */
+  totalPmCost: number;
   primaryRuna: Runa;
 }
 
@@ -253,7 +263,8 @@ export class TacticalScene extends Phaser.Scene {
   /** `rune:<id>` ou `spell:<id>`; null fecha o card de conjuração. */
   private activeAbilityId: string | null = null;
   /** PM planejados por runa; só são debitados no clique no alvo. */
-  private runeInvestments: Record<string, number> = {};
+  /** Nível escolhido por slug de runa; o PM só é debitado na conjuração. */
+  private runeLevels: Record<string, number> = {};
   /** Configurações derivadas da ficha; playtest usa valores conservadores. */
   private movementTilesPerPa = 1;
   private suppressionRecovery = 2 + DEFAULT_PLAYER_STATS.magicBonus;
@@ -279,7 +290,6 @@ export class TacticalScene extends Phaser.Scene {
     MOVE: 0,
     BASIC_ATTACK: 0,
     RUNA: 0,
-    COMPLEX_ATTACK: 0,
   };
 
   private enemyClock = 0;
@@ -397,7 +407,7 @@ export class TacticalScene extends Phaser.Scene {
       this.importedLoadout?.suppressionRecovery ??
       2 + DEFAULT_PLAYER_STATS.magicBonus;
     this.activeAbilityId = null;
-    this.runeInvestments = {};
+    this.runeLevels = {};
     this.diceRoll = null;
     this.pendingPlayerRoll = null;
     this.carMagicRerollAvailable = true;
@@ -683,7 +693,7 @@ export class TacticalScene extends Phaser.Scene {
     this.actionMode = mode;
     if (mode !== 'RUNA') {
       this.activeAbilityId = null;
-      this.runeInvestments = {};
+      this.runeLevels = {};
     }
     this.redrawOverlays();
     this.emitUIState();
@@ -700,13 +710,11 @@ export class TacticalScene extends Phaser.Scene {
 
     if (abilityId.startsWith('mode:')) {
       const mode = abilityId.slice(5) as ActionMode;
-      if (
-        !['MOVE', 'BASIC_ATTACK', 'RUNA', 'COMPLEX_ATTACK'].includes(mode)
-      ) {
+      if (!['MOVE', 'BASIC_ATTACK', 'RUNA'].includes(mode)) {
         return;
       }
       this.activeAbilityId = null;
-      this.runeInvestments = {};
+      this.runeLevels = {};
       this.actionMode = mode;
       this.redrawOverlays();
       this.emitUIState();
@@ -743,40 +751,69 @@ export class TacticalScene extends Phaser.Scene {
     this.emitUIState();
   }
 
-  /** PM investidos elevam o nível efetivo da runa (+1 nível por PM). */
-  public setRuneInvestment(runaId: string, pm: number) {
+  /**
+   * Escolhe o nível da runa dentro da escada publicada. Níveis 6-7 continuam
+   * travados; o custo final é recalculado pela entrada resolvida, sem somar PM
+   * investido duas vezes.
+   */
+  public setRuneLevel(runaId: string, level: number) {
     if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
     const cast = this.getActiveCast();
-    if (!cast || !cast.runaIds.includes(runaId)) return;
+    const slug = getRunaSlug(runaId);
+    if (!cast || !cast.runaIds.some((id) => getRunaSlug(id) === slug)) return;
 
-    const runa = RUNAS_DATABASE.find((entry) => entry.id === runaId);
-    if (!runa) return;
-
-    const otherInvested = cast.runaIds
-      .filter((id) => id !== runaId)
-      .reduce((sum, id) => sum + (this.runeInvestments[id] ?? 0), 0);
-    const maxByLevel = Math.max(0, 7 - runa.nivel);
-    const maxByPm = Math.max(
-      0,
-      this.player.stats.pm - cast.basePmCost - otherInvested,
+    const wanted = Math.round(level);
+    const available = getRunaLevels(runaId).filter(
+      (value) => value <= MAX_UNLOCKED_RUNE_LEVEL,
     );
-    const value = Math.min(Math.max(0, Math.round(pm)), maxByLevel, maxByPm);
+    if (!available.includes(wanted)) return;
 
-    if (value === 0) {
-      delete this.runeInvestments[runaId];
-    } else {
-      this.runeInvestments[runaId] = value;
-    }
+    const chosenRune = resolveRunaEntry(runaId, wanted);
+    if (!chosenRune) return;
+    const otherCost = cast.runes
+      .filter((rune) => getRunaSlug(rune.id) !== slug)
+      .reduce((sum, rune) => sum + getRunePmCost(rune), 0);
+    if (otherCost + getRunePmCost(chosenRune) > this.player.stats.pm) return;
+
+    this.runeLevels[slug] = wanted;
     this.emitUIState();
   }
 
   public clearAbility() {
     if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
     this.activeAbilityId = null;
-    this.runeInvestments = {};
+    this.runeLevels = {};
     if (this.actionMode === 'RUNA') this.actionMode = 'MOVE';
     this.redrawOverlays();
     this.emitUIState();
+  }
+
+  /** Resolve as entradas do catálogo no nível escolhido para cada runa da magia. */
+  private resolveCastRunes(runaIds: string[]): Runa[] {
+    return runaIds
+      .map((id) => {
+        const level = getSelectedRuneLevel(id, this.runeLevels);
+        return resolveRunaEntry(id, level);
+      })
+      .filter((runa): runa is Runa => Boolean(runa));
+  }
+
+  private buildActiveCast(
+    abilityId: string,
+    label: string,
+    runaIds: string[],
+  ): ActiveCast | null {
+    const runes = this.resolveCastRunes(runaIds);
+    const primaryRuna = runes[0];
+    if (!primaryRuna) return null;
+    return {
+      abilityId,
+      label,
+      runaIds,
+      runes,
+      totalPmCost: getRuneSetPmCost(runaIds, this.runeLevels),
+      primaryRuna,
+    };
   }
 
   private getActiveCast(): ActiveCast | null {
@@ -791,37 +828,15 @@ export class TacticalScene extends Phaser.Scene {
       const spell = this.availableSpells.find(
         (entry) => entry.id === abilityId.slice(6),
       );
-      const runaIds = spell?.runaIds ?? [];
-      const primaryRuna = RUNAS_DATABASE.find(
-        (runa) => runa.id === runaIds[0],
-      );
-      if (!spell || !primaryRuna) return null;
-      return {
-        abilityId,
-        label: spell.name,
-        runaIds,
-        basePmCost: spell.basePmCost,
-        investedPm: runaIds.reduce(
-          (sum, id) => sum + (this.runeInvestments[id] ?? 0),
-          0,
-        ),
-        primaryRuna,
-      };
+      if (!spell || spell.runaIds.length === 0) return null;
+      return this.buildActiveCast(abilityId, spell.name, spell.runaIds);
     }
 
     if (abilityId.startsWith('rune:')) {
-      const runa = this.availableRunas.find(
-        (entry) => entry.id === abilityId.slice(5),
-      );
+      const runaId = abilityId.slice(5);
+      const runa = this.availableRunas.find((entry) => entry.id === runaId);
       if (!runa) return null;
-      return {
-        abilityId,
-        label: runa.nome,
-        runaIds: [runa.id],
-        basePmCost: runa.custo_base,
-        investedPm: this.runeInvestments[runa.id] ?? 0,
-        primaryRuna: runa,
-      };
+      return this.buildActiveCast(abilityId, runa.nome, [runa.id]);
     }
 
     return null;
@@ -983,7 +998,7 @@ export class TacticalScene extends Phaser.Scene {
     this.player.stats.arcaneHeat -= recovered;
     this.player.stats.magicLocked = true;
     this.activeAbilityId = null;
-    this.runeInvestments = {};
+    this.runeLevels = {};
     this.spawnFloatingText(this.player.pos, `-${recovered} Limiar`, 0x38bdf8);
     this.addLog(
       `Supressão (1 PA): -${recovered} Limiar (2 + atributo-chave), PM zerados. Magias bloqueadas até o próximo turno.`,
@@ -1852,7 +1867,8 @@ export class TacticalScene extends Phaser.Scene {
           this.spawnFloatingText(pivotTile, 'Pivô!', 0x38bdf8);
         }
         const rolls = (ctx.attackerRoll?.rolls ?? []).slice(1);
-        const successes = rolls.filter((face) => face === 6).length;
+        const successes =
+          getDiceSuccesses(rolls) + (ctx.attackerRoll?.extraSuccesses ?? 0);
         ctx.attackerRoll = {
           rolls,
           diceCount: rolls.length,
@@ -1861,7 +1877,7 @@ export class TacticalScene extends Phaser.Scene {
           successes,
           difficulty: 1,
           mos: successes - 1,
-          tier: classifyMoS(successes - 1),
+          tier: classifyRollTier(successes - 1, rolls),
         };
         finalDamage = computeDamageFromMoS(successes - 1, 'ENEMY_ATTACK');
         label = 'Pivô';
@@ -2171,8 +2187,6 @@ export class TacticalScene extends Phaser.Scene {
 
     if (this.actionMode === 'BASIC_ATTACK') {
       this.tryPlayerBasicAttack(target);
-    } else if (this.actionMode === 'COMPLEX_ATTACK') {
-      this.tryPlayerComplexAttack(target);
     }
   }
 
@@ -2244,7 +2258,7 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   /** Dano extra de manobras/magias que dura até o próximo ataque. */
-  private getAttackBonusDamage(kind: 'BASIC_ATTACK' | 'MAGIC' | 'COMPLEX_ATTACK'): number {
+  private getAttackBonusDamage(kind: 'BASIC_ATTACK' | 'MAGIC'): number {
     const stats = this.player.stats;
     const melee = kind !== 'MAGIC';
     const heavy = melee ? (stats.heavyAttackDamage ?? 0) : 0;
@@ -2262,7 +2276,7 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   /** Efeitos de um único ataque são consumidos após a resolução. */
-  private consumeAttackModifiers(kind: 'BASIC_ATTACK' | 'MAGIC' | 'COMPLEX_ATTACK') {
+  private consumeAttackModifiers(kind: 'BASIC_ATTACK' | 'MAGIC') {
     const stats = this.player.stats;
     stats.heavyAttackDamage = 0;
     stats.nextAttackDamagePenalty = 0;
@@ -2360,85 +2374,11 @@ export class TacticalScene extends Phaser.Scene {
     });
   }
 
-  private tryPlayerComplexAttack(target: EnemyEntity) {
-    if (this.player.stats.pa < COMPLEX_PA_COST) {
-      this.addLog('PA insuficiente (Golpe Sísmico = 2 PA).', 'error');
-      return;
-    }
-    const reach = 1 + (this.player.stats.reachBonus ?? 0);
-    if (chebyshevDistance(this.player.pos, target.pos) > reach) {
-      this.addLog(`Inimigo fora de alcance (${reach} espaço(s)).`, 'error');
-      return;
-    }
-
-    const repeatPenalty = getRepeatPenaltyDice(this.actionCounts.COMPLEX_ATTACK);
-    const physicalPenalty =
-      (this.player.stats.exhausted ? 1 : 0) + (this.isOvercharged() ? 2 : 0);
-    const difficulty = this.getAttackDifficulty(target);
-    const bonusDamage = this.getAttackBonusDamage('COMPLEX_ATTACK');
-    const sweep = Boolean(this.player.stats.sweepActive);
-
-    this.player.stats.pa -= COMPLEX_PA_COST;
-    this.actionCounts.COMPLEX_ATTACK += 1;
-    this.breakHidden();
-
-    const weakPointDice = weakPointBonusDice(target.stats.flags, this.calledShot ?? undefined);
-    if (weakPointDice > 0) {
-      this.addLog(
-        `Called shot em ${target.stats.name}: +${weakPointDice}d6 por ponto fraco.`,
-        'player',
-      );
-    }
-
-    const rollParams = {
-      baseDice:
-        this.getPhysicalAttackDice(target.stats.id) +
-        2 +
-        this.getInitiativeBonusDice() +
-        weakPointDice,
-      difficulty,
-      repeatPenalty,
-      exhaustedPenalty: physicalPenalty,
-    };
-    const roll = rollDicePool(rollParams);
-
-    this.presentPlayerRoll({
-      label: 'Golpe Sísmico (2 PA)',
-      tone: 'player',
-      attackerName: this.player.stats.name,
-      defenderName: target.stats.name,
-      rollParams,
-      roll,
-      ...defenseDisplay(difficulty),
-      describe: (final) =>
-        this.describeAttackOutcome(
-          target,
-          final,
-          'Golpe Sísmico (2 PA)',
-          'player',
-          'COMPLEX_ATTACK',
-          bonusDamage,
-        ),
-      commit: (final) => {
-        this.commitAttackOutcome(
-          target,
-          final,
-          'Golpe Sísmico (2 PA)',
-          'player',
-          'COMPLEX_ATTACK',
-          bonusDamage,
-        );
-        if (sweep) this.applySweep(target, final, 'COMPLEX_ATTACK', bonusDamage, reach);
-        this.consumeAttackModifiers('COMPLEX_ATTACK');
-      },
-    });
-  }
-
   /** Varrer: o mesmo ataque atinge cada inimigo no alcance, com -1 dano por extra. */
   private applySweep(
     origin: EnemyEntity,
     roll: DiceRollResult,
-    kind: 'BASIC_ATTACK' | 'COMPLEX_ATTACK',
+    kind: 'BASIC_ATTACK',
     bonusDamage: number,
     reach: number,
   ) {
@@ -2466,8 +2406,7 @@ export class TacticalScene extends Phaser.Scene {
       this.addLog('Selecione uma runa ou magia antes de conjurar.', 'error');
       return;
     }
-    const { runaIds, basePmCost, investedPm, primaryRuna, label } = cast;
-    const totalPm = basePmCost + investedPm;
+    const { runes: castRunes, totalPmCost: totalPm, primaryRuna, label } = cast;
 
     if (this.player.stats.pa < 1) {
       this.addLog('PA insuficiente (Conjurar = 1 PA).', 'error');
@@ -2481,16 +2420,10 @@ export class TacticalScene extends Phaser.Scene {
       return;
     }
     if (this.player.stats.pm < totalPm) {
-      this.addLog(
-        `PM insuficiente (${label} custa ${totalPm} PM, incluindo ${investedPm} investido(s)).`,
-        'error',
-      );
+      this.addLog(`PM insuficiente (${label} custa ${totalPm} PM).`, 'error');
       return;
     }
 
-    const castRunes = runaIds
-      .map((runaId) => RUNAS_DATABASE.find((entry) => entry.id === runaId))
-      .filter((runa): runa is Runa => Boolean(runa));
     const selfCast = isSelfCast(castRunes);
     const rangeTiles = getMagicRangeTiles(castRunes);
 
@@ -2519,20 +2452,19 @@ export class TacticalScene extends Phaser.Scene {
 
     const repeatPenalty = getRepeatPenaltyDice(this.actionCounts.RUNA);
     const exhaustedPenalty = this.player.stats.exhausted ? 1 : 0;
+    // O nível é o da entrada escolhida; efeitos de MODIFICADOR_RUNA podem
+    // elevá-lo, mas 6-7 seguem travados nesta etapa.
     const effectiveLevel = Math.min(
-      7,
-      primaryRuna.nivel +
-        (this.runeInvestments[primaryRuna.id] ?? 0) +
-        getMagicLevelBonus(castRunes),
+      MAX_UNLOCKED_RUNE_LEVEL,
+      primaryRuna.nivel + getMagicLevelBonus(castRunes),
     );
     // Cx da magia: a Inteligência-chave reduz a dificuldade de SAVE/Mácula.
     const complexity = spellComplexity(castRunes, this.player.stats.keyAttribute);
-    // Cada PM investido vira +1 dado e +1 de dano/cura na execução.
+    // Os dados e o dano já vêm dos efeitos do nível escolhido; não somar PM de novo.
     const magicDice =
       this.player.stats.attribute +
       this.player.stats.magicBonus +
       (this.player.stats.runeBonusDice?.magia ?? 0) +
-      investedPm +
       (this.player.stats.classMagicDice ?? 0) +
       this.getInitiativeBonusDice();
 
@@ -2543,7 +2475,7 @@ export class TacticalScene extends Phaser.Scene {
     this.player.stats.arcaneHeat += totalPm;
     this.actionCounts.RUNA += 1;
     this.activeAbilityId = null;
-    this.runeInvestments = {};
+    this.runeLevels = {};
 
     if (this.isOvercharged()) {
       this.runOverloadSave(primaryRuna, complexity);
@@ -2564,7 +2496,7 @@ export class TacticalScene extends Phaser.Scene {
         player: this.player.stats,
         target: null,
         effectiveLevel,
-        investedPm,
+        investedPm: 0,
       });
 
       const deltaPv = this.player.stats.pv - pvAntes;
@@ -2634,7 +2566,7 @@ export class TacticalScene extends Phaser.Scene {
           castLabel,
           'arcane',
           'MAGIC',
-          investedPm + magicBonusDamage,
+          magicBonusDamage,
         ),
       commit: (final) => {
         const landed = final.mos - target.stats.rd >= 0;
@@ -2676,7 +2608,7 @@ export class TacticalScene extends Phaser.Scene {
           player: this.player.stats,
           target: target.stats,
           effectiveLevel,
-          investedPm,
+          investedPm: 0,
           roll: final,
           affectTarget: landed && !resisted,
         });
@@ -2701,7 +2633,7 @@ export class TacticalScene extends Phaser.Scene {
           castLabel,
           'arcane',
           'MAGIC',
-          investedPm + magicBonusDamage + outcome.spellDamage,
+          magicBonusDamage + outcome.spellDamage,
         );
         this.consumeAttackModifiers('MAGIC');
       },
@@ -2764,12 +2696,11 @@ export class TacticalScene extends Phaser.Scene {
   private buildAttackParams(
     target: EnemyEntity,
     roll: DiceRollResult,
-    kind: 'BASIC_ATTACK' | 'MAGIC' | 'COMPLEX_ATTACK',
+    kind: 'BASIC_ATTACK' | 'MAGIC',
     bonusDamage: number,
   ): AttackParams {
     const state = target.stats as CombatEnemyState;
-    const weaponDamage =
-      kind === 'MAGIC' ? 3 : kind === 'COMPLEX_ATTACK' ? 4 : 2;
+    const weaponDamage = kind === 'MAGIC' ? 3 : 2;
     const damageType =
       kind === 'MAGIC'
         ? 'ARCANO'
@@ -2799,7 +2730,7 @@ export class TacticalScene extends Phaser.Scene {
     roll: DiceRollResult,
     label: string,
     tone: CombatLogEntry['tone'],
-    kind: 'BASIC_ATTACK' | 'MAGIC' | 'COMPLEX_ATTACK',
+    kind: 'BASIC_ATTACK' | 'MAGIC',
     bonusDamage: number,
   ): { result: string; tone: CombatLogEntry['tone'] } {
     const state = target.stats as CombatEnemyState;
@@ -2824,7 +2755,7 @@ export class TacticalScene extends Phaser.Scene {
     roll: DiceRollResult,
     label: string,
     tone: CombatLogEntry['tone'],
-    kind: 'BASIC_ATTACK' | 'MAGIC' | 'COMPLEX_ATTACK',
+    kind: 'BASIC_ATTACK' | 'MAGIC',
     bonusDamage: number,
   ) {
     const { result } = this.describeAttackOutcome(
@@ -2852,7 +2783,7 @@ export class TacticalScene extends Phaser.Scene {
     roll: DiceRollResult,
     label: string,
     tone: CombatLogEntry['tone'],
-    kind: 'BASIC_ATTACK' | 'MAGIC' | 'COMPLEX_ATTACK',
+    kind: 'BASIC_ATTACK' | 'MAGIC',
     bonusDamage: number,
   ) {
     const state = target.stats as CombatEnemyState;
@@ -2967,7 +2898,7 @@ export class TacticalScene extends Phaser.Scene {
     roll: DiceRollResult,
     label: string,
     tone: CombatLogEntry['tone'],
-    kind: 'BASIC_ATTACK' | 'MAGIC' | 'COMPLEX_ATTACK',
+    kind: 'BASIC_ATTACK' | 'MAGIC',
     bonusDamage = 0,
   ) {
     this.commitAttackOutcome(target, roll, label, tone, kind, bonusDamage);
@@ -2984,7 +2915,7 @@ export class TacticalScene extends Phaser.Scene {
   private startEnemyTurn() {
     this.phase = 'ENEMY_TURN';
     this.activeAbilityId = null;
-    this.runeInvestments = {};
+    this.runeLevels = {};
     this.hoveredTile = null;
     this.highlightGraphics.clear();
     this.pathGraphics.clear();
@@ -3339,7 +3270,6 @@ export class TacticalScene extends Phaser.Scene {
       MOVE: 0,
       BASIC_ATTACK: 0,
       RUNA: 0,
-      COMPLEX_ATTACK: 0,
     };
     if (this.turnNumber > 1 && this.player?.stats.exhausted) {
       this.player.stats.exhausted = false;
@@ -3407,7 +3337,7 @@ export class TacticalScene extends Phaser.Scene {
           }
         }
       } else {
-        const color = this.actionMode === 'COMPLEX_ATTACK' ? 0xf59e0b : 0xef4444;
+        const color = 0xef4444;
         for (let row = 0; row < GRID_SIZE; row++) {
           for (let col = 0; col < GRID_SIZE; col++) {
             if (isMeleeAdjacent(this.player.pos, { col, row }) && !this.blocked[row][col]) {
@@ -3507,12 +3437,14 @@ export class TacticalScene extends Phaser.Scene {
     const auto = this.player.stats.autoSuccesses ?? 0;
     let roll = params.roll;
     if (auto > 0) {
-      const successes = roll.successes + auto;
+      const extraSuccesses = (roll.extraSuccesses ?? 0) + auto;
+      const successes = getDiceSuccesses(roll.rolls) + extraSuccesses;
       roll = {
         ...roll,
+        extraSuccesses,
         successes,
         mos: successes - roll.difficulty,
-        tier: classifyMoS(successes - roll.difficulty),
+        tier: classifyRollTier(successes - roll.difficulty, roll.rolls),
       };
       this.player.stats.autoSuccesses = 0;
       this.addLog(`Reforço: ${auto} sucesso(s) automático(s) aplicado(s).`, 'arcane');
@@ -3627,7 +3559,7 @@ export class TacticalScene extends Phaser.Scene {
       availableRunas: this.availableRunas,
       selectedRunaId: this.selectedRunaId,
       activeAbilityId: this.activeAbilityId,
-      runeInvestments: { ...this.runeInvestments },
+      runeLevels: { ...this.runeLevels },
       availableSpells: this.availableSpells,
       sheetAbilities: this.sheetAbilities,
       classAbility,

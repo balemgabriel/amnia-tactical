@@ -7,11 +7,7 @@
  * referência de regra para futuras implementações.
  */
 
-export type AcaoComando =
-  | 'MOVE'
-  | 'BASIC_ATTACK'
-  | 'COMPLEX_ATTACK'
-  | 'SUPPRESS';
+export type AcaoComando = 'MOVE' | 'BASIC_ATTACK' | 'SUPPRESS';
 
 export type AcaoCategoria =
   | 'Ações'
@@ -72,15 +68,6 @@ export const ACOES_MANOBRAS: AcaoManobra[] = [
     efeito: 'Ataque corpo a corpo adjacente com repetição penalizada.',
     implementada: true,
     comando: 'BASIC_ATTACK',
-  },
-  {
-    id: 'tactical-ataque-complexo',
-    nome: 'Golpe complexo (Sísmico)',
-    categoria: 'Já no Tactical',
-    custo: '2 PA',
-    efeito: 'Ataque adjacente com dano ampliado pela Margem de Sucesso.',
-    implementada: true,
-    comando: 'COMPLEX_ATTACK',
   },
   {
     id: 'tactical-supressao',

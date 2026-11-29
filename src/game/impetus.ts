@@ -1,4 +1,4 @@
-import { classifyMoS, rollD6 } from '@/game/dice';
+import { classifyRollTier, getDiceSuccesses, rollD6 } from '@/game/dice';
 import type { DiceRollResult } from '@/types/game';
 
 /**
@@ -52,15 +52,17 @@ export function rerollFailedDice(
   for (const index of rerolledIndices) {
     rolls[index] = rng();
   }
-  const successes = rolls.filter((face) => face === 6).length;
+  const extraSuccesses = roll.extraSuccesses ?? 0;
+  const successes = getDiceSuccesses(rolls) + extraSuccesses;
   const mos = successes - roll.difficulty;
   return {
     roll: {
       ...roll,
       rolls,
       successes,
+      extraSuccesses,
       mos,
-      tier: classifyMoS(mos),
+      tier: classifyRollTier(mos, rolls),
     },
     rerolledIndices,
   };

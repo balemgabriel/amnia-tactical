@@ -377,3 +377,108 @@ export const RUNAS_DATABASE: Runa[] = [
   {"id":"miscelaneas_sorte_n6","nome":"Sorte","circulo":"Miscelâneas","macula":"ENTROPIA_ARCANA","nivel":6,"simbolo":"○○○○○◙","lendaria":true,"custo_base":7,"descricao":"Destino manipulado. Você escolhe um evento improvável e ele acontece, desde que não seja impossível.","efeitos":[{"tipo":"UTILIDADE","categoria":"MANIPULAR_DESTINO","detalhe":"Evento improvável acontece"}]},
   {"id":"miscelaneas_sorte_n7","nome":"Sorte","circulo":"Miscelâneas","macula":"ENTROPIA_ARCANA","nivel":7,"simbolo":"○○○○○◙◙","lendaria":true,"custo_base":8,"descricao":"Probabilidade quebrada. Eventos com 1% de chance acontecem sempre; eventos com 99% de chance falham.","efeitos":[{"tipo":"UTILIDADE","categoria":"PROBABILIDADE_QUEBRADA","detalhe":"Inverte probabilidades extremas"}]}
 ];
+
+export type RuneLevel = Runa['nivel'];
+
+/** Níveis 6-7 continuam travados até existir condição Severa/Extrema/Absoluta. */
+export const MAX_UNLOCKED_RUNE_LEVEL = 5;
+
+function normalizeRuneSlug(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** Identidade da runa, sem o sufixo de nível (`elemento_fogo_n3` → `elemento-fogo`). */
+export function getRunaSlug(runaIdOrSlug: string): string {
+  return normalizeRuneSlug(runaIdOrSlug).replace(/-n[1-7]$/, '');
+}
+
+const RUNES_BY_SLUG = new Map<string, Map<number, Runa>>();
+for (const runa of RUNAS_DATABASE) {
+  const slug = getRunaSlug(runa.id);
+  let levels = RUNES_BY_SLUG.get(slug);
+  if (!levels) {
+    levels = new Map();
+    RUNES_BY_SLUG.set(slug, levels);
+  }
+  levels.set(runa.nivel, runa);
+}
+
+/** Níveis realmente publicados no catálogo para aquela runa. */
+export function getRunaLevels(runaIdOrSlug: string): number[] {
+  return [...(RUNES_BY_SLUG.get(getRunaSlug(runaIdOrSlug))?.keys() ?? [])].sort(
+    (a, b) => a - b,
+  );
+}
+
+/**
+ * Resolve a entrada do nível escolhido. Catálogos esparsos são normais: quando
+ * o nível não existe, usa a entrada publicada mais próxima (a mesma regra da
+ * importação de fichas) para não inventar efeitos.
+ */
+export function resolveRunaEntry(runaIdOrSlug: string, level: number): Runa | null {
+  const levels = RUNES_BY_SLUG.get(getRunaSlug(runaIdOrSlug));
+  if (!levels || levels.size === 0) return null;
+  const wanted = Math.max(1, Math.min(7, Math.round(level)));
+  const exact = levels.get(wanted);
+  if (exact) return exact;
+  const nearest = [...levels.keys()].reduce((best, current) => {
+    const delta = Math.abs(current - wanted);
+    const bestDelta = Math.abs(best - wanted);
+    return delta < bestDelta || (delta === bestDelta && current < best)
+      ? current
+      : best;
+  });
+  return levels.get(nearest) ?? null;
+}
+
+/** Nível inicial permitido (1-5): o da entrada, ou o mais próximo dentro do travamento. */
+export function getDefaultRuneLevel(runaIdOrSlug: string): number {
+  const available = getRunaLevels(runaIdOrSlug).filter(
+    (level) => level <= MAX_UNLOCKED_RUNE_LEVEL,
+  );
+  if (available.length === 0) return 1;
+  const original = RUNAS_DATABASE.find((runa) => runa.id === runaIdOrSlug)?.nivel ?? 1;
+  if (original <= MAX_UNLOCKED_RUNE_LEVEL && available.includes(original)) {
+    return original;
+  }
+  return [...available].reduce((best, current) =>
+    Math.abs(current - original) < Math.abs(best - original) ? current : best,
+  );
+}
+
+/** Nível escolhido no HUD, já validado contra a escada publicada da runa. */
+export function getSelectedRuneLevel(
+  runaIdOrSlug: string,
+  chosenLevels: Record<string, number>,
+): number {
+  const available = getRunaLevels(runaIdOrSlug).filter(
+    (level) => level <= MAX_UNLOCKED_RUNE_LEVEL,
+  );
+  const chosen = chosenLevels[getRunaSlug(runaIdOrSlug)];
+  if (chosen !== undefined && available.includes(chosen)) return chosen;
+  return getDefaultRuneLevel(runaIdOrSlug);
+}
+
+/**
+ * Custo em PM da entrada resolvida. Centralizado para que a futura taxa de
+ * círculo/condição seja aplicada em um único lugar, sem duplicar o investimento.
+ */
+export function getRunePmCost(runa: Runa): number {
+  return runa.custo_base;
+}
+
+/** Custo total de uma magia já no nível escolhido (sem somar PM investido). */
+export function getRuneSetPmCost(
+  runaIds: string[],
+  chosenLevels: Record<string, number> = {},
+): number {
+  return runaIds.reduce((sum, id) => {
+    const entry = resolveRunaEntry(id, getSelectedRuneLevel(id, chosenLevels));
+    return sum + (entry ? getRunePmCost(entry) : 0);
+  }, 0);
+}

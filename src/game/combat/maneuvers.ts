@@ -75,11 +75,6 @@ const RULES: ManeuverRule[] = [
     effects: [{ kind: 'setActionMode', mode: 'BASIC_ATTACK' }],
   },
   {
-    id: 'tactical-ataque-complexo',
-    paCost: 0,
-    effects: [{ kind: 'setActionMode', mode: 'COMPLEX_ATTACK' }],
-  },
-  {
     id: 'tactical-supressao',
     paCost: 1,
     effects: [{ kind: 'suppress' }],

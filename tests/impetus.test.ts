@@ -9,11 +9,11 @@ import {
   rerollFailedDice,
   spendImpetus,
 } from '@/game/impetus';
-import { rollDicePool } from '@/game/dice';
+import { classifyRollTier, getDiceSuccesses, rollDicePool } from '@/game/dice';
 import type { DiceRollResult } from '@/types/game';
 
 function makeRoll(rolls: number[], difficulty = 1): DiceRollResult {
-  const successes = rolls.filter((face) => face === 6).length;
+  const successes = getDiceSuccesses(rolls);
   const mos = successes - difficulty;
   return {
     rolls,
@@ -23,7 +23,7 @@ function makeRoll(rolls: number[], difficulty = 1): DiceRollResult {
     successes,
     difficulty,
     mos,
-    tier: mos < 0 ? 'FAIL' : mos === 0 ? 'PARTIAL' : mos <= 2 ? 'BASIC' : 'CRITICAL',
+    tier: classifyRollTier(mos, rolls),
   };
 }
 
@@ -50,9 +50,9 @@ describe('Ímpeto do Perfeccionista', () => {
   it('troca só os dados falhos e recalcula MoS/tier', () => {
     const roll = rollDicePool({ baseDice: 5, difficulty: 2 });
     roll.rolls = [6, 1, 4, 6, 2];
-    roll.successes = 2;
-    roll.mos = 0;
-    roll.tier = 'PARTIAL';
+    roll.successes = 4;
+    roll.mos = 2;
+    roll.tier = classifyRollTier(roll.mos, roll.rolls);
 
     const faces = [6, 3];
     let cursor = 0;
@@ -60,9 +60,9 @@ describe('Ímpeto do Perfeccionista', () => {
 
     expect(result.rerolledIndices).toEqual([1, 4]);
     expect(result.roll.rolls).toEqual([6, 6, 4, 6, 3]);
-    expect(result.roll.successes).toBe(3);
-    expect(result.roll.mos).toBe(1);
-    expect(result.roll.tier).toBe('BASIC');
+    expect(result.roll.successes).toBe(5);
+    expect(result.roll.mos).toBe(3);
+    expect(result.roll.tier).toBe('CRITICAL');
     expect(result.roll.diceCount).toBe(roll.diceCount);
     expect(result.roll.difficulty).toBe(roll.difficulty);
     expect(result.roll.repeatPenalty).toBe(roll.repeatPenalty);
@@ -85,7 +85,9 @@ describe('Ímpeto do Perfeccionista', () => {
 
     expect(impetus).toBe(3);
     expect(roll.rolls).toEqual([6, 6, 5]);
-    expect(roll.mos).toBe(0);
+    expect(roll.successes).toBe(4);
+    expect(roll.mos).toBe(2);
+    expect(roll.tier).toBe('CRITICAL');
   });
 
   it('não gasta Ímpeto abaixo de zero', () => {

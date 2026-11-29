@@ -1,4 +1,11 @@
-import { RUNAS_DATABASE } from '@/data/runas';
+import {
+  getRunePmCost,
+  getRuneSetPmCost,
+  getSelectedRuneLevel,
+  resolveRunaEntry,
+  RUNAS_DATABASE,
+  type Runa,
+} from '@/data/runas';
 import { runeCircleTone, type RuneCircleTone } from '@/data/runeCircleColors';
 import { getRepeatPenaltyDice } from '@/game/dice';
 import type {
@@ -99,6 +106,15 @@ export function isAbilityEnabled(ability: HudAbility): boolean {
   return ability.status === 'READY' || ability.status === 'SELECTED';
 }
 
+function selectedRuneEntry(runaId: string, state: GameUIState | null): Runa {
+  const level = getSelectedRuneLevel(runaId, state?.runeLevels ?? {});
+  return resolveRunaEntry(runaId, level) ?? RUNAS_DATABASE[0];
+}
+
+function selectedCost(runaIds: string[], state: GameUIState | null): number {
+  return getRuneSetPmCost(runaIds, state?.runeLevels ?? {});
+}
+
 export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups {
   const core: HudAbility[] = [
     {
@@ -168,19 +184,22 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
   }
 
   const repeatPenalty = getRepeatPenaltyDice(state?.actionCounts.RUNA ?? 0);
-  const runes: HudAbility[] = (state?.availableRunas ?? []).map((runa, index) => ({
+  const runes: HudAbility[] = (state?.availableRunas ?? []).map((runa, index) => {
+    const entry = selectedRuneEntry(runa.id, state);
+    const pmCost = getRunePmCost(entry);
+    return {
     id: `rune-${runa.id}`,
     label: runa.nome,
-    icon: runa.simbolo || '✦',
+    icon: entry.simbolo || '✦',
     shortcut: String(4 + index),
     paCost: 1,
-    pmCost: runa.custo_base,
-    range: describeRuneRange(runa),
-    effect: describeRuneEffect(runa),
+    pmCost,
+    range: describeRuneRange(entry),
+    effect: describeRuneEffect(entry),
     requirements: [
-      `Círculo ${runa.circulo}`,
-      runa.requisito,
-      `Mácula: ${runa.macula}`,
+      `Círculo ${entry.circulo}`,
+      entry.requisito,
+      `Mácula: ${entry.macula}`,
     ]
       .filter(Boolean)
       .join(' • '),
@@ -190,7 +209,7 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
     status: resolveStatus({
       state,
       paCost: 1,
-      pmCost: runa.custo_base,
+      pmCost,
       selected:
         state?.activeAbilityId === `rune:${runa.id}` ||
         (state?.activeAbilityId === null &&
@@ -200,11 +219,15 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
     }),
     tone: runeCircleTone(runa.circulo),
     action: { command: 'rune', runaId: runa.id },
-  }));
+    };
+  });
 
   const runaCount = runes.length;
   const spells: HudAbility[] = (state?.availableSpells ?? []).map((spell, index) => {
-    const firstRuna = RUNAS_DATABASE.find((runa) => runa.id === spell.runaIds[0]);
+    const firstRuna = spell.runaIds[0]
+      ? selectedRuneEntry(spell.runaIds[0], state)
+      : null;
+    const pmCost = selectedCost(spell.runaIds, state);
     const shortcutNumber = 4 + runaCount + index;
     return {
       id: `spell-${spell.id}`,
@@ -212,21 +235,20 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
       icon: '✧',
       shortcut: shortcutNumber <= 9 ? String(shortcutNumber) : '·',
       paCost: 1,
-      pmCost: spell.basePmCost,
+      pmCost,
       range: firstRuna ? describeRuneRange(firstRuna) : '3 tiles',
       effect:
         spell.runaIds
-          .map((id) => RUNAS_DATABASE.find((runa) => runa.id === id)?.nome)
-          .filter(Boolean)
+          .map((id) => selectedRuneEntry(id, state).nome)
           .join(' + ') || 'Sem runas reconhecidas no catálogo interno.',
       requirements: firstRuna
         ? `Runa principal: ${firstRuna.circulo}.`
         : undefined,
-      note: 'O card permite investir PM e elevar o nível efetivo das runas.',
+      note: 'O card permite escolher o nível (1-5) de cada runa.',
       status: resolveStatus({
         state,
         paCost: 1,
-        pmCost: spell.basePmCost,
+        pmCost,
         selected: state?.activeAbilityId === `spell:${spell.id}`,
         locked: state?.player.magicLocked,
       }),

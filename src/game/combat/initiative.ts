@@ -38,13 +38,24 @@ export function buildDeck(includeJokers = true): InitiativeCard[] {
   return cards;
 }
 
+/** Inteiro seguro em [0, max): rejeita bytes acima do último múltiplo de `max`. */
+function secureIntBelow(max: number): number {
+  const limit = Math.floor(256 / max) * max;
+  const bytes = new Uint8Array(1);
+  do {
+    crypto.getRandomValues(bytes);
+  } while (bytes[0] >= limit);
+  return bytes[0] % max;
+}
+
 /** Fisher-Yates com RNG injetável para testes determinísticos. */
-export function shuffle<T>(items: readonly T[], rng: () => number = Math.random): T[] {
+export function shuffle<T>(items: readonly T[], rng?: () => number): T[] {
   const result = [...items];
   for (let index = result.length - 1; index > 0; index -= 1) {
-    const target = Math.floor(rng() * (index + 1));
-    const safeTarget = Math.min(index, Math.max(0, target));
-    [result[index], result[safeTarget]] = [result[safeTarget], result[index]];
+    const target = rng
+      ? Math.min(index, Math.max(0, Math.floor(rng() * (index + 1))))
+      : secureIntBelow(index + 1);
+    [result[index], result[target]] = [result[target], result[index]];
   }
   return result;
 }
@@ -128,7 +139,7 @@ export function orderInitiativeEntries(entries: InitiativeEntry[]): InitiativeEn
 export function dealInitiative(
   players: readonly { id: string; name: string }[],
   enemies: readonly CombatEnemyState[],
-  rng: () => number = Math.random,
+  rng?: () => number,
   allies: readonly { id: string; name: string }[] = [],
 ): InitiativeEntry[] {
   const actors = groupInitiativeActors(players, enemies, allies);

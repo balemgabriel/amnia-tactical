@@ -21,11 +21,7 @@ export type TurnPhase =
   | 'VICTORY'
   | 'DEFEAT';
 
-export type ActionMode =
-  | 'MOVE'
-  | 'BASIC_ATTACK'
-  | 'RUNA'
-  | 'COMPLEX_ATTACK';
+export type ActionMode = 'MOVE' | 'BASIC_ATTACK' | 'RUNA';
 
 /** Reações do Codex. Uma reação grátis por turno, fora da vez do jogador. */
 export type ReactionType =
@@ -49,7 +45,8 @@ export interface ReactionOption {
   reason?: string;
 }
 
-export type MoSTier = 'FAIL' | 'PARTIAL' | 'BASIC' | 'CRITICAL';
+/** Sucesso não tem subdivisão; crítico vem apenas da dupla de 6. */
+export type MoSTier = 'FAIL' | 'BASIC' | 'CRITICAL';
 
 export interface GridPos {
   col: number;
@@ -222,6 +219,8 @@ export interface DiceRollResult {
   repeatPenalty: number;
   exhaustedPenalty: number;
   successes: number;
+  /** Sucessos de efeitos (não vêm dos dados); sobrevivem a re-rolagens. */
+  extraSuccesses?: number;
   difficulty: number;
   mos: number;
   tier: MoSTier;
@@ -293,8 +292,8 @@ export interface GameCommands {
   selectRuna: (runaId: string) => void;
   /** Seleciona `rune:<id>`, `spell:<id>` ou `mode:<ActionMode>`. */
   selectAbility: (abilityId: string) => void;
-  /** PM planejados na runa; só são gastos quando a magia é conjurada. */
-  setRuneInvestment: (runaId: string, pm: number) => void;
+  /** Nível escolhido para a runa (1-5); o PM é gasto só na conjuração. */
+  setRuneLevel: (runaId: string, level: number) => void;
   clearAbility: () => void;
   endTurn: () => void;
   suppress: () => void;
@@ -349,7 +348,8 @@ export interface GameUIState {
   selectedRunaId: string;
   /** `rune:<id>` / `spell:<id>` enquanto o card de conjuração está aberto. */
   activeAbilityId: string | null;
-  runeInvestments: Record<string, number>;
+  /** Nível escolhido por slug de runa (índice 1-5); 6-7 seguem travados. */
+  runeLevels: Record<string, number>;
   availableSpells: ImportedSpellSummary[];
   sheetAbilities: ImportedAbilitySummary[];
   /** null quando a ficha não escolheu uma habilidade central. */

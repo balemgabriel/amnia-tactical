@@ -68,7 +68,7 @@ const roll = (mos: number, successes = 2): DiceRollResult => ({
   successes,
   difficulty: successes - mos,
   mos,
-  tier: mos >= 4 ? 'CRITICAL' : mos >= 0 ? 'BASIC' : 'FAIL',
+  tier: mos < 0 ? 'FAIL' : 'BASIC',
 });
 
 describe('manobras defensivas executáveis', () => {
@@ -119,7 +119,6 @@ describe('manobras defensivas executáveis', () => {
     const ids = getManeuverRuleIds();
     expect(ids).toContain('tactical-mover');
     expect(ids).toContain('tactical-ataque-basico');
-    expect(ids).toContain('tactical-ataque-complexo');
     expect(ids).toContain('tactical-supressao');
     expect(ids).toContain('analisar-criatura');
   });
@@ -127,7 +126,7 @@ describe('manobras defensivas executáveis', () => {
 
 describe('cobertura das manobras do catálogo', () => {
   it('marca todas as entradas publicadas como implementadas', () => {
-    expect(ACOES_MANOBRAS.length).toBe(58);
+    expect(ACOES_MANOBRAS.length).toBe(57);
     for (const entry of ACOES_MANOBRAS) {
       expect(entry.implementada).toBe(true);
     }

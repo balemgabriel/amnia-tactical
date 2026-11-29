@@ -60,7 +60,7 @@ const roll = (mos: number, successes = 3): DiceRollResult => ({
   successes,
   difficulty: successes - mos,
   mos,
-  tier: mos >= 4 ? 'CRITICAL' : mos >= 0 ? 'BASIC' : 'FAIL',
+  tier: mos < 0 ? 'FAIL' : 'BASIC',
 });
 
 const cast = (

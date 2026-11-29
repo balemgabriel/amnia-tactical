@@ -69,8 +69,7 @@ export function PhaserGame({
         setActionMode: (mode) => tacticalScene.setActionMode(mode),
         selectRuna: (runaId) => tacticalScene.selectRuna(runaId),
         selectAbility: (abilityId) => tacticalScene.selectAbility(abilityId),
-        setRuneInvestment: (runaId, pm) =>
-          tacticalScene.setRuneInvestment(runaId, pm),
+        setRuneLevel: (runaId, level) => tacticalScene.setRuneLevel(runaId, level),
         clearAbility: () => tacticalScene.clearAbility(),
         endTurn: () => tacticalScene.endPlayerTurn(),
         suppress: () => tacticalScene.suppress(),

@@ -99,7 +99,6 @@ export function applyAcaoManobra(
     switch (entry.comando) {
       case 'MOVE':
       case 'BASIC_ATTACK':
-      case 'COMPLEX_ATTACK':
         commands.setActionMode(entry.comando);
         break;
       case 'SUPPRESS':
