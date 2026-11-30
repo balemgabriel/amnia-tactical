@@ -54,6 +54,48 @@ export interface GridPos {
   row: number;
 }
 
+/** Material de uma parede destrutível; define PV e RD subtrativa. */
+export type WallMaterial = 'madeira' | 'tijolos' | 'pedra';
+
+/** Estrutura do mapa: parede cega, porta ou janela. */
+export type MapFeatureKind = 'wall' | 'door' | 'window';
+
+/** Obstáculo destrutível do mapa, com portas/janelas opcionais. */
+export interface MapFeature extends GridPos {
+  id: string;
+  kind: MapFeatureKind;
+  material: WallMaterial;
+  hp: number;
+  maxHp: number;
+  rd: number;
+  /** Portas/janelas começam fechadas e são abertas com ação menor. */
+  open: boolean;
+  destroyed: boolean;
+}
+
+/** Estado de percepção de uma sentinela na área de testes de furtividade. */
+export type StealthAlert = 'UNSEEN' | 'SUSPICIOUS' | 'ALERT';
+
+/** Sentinela da área de stealth: cone, alcance e estado de alerta. */
+export interface StealthSentinelView {
+  enemyId: string;
+  name: string;
+  tier: EnemyTier;
+  facing: GridPos;
+  perception: number;
+  coneDegrees: number;
+  rangeTiles: number;
+  alert: StealthAlert;
+}
+
+/** Snapshot da área isolada de testes de furtividade. */
+export interface StealthAreaView {
+  stealthDice: number;
+  noise: number;
+  noiseRadius: number;
+  sentinels: StealthSentinelView[];
+}
+
 /** Informações que "Analisar criatura" pode revelar sobre um inimigo. */
 export type EnemySecretKind = 'RESISTANCE' | 'WEAKNESS' | 'SPECIAL_ATTACK';
 
@@ -67,6 +109,14 @@ export interface BoardContextTarget {
   elevation?: number;
   /** Superfície do tile permite Escalar quando Δh >= 2. */
   climbable?: boolean;
+  /** Estrutura do mapa sob o cursor (parede, porta ou janela). */
+  featureId?: string | null;
+  featureKind?: MapFeatureKind | null;
+  featureMaterial?: WallMaterial | null;
+  featureOpen?: boolean;
+  featureHp?: number;
+  featureMaxHp?: number;
+  featureRd?: number;
 }
 
 /** Atributo-chave de conjuração segundo o Codex (INT, CAR ou VON). */
@@ -87,7 +137,16 @@ export interface PlayerStats {
   maxPa: number;
   arcaneHeat: number;      // Limiar Arcano atual (aumenta +1 por PM gasto)
   arcaneLimit: number;     // Limiar Máximo (ex: 7)
+  /**
+   * Condição/switch de Sobrecarga: verdadeiro enquanto o Limiar estiver acima
+   * do Limiar Máximo. Talentos e efeitos consultam esta flag, não a conta.
+   */
+  overloaded: boolean;
   magicLocked: boolean;    // Supressão: sem magias até o próximo turno
+  /** Valor do atributo-chave de conjuração (INT/CAR/VON); 0 quando ausente. */
+  keyAttributeValue: number;
+  /** Nível de Arcanismo da ficha; entra no SAVE de Mácula em Sobrecarga. */
+  arcanismo: number;
   /** Pontos de Ímpeto: recurso próprio, exibido como barra vermelha. */
   impetus: number;
   maxImpetus: number;
@@ -342,7 +401,17 @@ export interface GameCommands {
   /** Executa uma manobra do Codex; o alvo pode vir do clique direito. */
   useManeuver: (maneuverId: string, targetEnemyId?: string) => void;
   /** Ação menor gratuita (sacar/guardar/abrir porta); extras custam 1 PA. */
-  useMinorAction: (actionId: string) => void;
+  useMinorAction: (actionId: string, tile?: GridPos) => void;
+  /** Escala uma janela aberta e atravessa para o outro lado (1 PA, sem teste). */
+  climbWindow: (tile: GridPos) => void;
+  /** Ataque básico contra uma parede/porta/janela destrutível (1 PA). */
+  attackMapFeature: (featureId: string) => void;
+  /** Área de stealth: escolhe o nível de ruído (0-3) e propaga a percepção. */
+  setStealthNoise: (level: number) => void;
+  /** Área de stealth: rola Furtividade + DES contra cada sentinela em alcance. */
+  testStealth: () => void;
+  /** Área de stealth: gira o cone de uma sentinela em 45°. */
+  rotateStealthSentinel: (enemyId: string) => void;
   /** Ação de Descanso (fora de combate), paga em PD. */
   useRestAction: (restId: string) => void;
   closeContextMenu: () => void;
@@ -380,6 +449,12 @@ export interface RangedAttackView {
 }
 
 export interface GameUIState {
+  /** Área de Treino: dummies inertes que revivem; usado apenas pelo HUD. */
+  training?: boolean;
+  /** Área isolada de testes de furtividade (dummies também inertes). */
+  stealth?: boolean;
+  /** Painel de sentineles/cones/ruído quando `stealth` é verdadeiro. */
+  stealthArea?: StealthAreaView;
   phase: TurnPhase;
   turnNumber: number;
   actionMode: ActionMode;
@@ -409,6 +484,8 @@ export interface GameUIState {
   /** Aliados NPCs contratados (0-2), com PV e papel atualizados. */
   companions?: CompanionSummary[];
   enemies: EnemyStats[];
+  /** Paredes/portas/janelas destrutíveis (presentes apenas no treino). */
+  mapFeatures: MapFeature[];
   /** Ordem agrupada de iniciativa e grupo ativo. */
   initiative: InitiativeEntry[];
   activeInitiativeId: string | null;

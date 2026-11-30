@@ -16,9 +16,15 @@ export type GameController = GameCommands;
  */
 export function PhaserGame({
   initialLoadout = null,
+  trainingMode = false,
+  stealthMode = false,
 }: {
   /** Ficha escolhida no menu; aplicada a cada montagem da cena (StrictMode seguro). */
   initialLoadout?: ImportedCharacterLoadout | null;
+  /** Área de treino: obstáculos de escalada e dummies que não atacam e revivem. */
+  trainingMode?: boolean;
+  /** Área isolada de stealth: sentinelas inertes, cones e ruído. */
+  stealthMode?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { publishState, registerCommands } = useGameStore();
@@ -48,7 +54,9 @@ export function PhaserGame({
       const tacticalScene = new TacticalScene((nextState) => {
         publishStateRef.current(nextState);
       });
-      // A cena ainda não tem `tweens`/`add`; o loadout entra antes do create().
+      // A cena ainda não tem `tweens`/`add`; modo e loadout entram antes do create().
+      tacticalScene.setTrainingMode(trainingMode);
+      tacticalScene.setStealthMode(stealthMode);
       tacticalScene.setInitialLoadout(initialLoadout);
 
       game = new PhaserLib.Game({
@@ -84,7 +92,12 @@ export function PhaserGame({
         useClassAbility: () => tacticalScene.useClassAbility(),
         useManeuver: (maneuverId, targetEnemyId) =>
           tacticalScene.useManeuver(maneuverId, targetEnemyId),
-        useMinorAction: (actionId) => tacticalScene.useMinorAction(actionId),
+        useMinorAction: (actionId, tile) => tacticalScene.useMinorAction(actionId, tile),
+        climbWindow: (tile) => tacticalScene.climbWindow(tile),
+        attackMapFeature: (featureId) => tacticalScene.attackMapFeature(featureId),
+        setStealthNoise: (level) => tacticalScene.setStealthNoise(level),
+        testStealth: () => tacticalScene.testStealth(),
+        rotateStealthSentinel: (enemyId) => tacticalScene.rotateStealthSentinel(enemyId),
         useRestAction: (restId) => tacticalScene.useRestAction(restId),
         closeContextMenu: () => tacticalScene.closeContextMenu(),
         resetBattle: () => tacticalScene.resetBattle(),
@@ -102,7 +115,7 @@ export function PhaserGame({
       game?.destroy(true);
       game = null;
     };
-  }, [initialLoadout]);
+  }, [initialLoadout, trainingMode]);
 
   return (
     <div

@@ -335,7 +335,10 @@ export function mapExternalSheet(
       maxPa,
       arcaneHeat: 0,
       arcaneLimit,
+      overloaded: false,
       magicLocked: false,
+      keyAttributeValue: keyValue,
+      arcanismo: skills.arcanismo ?? 0,
       // Variante do placeholder: Ímpeto do Perfeccionista (barra do beta).
       impetus: PERFECTIONIST_IMPETUS.spaces,
       maxImpetus: PERFECTIONIST_IMPETUS.spaces,

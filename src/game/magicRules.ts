@@ -1,5 +1,10 @@
 import type { Runa } from '@/data/runas';
-import type { MagicKeyAttribute } from '@/types/game';
+import type { MagicKeyAttribute, PlayerStats } from '@/types/game';
+
+/** Identificador estável da condição para talentos/efeitos futuros. */
+export const OVERLOAD_CONDITION = 'Sobrecarga';
+/** Bônus de dano de magias enquanto a condição de Sobrecarga está ativa. */
+export const OVERLOAD_MAGIC_BONUS_DAMAGE = 2;
 
 /**
  * Regras puras de conjuração do Codex Amnia v2.
@@ -40,6 +45,60 @@ export function spellSaveDc(
   keyAttribute: MagicKeyAttribute | null,
 ): number {
   return 1 + vontade + (keyAttribute === 'vontade' ? 1 : 0);
+}
+
+type ArcaneThresholdStats = Pick<PlayerStats, 'arcaneHeat' | 'arcaneLimit'>;
+
+/** Limiar acima do máximo: condição de Sobrecarga em estado puro. */
+export function hasExceededArcaneLimit(stats: ArcaneThresholdStats): boolean {
+  return stats.arcaneHeat > stats.arcaneLimit;
+}
+
+/**
+ * Leitura canônica da condição. A flag é a fonte da verdade para talentos e
+ * efeitos; `syncOverloadCondition` a mantém alinhada ao Limiar.
+ */
+export function isOverloaded(stats: Pick<PlayerStats, 'overloaded'>): boolean {
+  return stats.overloaded === true;
+}
+
+/**
+ * Recalcula o switch depois de qualquer alteração no Limiar e devolve `true`
+ * apenas na transição para Sobrecarga. A magia que causa a entrada não sofre
+ * SAVE de Mácula; apenas conjurações seguintes enquanto a flag segue ativa.
+ */
+export function syncOverloadCondition(stats: PlayerStats): boolean {
+  const overloaded = hasExceededArcaneLimit(stats);
+  const entered = overloaded && !stats.overloaded;
+  stats.overloaded = overloaded;
+  return entered;
+}
+
+/** DIF do SAVE de Mácula = pontos acima do Limiar Máximo após gastar PM. */
+export function overloadSaveDc(stats: ArcaneThresholdStats): number {
+  return Math.max(0, stats.arcaneHeat - stats.arcaneLimit);
+}
+
+/** Pool do SAVE: Arcanismo + valor do atributo-chave (pode ser só um deles). */
+export function overloadSaveDice(
+  stats: Pick<PlayerStats, 'arcanismo' | 'keyAttributeValue'>,
+): number {
+  return Math.max(0, (stats.arcanismo ?? 0) + (stats.keyAttributeValue ?? 0));
+}
+
+/** Dano da Mácula simplificada = margem de falha do SAVE. */
+export function overloadFailureDamage(
+  difficulty: number,
+  successes: number,
+): number {
+  return Math.max(0, difficulty - successes);
+}
+
+/** Bônus de dano de magias concedido pela condição de Sobrecarga. */
+export function overloadMagicBonusDamage(
+  stats: Pick<PlayerStats, 'overloaded'>,
+): number {
+  return isOverloaded(stats) ? OVERLOAD_MAGIC_BONUS_DAMAGE : 0;
 }
 
 /** Buffs e cura não opposition: não há teste para conjurar em si mesmo. */

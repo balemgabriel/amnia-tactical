@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { describeEnemySecret } from '@/game/combat/analysis';
 import { chebyshevDistance } from '@/game/isoMath';
 import { planJump } from '@/game/jump';
+import { describeMapFeature, windowCrossing } from '@/game/mapFeatures';
 import { heightLabel, planVerticalMove } from '@/game/verticality';
 import { useGameCommands, useGameState } from '@/state/gameStore';
 
@@ -41,8 +42,15 @@ export function HudContextMenu() {
   if (!contextTarget || state?.phase !== 'PLAYER_TURN') return null;
 
   const enemy = state.enemies.find((entry) => entry.id === contextTarget.enemyId);
+  const feature = state.mapFeatures.find(
+    (entry) => entry.id === contextTarget.featureId && !entry.destroyed,
+  );
   const revealed = enemy ? (state.revealedSecrets[enemy.id] ?? []) : [];
   const canSpendPa = state.player.pa >= 1;
+  const canUseMinorAction = (state.player.minorActionsLeft ?? 0) > 0 || canSpendPa;
+  const windowExit = feature && state.playerPos
+    ? windowCrossing(feature, state.playerPos)
+    : null;
   const flipX = contextTarget.xRatio > 0.68;
   const activeGroup = groupId ? getGrupoManobras(groupId) : null;
   const tileElevation = contextTarget.elevation ?? 0;
@@ -101,7 +109,9 @@ export function HudContextMenu() {
           <p className="truncate text-[length:var(--hud-sm)] text-slate-500">
             {enemy
               ? enemy.name
-              : `Tile ${contextTarget.tile.col},${contextTarget.tile.row} · ${heightLabel(tileElevation)}`}
+              : feature
+                ? `${describeMapFeature(feature)} · ${feature.hp}/${feature.maxHp} PV · RD ${feature.rd}`
+                : `Tile ${contextTarget.tile.col},${contextTarget.tile.row} · ${heightLabel(tileElevation)}`}
           </p>
         </div>
         <button
@@ -131,6 +141,45 @@ export function HudContextMenu() {
                 commands?.closeContextMenu();
               }}
             />
+            {feature && (
+              <>
+                {(feature.kind === 'door' || feature.kind === 'window') && (
+                  <MenuButton
+                    icon={feature.open ? '▣' : '▢'}
+                    title={`${feature.open ? 'Fechar' : 'Abrir'} ${feature.kind === 'door' ? 'porta' : 'janela'}`}
+                    detail={`Ação menor • ${describeMapFeature(feature)} • ${feature.hp}/${feature.maxHp} PV • RD ${feature.rd}`}
+                    disabled={!canUseMinorAction}
+                    onClick={() => {
+                      commands?.useMinorAction(feature.kind, contextTarget.tile);
+                      commands?.closeContextMenu();
+                    }}
+                  />
+                )}
+                {feature.kind === 'window' && feature.open && (
+                  <MenuButton
+                    icon="⇹"
+                    title="Escalar janela"
+                    detail={windowExit ? '1 PA • sem teste • atravessa' : 'Fique ao lado da janela'}
+                    disabled={!windowExit || !canSpendPa}
+                    onClick={() => {
+                      if (!windowExit) return;
+                      commands?.climbWindow(contextTarget.tile);
+                      commands?.closeContextMenu();
+                    }}
+                  />
+                )}
+                <MenuButton
+                  icon="⛏"
+                  title="Atacar estrutura"
+                  detail={`1 PA • ${feature.hp}/${feature.maxHp} PV • RD ${feature.rd}`}
+                  disabled={!canSpendPa}
+                  onClick={() => {
+                    commands?.attackMapFeature(feature.id);
+                    commands?.closeContextMenu();
+                  }}
+                />
+              </>
+            )}
             <MenuButton
               icon="⇧"
               title={verticalPlan?.label ?? 'Verticalidade'}

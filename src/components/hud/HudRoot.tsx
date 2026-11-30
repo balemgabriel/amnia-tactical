@@ -12,11 +12,14 @@ import { HudDiceRollOverlay } from './HudDiceRollOverlay';
 import { HudInitiativeStrip } from './HudInitiativeStrip';
 import { HudLogPanel } from './HudLogPanel';
 import { HudReactionPrompt } from './HudReactionPrompt';
+import { HudStealthPanel } from './HudStealthPanel';
 import { HudTopBar } from './HudTopBar';
 
 interface HudRootProps {
   /** O tabuleiro Phaser entra como filho; o HUD não importa Phaser. */
   children: ReactNode;
+  /** Área de Treino muda o rótulo do botão de reinício. */
+  training?: boolean;
 }
 
 /**
@@ -24,7 +27,7 @@ interface HudRootProps {
  * Wrappers são pointer-events-none; cada painel/botão habilita o ponteiro.
  * Estado de hover e atalhos são locais da UI — nunca alteram regras de combate.
  */
-export function HudRoot({ children }: HudRootProps) {
+export function HudRoot({ children, training = false }: HudRootProps) {
   const state = useGameState();
   const commands = useGameCommands();
   const [previewCost, setPreviewCost] = useState<number | null>(null);
@@ -97,8 +100,6 @@ export function HudRoot({ children }: HudRootProps) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [state, commands]);
 
-  const isFinished = state?.phase === 'VICTORY' || state?.phase === 'DEFEAT';
-
   return (
     <>
       <div className="relative h-full w-full overflow-hidden">
@@ -112,24 +113,15 @@ export function HudRoot({ children }: HudRootProps) {
         </div>
 
         <HudInitiativeStrip />
-        <HudBoardSidePanel />
+        <HudBoardSidePanel training={training} />
+        <HudStealthPanel />
         {state?.contextTarget && (
           <HudContextMenu
-            key={`${state.contextTarget.tile.col}:${state.contextTarget.tile.row}:${state.contextTarget.enemyId ?? ''}`}
+            key={`${state.contextTarget.tile.col}:${state.contextTarget.tile.row}:${state.contextTarget.enemyId ?? ''}:${state.contextTarget.featureId ?? ''}:${state.contextTarget.featureOpen ?? ''}`}
           />
         )}
         <HudDiceRollOverlay />
         <HudLogPanel />
-
-        {isFinished && (
-          <button
-            type="button"
-            onClick={() => commands?.resetBattle()}
-            className="hud-seal pointer-events-auto absolute bottom-[28vmin] left-1/2 z-40 -translate-x-1/2 px-[1.2vmin] py-[0.6vmin] text-[length:var(--hud-md)] hover:brightness-110"
-          >
-            Reiniciar combate
-          </button>
-        )}
 
         {/* Base fixa DENTRO da tela de jogo, nunca embaixo do tabuleiro. */}
         <HudActionBar

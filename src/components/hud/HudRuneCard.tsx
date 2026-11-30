@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+
 import {
   getRunePmCost,
   getRunaLevels,
@@ -22,10 +24,161 @@ interface CardRow {
   cost: number;
 }
 
-/** Card da runa/magia selecionada: escolhe o nível (1-5) antes de conjurar. */
+const CARD_OFFSET_KEY = 'amnia:hud-rune-card-offset';
+const VISIBLE_MARGIN_PX = 48;
+
+interface DragState {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  originX: number;
+  originY: number;
+  baseLeft: number;
+  baseTop: number;
+  width: number;
+  height: number;
+}
+
+function clampAxis(value: number, min: number, max: number) {
+  return min > max ? (min + max) / 2 : Math.max(min, Math.min(max, value));
+}
+
+function clampOffset(current: DragState, x: number, y: number) {
+  return {
+    x: clampAxis(
+      x,
+      VISIBLE_MARGIN_PX - current.width - current.baseLeft,
+      window.innerWidth - VISIBLE_MARGIN_PX - current.baseLeft,
+    ),
+    y: clampAxis(
+      y,
+      VISIBLE_MARGIN_PX - current.height - current.baseTop,
+      window.innerHeight - VISIBLE_MARGIN_PX - current.baseTop,
+    ),
+  };
+}
+
+/**
+ * Card da runa/magia selecionada: escolhe o nível (1-5) antes de conjurar.
+ * O cabeçalho arrasta o card para qualquer lugar da tela; a posição é lembrada
+ * em localStorage para liberar a visão do tabuleiro nas próximas conjurações.
+ */
 export function HudRuneCard() {
   const state = useGameState();
   const commands = useGameCommands();
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [positionLoaded, setPositionLoaded] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
+  const dragRef = useRef<DragState | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(CARD_OFFSET_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (
+        parsed &&
+        typeof parsed.x === 'number' &&
+        Number.isFinite(parsed.x) &&
+        typeof parsed.y === 'number' &&
+        Number.isFinite(parsed.y)
+      ) {
+        setOffset({ x: parsed.x, y: parsed.y });
+      }
+    } catch {
+      // Preferência não crítica: mantém a posição padrão.
+    }
+    setPositionLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!positionLoaded) return;
+    try {
+      window.localStorage.setItem(CARD_OFFSET_KEY, JSON.stringify(offset));
+    } catch {
+      // Preferência não crítica: segue sem persistir.
+    }
+  }, [offset, positionLoaded]);
+
+  useEffect(() => {
+    function handleResize() {
+      const card = cardRef.current;
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      const snapshot: DragState = {
+        pointerId: -1,
+        startX: 0,
+        startY: 0,
+        originX: 0,
+        originY: 0,
+        baseLeft: rect.left,
+        baseTop: rect.top,
+        width: rect.width,
+        height: rect.height,
+      };
+      // `rect` já inclui o offset atual; subtraia-o para obter a base.
+      setOffset((current) =>
+        clampOffset(
+          { ...snapshot, baseLeft: rect.left - current.x, baseTop: rect.top - current.y },
+          current.x,
+          current.y,
+        ),
+      );
+    }
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    if ((event.target as HTMLElement).closest('button')) return;
+    const card = cardRef.current;
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: offset.x,
+      originY: offset.y,
+      baseLeft: rect.left - offset.x,
+      baseTop: rect.top - offset.y,
+      width: rect.width,
+      height: rect.height,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragging(true);
+  }
+
+  function moveDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    const current = dragRef.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    setOffset(
+      clampOffset(
+        current,
+        current.originX + event.clientX - current.startX,
+        current.originY + event.clientY - current.startY,
+      ),
+    );
+  }
+
+  function endDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    const current = dragRef.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  const dragHandlers = {
+    onPointerDown: startDrag,
+    onPointerMove: moveDrag,
+    onPointerUp: endDrag,
+    onPointerCancel: endDrag,
+  };
 
   if (!state || !commands || !state.activeAbilityId) return null;
 
@@ -80,10 +233,19 @@ export function HudRuneCard() {
 
   return (
     <section
+      ref={cardRef}
       aria-label={`Card de ${title}`}
-      className="hud-panel hud-panel-arcane p-[1.2vmin]"
+      className={`hud-panel hud-panel-arcane pointer-events-auto p-[1.2vmin] ${dragging ? 'z-50 select-none' : ''}`}
+      style={{
+        transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
+        transition: dragging ? 'none' : undefined,
+      }}
     >
-      <div className="flex flex-wrap items-start justify-between gap-[1vmin]">
+      <div
+        {...dragHandlers}
+        title="Arraste pelo cabeçalho para mover o card"
+        className="flex flex-wrap items-start justify-between gap-[1vmin] cursor-grab touch-none active:cursor-grabbing"
+      >
         <div>
           <h2
             className="text-[length:var(--hud-md)] font-bold"
@@ -96,13 +258,24 @@ export function HudRuneCard() {
             {totalCost}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => commands.clearAbility()}
-          className="rounded border border-slate-700 px-[1vmin] py-[0.4vmin] text-[length:var(--hud-sm)] font-semibold text-slate-400 hover:border-slate-500 hover:text-slate-200"
-        >
-          Fechar (Esc)
-        </button>
+        <div className="flex items-center gap-[0.4vmin]">
+          <button
+            type="button"
+            onClick={() => setOffset({ x: 0, y: 0 })}
+            title="Voltar à posição padrão"
+            aria-label="Voltar à posição padrão do card"
+            className="rounded border border-slate-700 px-[0.5vmin] py-[0.4vmin] text-[length:var(--hud-sm)] font-semibold text-slate-400 hover:border-slate-500 hover:text-slate-200"
+          >
+            ↺
+          </button>
+          <button
+            type="button"
+            onClick={() => commands.clearAbility()}
+            className="rounded border border-slate-700 px-[1vmin] py-[0.4vmin] text-[length:var(--hud-sm)] font-semibold text-slate-400 hover:border-slate-500 hover:text-slate-200"
+          >
+            Fechar (Esc)
+          </button>
+        </div>
       </div>
 
       <div className="mt-[1vmin] space-y-[0.7vmin]">

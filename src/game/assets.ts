@@ -6,10 +6,30 @@ import type Phaser from 'phaser';
  */
 export const USE_EXTERNAL_ASSETS = false;
 
+/** Estruturas usam um canvas mais alto para igualar a altura do personagem. */
+export const STRUCTURE_TEXTURE_SIZE = { width: 64, height: 96 } as const;
+/** Pontos do losango inferior da estrutura no canvas (back/side/front). */
+export const STRUCTURE_BASE = { back: 58, side: 74, front: 90 } as const;
+/** Altura útil da estrutura, equivalente à do token de personagem. */
+export const STRUCTURE_HEIGHT_PX = 48;
+/**
+ * O piso tem origin em 0.4 do canvas e as pontas laterais do losango ficam
+ * exatamente no centro isométrico. Alinhar a origem da estrutura à lateral da
+ * base (e não à ponta frontal) encosta o losango inferior no chão.
+ */
+export const STRUCTURE_ORIGIN_Y =
+  STRUCTURE_BASE.side / STRUCTURE_TEXTURE_SIZE.height;
+
 export const TEXTURE_KEYS = {
   TILE_FLOOR: 'iso-tile-floor',
   TILE_FLOOR_ALT: 'iso-tile-floor-alt',
   TILE_PILLAR: 'iso-tile-pillar',
+  WALL: 'iso-map-wall',
+  DOOR_CLOSED: 'iso-map-door-closed',
+  DOOR_OPEN: 'iso-map-door-open',
+  WINDOW_CLOSED: 'iso-map-window-closed',
+  WINDOW_OPEN: 'iso-map-window-open',
+  XRAY_REVEAL: 'iso-xray-reveal',
   HERO: 'unit-hero',
   ALLY: 'unit-ally',
   CAPANGA: 'unit-capanga',
@@ -41,6 +61,24 @@ export function ensurePlaytestTextures(scene: Phaser.Scene) {
   }
   if (!scene.textures.exists(TEXTURE_KEYS.TILE_PILLAR)) {
     createIsoPillarTexture(scene, TEXTURE_KEYS.TILE_PILLAR);
+  }
+  if (!scene.textures.exists(TEXTURE_KEYS.WALL)) {
+    createIsoWallTexture(scene, TEXTURE_KEYS.WALL, 'wall', false);
+  }
+  if (!scene.textures.exists(TEXTURE_KEYS.DOOR_CLOSED)) {
+    createIsoWallTexture(scene, TEXTURE_KEYS.DOOR_CLOSED, 'door', false);
+  }
+  if (!scene.textures.exists(TEXTURE_KEYS.DOOR_OPEN)) {
+    createIsoWallTexture(scene, TEXTURE_KEYS.DOOR_OPEN, 'door', true);
+  }
+  if (!scene.textures.exists(TEXTURE_KEYS.WINDOW_CLOSED)) {
+    createIsoWallTexture(scene, TEXTURE_KEYS.WINDOW_CLOSED, 'window', false);
+  }
+  if (!scene.textures.exists(TEXTURE_KEYS.WINDOW_OPEN)) {
+    createIsoWallTexture(scene, TEXTURE_KEYS.WINDOW_OPEN, 'window', true);
+  }
+  if (!scene.textures.exists(TEXTURE_KEYS.XRAY_REVEAL)) {
+    createXrayRevealTexture(scene, TEXTURE_KEYS.XRAY_REVEAL);
   }
   if (!scene.textures.exists(TEXTURE_KEYS.HERO)) {
     createCharacterTexture(scene, TEXTURE_KEYS.HERO, {
@@ -193,6 +231,176 @@ function createIsoPillarTexture(scene: Phaser.Scene, key: string) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+
+  scene.textures.addCanvas(key, canvas);
+}
+
+/**
+ * Estrutura isométrica que ocupa o tile inteiro e tem a mesma altura do herói
+ * (48 px do pé à cabeça). O losango inferior usa `STRUCTURE_BASE` e a tint
+ * aplica o material. Porta é um vão: só a folha/moldura é desenhada.
+ */
+function createIsoWallTexture(
+  scene: Phaser.Scene,
+  key: string,
+  kind: 'wall' | 'door' | 'window',
+  open: boolean,
+) {
+  const [canvas, ctx] = createCanvas(
+    STRUCTURE_TEXTURE_SIZE.width,
+    STRUCTURE_TEXTURE_SIZE.height,
+  );
+
+  const base = STRUCTURE_BASE;
+  const rise = STRUCTURE_HEIGHT_PX;
+  const top = { back: base.back - rise, side: base.side - rise, front: base.front - rise };
+
+  const topDiamond = () => {
+    ctx.beginPath();
+    ctx.moveTo(32, top.back);
+    ctx.lineTo(64, top.side);
+    ctx.lineTo(32, top.front);
+    ctx.lineTo(0, top.side);
+    ctx.closePath();
+  };
+  const leftFace = () => {
+    ctx.beginPath();
+    ctx.moveTo(0, top.side);
+    ctx.lineTo(32, top.front);
+    ctx.lineTo(32, base.front);
+    ctx.lineTo(0, base.side);
+    ctx.closePath();
+  };
+  const rightFace = () => {
+    ctx.beginPath();
+    ctx.moveTo(32, top.front);
+    ctx.lineTo(64, top.side);
+    ctx.lineTo(64, base.side);
+    ctx.lineTo(32, base.front);
+    ctx.closePath();
+  };
+
+  if (kind === 'door') {
+    // Vão vazio: nada de parede ao redor, apenas a folha e a moldura.
+    const panel = () => {
+      ctx.beginPath();
+      ctx.moveTo(14, top.front - 10);
+      ctx.lineTo(34, top.front);
+      ctx.lineTo(34, base.front);
+      ctx.lineTo(14, base.front - 10);
+      ctx.closePath();
+    };
+    panel();
+    ctx.fillStyle = open ? '#0f172a' : '#cbd5e1';
+    ctx.fill();
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (open) {
+      // Folha aberta para o lado; o vão continua transparente.
+      ctx.beginPath();
+      ctx.moveTo(34, top.front);
+      ctx.lineTo(50, top.front - 8);
+      ctx.lineTo(50, base.front - 8);
+      ctx.lineTo(34, base.front);
+      ctx.closePath();
+      ctx.fillStyle = '#94a3b8';
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.5;
+      for (const offset of [12, 26, 40]) {
+        ctx.beginPath();
+        ctx.moveTo(16, top.front + 5 + offset);
+        ctx.lineTo(32, top.front + 13 + offset);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(29, base.front - 27, 3, 3);
+    }
+
+    scene.textures.addCanvas(key, canvas);
+    return;
+  }
+
+  // Parede/janela: bloco sólido que preenche todo o losango do tile.
+  ctx.fillStyle = '#94a3b8';
+  leftFace();
+  ctx.fill();
+
+  ctx.fillStyle = '#475569';
+  rightFace();
+  ctx.fill();
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1.5;
+  topDiamond();
+  ctx.fill();
+  ctx.stroke();
+
+  // Juntas de alvenaria; a tint define madeira/tijolos/pedra.
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 1;
+  for (const fraction of [0.2, 0.45, 0.7, 0.9]) {
+    const offset = STRUCTURE_HEIGHT_PX * fraction;
+    ctx.beginPath();
+    ctx.moveTo(2, top.side + 1 + offset);
+    ctx.lineTo(30, top.front - 1 + offset);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(34, top.front - 1 + offset);
+    ctx.lineTo(62, top.side + 1 + offset);
+    ctx.stroke();
+  }
+
+  if (kind === 'window') {
+    // A janela acompanha a face esquerda e o novo assentamento da estrutura:
+    // o topo alinha com `top.front` e a base acompanha `base.front`.
+    const faceSlope = (top.front - top.side) / 32;
+    const windowTop = (x: number) => top.front + (x - 7) * faceSlope;
+    ctx.fillStyle = open ? '#0f172a' : '#7dd3fc';
+    ctx.beginPath();
+    ctx.moveTo(7, windowTop(7));
+    ctx.lineTo(27, windowTop(27));
+    ctx.lineTo(27, windowTop(27) + 20);
+    ctx.lineTo(7, windowTop(7) + 20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(17, windowTop(17) + 5);
+    ctx.lineTo(17, windowTop(17) + 25);
+    ctx.moveTo(7, windowTop(7) + 10);
+    ctx.lineTo(27, windowTop(27) + 10);
+    ctx.stroke();
+  }
+
+  scene.textures.addCanvas(key, canvas);
+}
+
+/**
+ * Halo radial usado para revelar o que está atrás de obstáculos próximos.
+ * O centro é transparente e a borda tem queda suave (faded/blur).
+ */
+function createXrayRevealTexture(scene: Phaser.Scene, key: string) {
+  const size = 128;
+  const [canvas, ctx] = createCanvas(size, size);
+  const center = size / 2;
+
+  const halo = ctx.createRadialGradient(center, center, 14, center, center, 62);
+  halo.addColorStop(0, 'rgba(125, 211, 252, 0)');
+  halo.addColorStop(0.55, 'rgba(125, 211, 252, 0.04)');
+  halo.addColorStop(0.78, 'rgba(125, 211, 252, 0.20)');
+  halo.addColorStop(0.9, 'rgba(125, 211, 252, 0.09)');
+  halo.addColorStop(1, 'rgba(125, 211, 252, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, size, size);
 
   scene.textures.addCanvas(key, canvas);
 }

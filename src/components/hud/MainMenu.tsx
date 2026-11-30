@@ -16,16 +16,22 @@ interface MainMenuProps {
   onPrepareArena: () => void;
   /** Inicia o combate com o personagem que está na etapa de preparação. */
   onStartCombat: () => void;
+  /** Entra na área de treino com o personagem em preparação. */
+  onStartTraining: () => void;
+  /** Entra na área isolada de stealth com o personagem em preparação. */
+  onStartStealth: () => void;
   /** A importação guarda a ficha-base e substitui carteira/itens da loja. */
   onImport: (loadout: ImportedCharacterLoadout) => void;
 }
 
-type View = 'menu' | 'import' | 'prepare' | 'shop';
+type View = 'menu' | 'import' | 'prepare' | 'prepare-training' | 'prepare-stealth' | 'shop';
 
 const TITLES: Record<View, string> = {
   menu: 'Escolha sua próxima ação',
   import: 'Importar ficha do Amnia v2',
   prepare: 'Personagem pronto para a arena',
+  'prepare-training': 'Personagem pronto para treinar',
+  'prepare-stealth': 'Personagem pronto para testar furtividade',
   shop: 'Loja de equipamentos',
 };
 
@@ -34,12 +40,23 @@ const DESCRIPTIONS: Record<View, string> = {
   import: 'Cole o código exportado ou o JSON, valide a prévia e revise o personagem antes do combate.',
   prepare:
     'Revise o personagem antes da arena: compre equipamentos com zigs ou vá direto para o combate.',
+  'prepare-training':
+    'Teste escalada, pulo e combate sem risco: os dummies não atacam e revivem ao morrer.',
+  'prepare-stealth':
+    'Área isolada: cones por tier, ruído 0-3 e Furtividade + DES. As sentinelas não atacam.',
   shop: 'Compre com zigs, equipamentos e aliados antes de entrar na arena de teste.',
 };
 
 /** Portal pequeno: o jogo só é montado depois que o jogador escolhe uma opção. */
-export function MainMenu({ onPrepareArena, onStartCombat, onImport }: MainMenuProps) {
+export function MainMenu({
+  onPrepareArena,
+  onStartCombat,
+  onStartTraining,
+  onStartStealth,
+  onImport,
+}: MainMenuProps) {
   const [view, setView] = useState<View>('menu');
+  const [shopReturn, setShopReturn] = useState<View>('prepare');
   const [pendingLoadout, setPendingLoadout] = useState<ImportedCharacterLoadout | null>(
     null,
   );
@@ -55,6 +72,16 @@ export function MainMenu({ onPrepareArena, onStartCombat, onImport }: MainMenuPr
     onPrepareArena();
     setPendingLoadout(null);
     setView('prepare');
+  }
+
+  function prepareTraining() {
+    // Não limpa a ficha-base: a área de treino usa o personagem já escolhido.
+    setView('prepare-training');
+  }
+
+  function prepareStealth() {
+    // Não limpa a ficha-base: a área de stealth usa o personagem já escolhido.
+    setView('prepare-stealth');
   }
 
   function applyImport(loadout: ImportedCharacterLoadout) {
@@ -90,9 +117,24 @@ export function MainMenu({ onPrepareArena, onStartCombat, onImport }: MainMenuPr
               detail="Playtest isométrico: revisar personagem, comprar ou lutar"
               onClick={prepareDefaultArena}
             />
+            <MenuOption
+              icon="🎯"
+              label="Área de Treino"
+              detail="Escalar, pular e testar combate: dummies não atacam e revivem"
+              onClick={prepareTraining}
+            />
+            <MenuOption
+              icon="🥷"
+              label="Área de Testes de Furtividade"
+              detail="Cones, ruído e percepção por tier sem afetar o combate normal"
+              onClick={prepareStealth}
+            />
             <button
               type="button"
-              onClick={() => setView('shop')}
+              onClick={() => {
+                setShopReturn('prepare');
+                setView('shop');
+              }}
               className="mx-auto flex w-full max-w-md items-center justify-center gap-2 rounded-lg border border-slate-800/80 bg-slate-950/40 px-4 py-2 text-xs font-semibold text-slate-400 transition hover:border-amber-500/50 hover:text-amber-200"
             >
               <span aria-hidden="true">🛒</span>
@@ -118,15 +160,50 @@ export function MainMenu({ onPrepareArena, onStartCombat, onImport }: MainMenuPr
           </div>
         ) : view === 'shop' ? (
           <EquipmentShopPanel
-            onClose={() => setView('prepare')}
-            onEnterArena={onStartCombat}
+            onClose={() => setView(shopReturn)}
+            onEnterArena={
+              shopReturn === 'prepare-training'
+                ? onStartTraining
+                : shopReturn === 'prepare-stealth'
+                  ? onStartStealth
+                  : onStartCombat
+            }
+          />
+        ) : view === 'prepare-training' ? (
+          <PreparePanel
+            loadout={previewLoadout}
+            sourceLabel={pendingLoadout ? 'Ficha importada' : 'Playtest padrão'}
+            zigs={shop.state.zigs}
+            onShop={() => {
+              setShopReturn('prepare-training');
+              setView('shop');
+            }}
+            onFight={onStartTraining}
+            onBack={() => setView('menu')}
+            fightLabel="Entrar na área de treino"
+          />
+        ) : view === 'prepare-stealth' ? (
+          <PreparePanel
+            loadout={previewLoadout}
+            sourceLabel={pendingLoadout ? 'Ficha importada' : 'Playtest padrão'}
+            zigs={shop.state.zigs}
+            onShop={() => {
+              setShopReturn('prepare-stealth');
+              setView('shop');
+            }}
+            onFight={onStartStealth}
+            onBack={() => setView('menu')}
+            fightLabel="Entrar na área de furtividade"
           />
         ) : (
           <PreparePanel
             loadout={previewLoadout}
             sourceLabel={pendingLoadout ? 'Ficha importada' : 'Playtest padrão'}
             zigs={shop.state.zigs}
-            onShop={() => setView('shop')}
+            onShop={() => {
+              setShopReturn('prepare');
+              setView('shop');
+            }}
             onFight={onStartCombat}
             onBack={() => setView('menu')}
           />
@@ -143,6 +220,7 @@ function PreparePanel({
   onShop,
   onFight,
   onBack,
+  fightLabel = '⚔ Ir direto para o combate',
 }: {
   loadout: ImportedCharacterLoadout;
   sourceLabel: string;
@@ -150,6 +228,7 @@ function PreparePanel({
   onShop: () => void;
   onFight: () => void;
   onBack: () => void;
+  fightLabel?: string;
 }) {
   const equipped = loadout.shop?.equipped.length ?? 0;
   const companions = loadout.shop?.companions.length ?? 0;
@@ -201,7 +280,7 @@ function PreparePanel({
           onClick={onFight}
           className="rounded-lg border border-brass bg-brass/10 px-4 py-2 text-xs font-semibold text-slate-100 hover:bg-brass/20"
         >
-          ⚔ Ir direto para o combate
+          {fightLabel}
         </button>
       </div>
     </div>

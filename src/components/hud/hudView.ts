@@ -1,4 +1,5 @@
 import type { Runa } from '@/data/runas';
+import { isOverloaded } from '@/game/magicRules';
 import type { PartyMemberSummary, PlayerStats } from '@/types/game';
 
 export interface HudCondition {
@@ -12,12 +13,12 @@ export interface HudCondition {
 export function getPlayerConditions(player: PlayerStats): HudCondition[] {
   const conditions: HudCondition[] = [];
 
-  if (player.arcaneHeat > player.arcaneLimit) {
+  if (isOverloaded(player)) {
     conditions.push({
       id: 'overcharge',
       label: 'Sobrecarga',
       tone: 'danger',
-      hint: `Limiar ${player.arcaneHeat}/${player.arcaneLimit}: testes físicos sofrem -2d6 e a Mácula foi disparada.`,
+      hint: `Limiar ${player.arcaneHeat}/${player.arcaneLimit}: magias causam +2 de dano e cada magia seguinte exige SAVE de Mácula (DIF = excesso do Limiar). Não causa exaustão.`,
     });
   }
   if (player.magicLocked) {

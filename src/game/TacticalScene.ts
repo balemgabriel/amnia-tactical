@@ -15,7 +15,7 @@ import {
 import { ACOES_MANOBRAS_COMBATE } from '@/data/actionsManobras';
 import { EXAMPLE_ENEMIES } from '@/data/enemies';
 import { getShopItem } from '@/data/shop';
-import { TEXTURE_KEYS } from '@/game/assets';
+import { STRUCTURE_ORIGIN_Y, TEXTURE_KEYS } from '@/game/assets';
 import {
   formatClassAbilityCost,
   getClassAbilityRule,
@@ -78,10 +78,38 @@ import {
 } from '@/game/jump';
 import {
   appliesDebuff,
+  isOverloaded,
   isProjectileSpell,
   isSelfCast,
+  overloadFailureDamage,
+  overloadMagicBonusDamage,
+  overloadSaveDc,
+  overloadSaveDice,
   spellComplexity,
+  syncOverloadCondition,
 } from '@/game/magicRules';
+import {
+  blocksMovement,
+  blocksSight,
+  createMapFeature,
+  damageMapFeature,
+  describeMapFeature,
+  hasLineOfSight,
+  toggleMapFeature,
+  windowCrossing,
+} from '@/game/mapFeatures';
+import {
+  facingLabel,
+  getStealthDice,
+  hearsNoise,
+  isInVisionCone,
+  noiseDifficulty,
+  noiseRadius,
+  rotateFacing,
+  STEALTH_PERCEPTION,
+  STEALTH_VISION,
+  stealthDetectionOutcome,
+} from '@/game/stealthRules';
 import {
   describeRangedPenalty,
   effectivePrecisionDice,
@@ -144,17 +172,24 @@ import type {
   EnemyStats,
   GameUIState,
   GridPos,
+  MapFeature,
+  MapFeatureKind,
   PartyMemberSummary,
   PendingReaction,
+  StealthAlert,
+  StealthAreaView,
+  StealthSentinelView,
   PlayerStats,
   ReactionOption,
   ReactionTrigger,
   ReactionType,
   TurnPhase,
+  WallMaterial,
 } from '@/types/game';
 import type {
   AttackParams,
   CombatEnemyState,
+  EnemyDefinition,
   InitiativeEntry,
   WeakPoint,
 } from '@/types/combat';
@@ -177,6 +212,73 @@ const INITIAL_OBSTACLES: ObstacleTile[] = [
   { col: 6, row: 5, height: 2, climbable: true },
   { col: 7, row: 5, height: 1, climbable: false },
 ];
+
+/** Área de Treino: escada de alturas escaláveis + um muro para testar pulo. */
+const TRAINING_OBSTACLES: ObstacleTile[] = [
+  // Deslocados duas linhas para baixo/esquerda na projeção para não cobrirem
+  // as paredes/portas/janelas no topo do tabuleiro.
+  { col: 2, row: 4, height: 1, climbable: true },
+  { col: 3, row: 4, height: 2, climbable: true },
+  { col: 4, row: 4, height: 3, climbable: true },
+  { col: 2, row: 5, height: 2, climbable: true },
+  { col: 5, row: 6, height: 3, climbable: true },
+  { col: 7, row: 8, height: 1, climbable: true },
+  { col: 6, row: 9, height: 2, climbable: true },
+  { col: 8, row: 5, height: 3, climbable: false },
+];
+
+/** Um dummy de cada tier, longe da escada e do jogador. */
+const TRAINING_DUMMY_SPAWNS: GridPos[] = [
+  { col: 4, row: 5 },
+  { col: 6, row: 6 },
+  { col: 8, row: 1 },
+  { col: 8, row: 8 },
+];
+
+/** Paredes de teste: madeira com porta, tijolos com janela e pedra com porta. */
+const TRAINING_MAP_FEATURES: Array<
+  GridPos & { id: string; kind: MapFeatureKind; material: WallMaterial }
+> = [
+  { id: 'feature-madeira-1', col: 3, row: 1, kind: 'wall', material: 'madeira' },
+  { id: 'feature-madeira-door', col: 4, row: 1, kind: 'door', material: 'madeira' },
+  { id: 'feature-tijolos-1', col: 5, row: 1, kind: 'wall', material: 'tijolos' },
+  { id: 'feature-tijolos-window', col: 6, row: 1, kind: 'window', material: 'tijolos' },
+  { id: 'feature-pedra-1', col: 7, row: 1, kind: 'wall', material: 'pedra' },
+  { id: 'feature-pedra-2', col: 7, row: 2, kind: 'door', material: 'pedra' },
+  { id: 'feature-pedra-3', col: 7, row: 3, kind: 'wall', material: 'pedra' },
+];
+
+/** Área isolada de stealth: poucos pilares e uma linha de paredes para testar cones. */
+const STEALTH_OBSTACLES: ObstacleTile[] = [
+  { col: 2, row: 2, height: 1, climbable: true },
+  { col: 3, row: 2, height: 2, climbable: true },
+  { col: 6, row: 5, height: 2, climbable: true },
+  { col: 8, row: 3, height: 3, climbable: false },
+];
+
+const STEALTH_MAP_FEATURES: Array<
+  GridPos & { id: string; kind: MapFeatureKind; material: WallMaterial }
+> = [
+  { id: 'stealth-madeira', col: 4, row: 1, kind: 'wall', material: 'madeira' },
+  { id: 'stealth-madeira-door', col: 5, row: 1, kind: 'door', material: 'madeira' },
+  { id: 'stealth-tijolos-window', col: 6, row: 1, kind: 'window', material: 'tijolos' },
+  { id: 'stealth-pedra', col: 7, row: 1, kind: 'wall', material: 'pedra' },
+  { id: 'stealth-pedra-door', col: 7, row: 2, kind: 'door', material: 'pedra' },
+];
+
+/** Sentinelas inertes, um por tier, each facing uma direção diferente. */
+const STEALTH_SENTINEL_SPAWNS: Array<GridPos & { facing: GridPos }> = [
+  { col: 4, row: 4, facing: { col: 0, row: -1 } },
+  { col: 7, row: 6, facing: { col: -1, row: 0 } },
+  { col: 2, row: 7, facing: { col: 1, row: 0 } },
+  { col: 8, row: 1, facing: { col: 0, row: 1 } },
+];
+
+interface EnemySpawn {
+  definition: EnemyDefinition;
+  pos: GridPos;
+  facing?: GridPos;
+}
 
 interface PlayerEntity {
   pos: GridPos;
@@ -272,10 +374,21 @@ export class TacticalScene extends Phaser.Scene {
   private origin: IsoOrigin = { x: 430, y: 120 };
   private blocked = createEmptyGrid();
   private obstacles = new Map<string, ObstacleTile>();
+  /** Estruturas destrutíveis (só na Área de Treino); fora de `obstacles`. */
+  private mapFeatures: MapFeature[] = [];
 
   private tileSprites: Phaser.GameObjects.Image[] = [];
+  /** Pilares do tabuleiro, separados do piso para aplicar o x-ray. */
+  private obstacleSprites: Phaser.GameObjects.Image[] = [];
+  /** Halo suave que segue o jogador e revela o que está atrás de obstáculos. */
+  private xraySprite!: Phaser.GameObjects.Image;
+  private featureSprites = new Map<
+    string,
+    { body: Phaser.GameObjects.Image; hpBar: Phaser.GameObjects.Graphics }
+  >();
   private highlightGraphics!: Phaser.GameObjects.Graphics;
   private pathGraphics!: Phaser.GameObjects.Graphics;
+  private stealthGraphics!: Phaser.GameObjects.Graphics;
 
   private player!: PlayerEntity;
   private enemies: EnemyEntity[] = [];
@@ -334,6 +447,16 @@ export class TacticalScene extends Phaser.Scene {
   private reactionSeq = 0;
 
   private hoveredTile: GridPos | null = null;
+  /**
+   * Arraste livre da câmera com o botão do meio. Nulo quando a câmera está fixa.
+   * As posições são em coordenadas de tela; o scroll é em coordenadas de mundo.
+   */
+  private cameraDrag: {
+    startX: number;
+    startY: number;
+    scrollX: number;
+    scrollY: number;
+  } | null = null;
   private reachableTiles = new Map<string, number>();
   /** Card do botão direito; posição em proporção do canvas para o HUD. */
   private contextTarget: BoardContextTarget | null = null;
@@ -343,16 +466,19 @@ export class TacticalScene extends Phaser.Scene {
   private logs: CombatLogEntry[] = [];
   private logCounter = 1;
   private isDestroyed = false;
+  /** Área de Treino: obstáculos de escalada e dummies inertes que revivem. */
+  private trainingMode = false;
+  /** Área isolada de stealth: também usa dummies inertes e reset sem perder a ficha. */
+  private stealthMode = false;
+  private stealthNoise = 0;
+  private sentinelFacings = new Map<string, GridPos>();
+  private sentinelAlerts = new Map<string, StealthAlert>();
 
   private onStateChange?: (state: GameUIState) => void;
 
   constructor(onStateChange?: (state: GameUIState) => void) {
     super('TacticalScene');
     this.onStateChange = onStateChange;
-  }
-
-  private isOvercharged(): boolean {
-    return this.player.stats.arcaneHeat > this.player.stats.arcaneLimit;
   }
 
   /** Esconder termina no primeiro ataque do jogador. */
@@ -397,6 +523,15 @@ export class TacticalScene extends Phaser.Scene {
 
     this.highlightGraphics = this.add.graphics().setDepth(4);
     this.pathGraphics = this.add.graphics().setDepth(5);
+    this.stealthGraphics = this.add.graphics().setDepth(3);
+
+    this.xraySprite = this.add
+      .image(0, 0, TEXTURE_KEYS.XRAY_REVEAL)
+      .setOrigin(0.5)
+      .setDepth(60)
+      .setScale(0.82)
+      .setAlpha(0.9)
+      .setVisible(false);
 
     this.setupBoard();
     if (this.importedLoadout) this.logImportedLoadout(this.importedLoadout);
@@ -440,16 +575,28 @@ export class TacticalScene extends Phaser.Scene {
     this.pendingPlayerRoll = null;
     this.carMagicRerollAvailable = true;
 
+    const obstacleLayout = this.stealthMode
+      ? STEALTH_OBSTACLES
+      : this.trainingMode
+        ? TRAINING_OBSTACLES
+        : INITIAL_OBSTACLES;
     this.blocked = createEmptyGrid();
     this.obstacles = new Map(
-      INITIAL_OBSTACLES.map((obstacle) => [posKey(obstacle), obstacle]),
+      obstacleLayout.map((obstacle) => [posKey(obstacle), obstacle]),
     );
-    for (const obs of INITIAL_OBSTACLES) {
+    for (const obs of obstacleLayout) {
       this.blocked[obs.row][obs.col] = true;
     }
+    // Paredes não entram em `obstacles`: não podem ser escaladas como pilares.
+    this.mapFeatures = this.stealthMode
+      ? STEALTH_MAP_FEATURES.map((feature) => createMapFeature(feature))
+      : this.trainingMode
+        ? TRAINING_MAP_FEATURES.map((feature) => createMapFeature(feature))
+        : [];
 
     for (const tile of this.tileSprites) tile.destroy();
     this.tileSprites = [];
+    this.obstacleSprites = [];
 
     this.player?.sprite.destroy();
     this.player?.hpBar.destroy();
@@ -494,6 +641,7 @@ export class TacticalScene extends Phaser.Scene {
       pm: baseStats.maxPm,
       pa: baseStats.maxPa,
       arcaneHeat: 0,
+      overloaded: false,
       magicLocked: false,
       exhausted: false,
       forcaBuffDice: 0,
@@ -528,12 +676,31 @@ export class TacticalScene extends Phaser.Scene {
       );
     }
 
-    const enemySpawns = [
-      { definition: EXAMPLE_ENEMIES[0], pos: { col: 4, row: 5 } },
-      { definition: EXAMPLE_ENEMIES[1], pos: { col: 6, row: 6 } },
-      { definition: EXAMPLE_ENEMIES[2], pos: { col: 8, row: 1 } },
-      { definition: EXAMPLE_ENEMIES[3], pos: { col: 1, row: 2 } },
-    ];
+    const enemySpawns: EnemySpawn[] = this.stealthMode
+      ? EXAMPLE_ENEMIES.map((definition, index) => ({
+          definition: {
+            ...definition,
+            id: `${definition.id}-sentinel`,
+            name: `Sentinela ${definition.name}`,
+          } satisfies EnemyDefinition,
+          pos: STEALTH_SENTINEL_SPAWNS[index],
+          facing: STEALTH_SENTINEL_SPAWNS[index].facing,
+        }))
+      : this.trainingMode
+        ? EXAMPLE_ENEMIES.map((definition, index) => ({
+            definition: {
+              ...definition,
+              id: `${definition.id}-dummy`,
+              name: `Dummy ${definition.name}`,
+            } satisfies EnemyDefinition,
+            pos: TRAINING_DUMMY_SPAWNS[index],
+          }))
+        : [
+          { definition: EXAMPLE_ENEMIES[0], pos: { col: 4, row: 5 } },
+          { definition: EXAMPLE_ENEMIES[1], pos: { col: 6, row: 6 } },
+          { definition: EXAMPLE_ENEMIES[2], pos: { col: 8, row: 1 } },
+          { definition: EXAMPLE_ENEMIES[3], pos: { col: 1, row: 2 } },
+        ];
     this.enemies = enemySpawns.map(({ definition, pos }) => {
       const state = createEnemyState(definition);
       return this.createEnemyEntity(
@@ -542,13 +709,26 @@ export class TacticalScene extends Phaser.Scene {
         state.spriteKey ?? TEXTURE_KEYS.CAPANGA,
       );
     });
+    this.sentinelFacings = new Map(
+      enemySpawns.flatMap((spawn) =>
+        spawn.facing ? [[spawn.definition.id, spawn.facing] as const] : [],
+      ),
+    );
+    this.sentinelAlerts = new Map(
+      enemySpawns.map((spawn) => [spawn.definition.id, 'UNSEEN' as StealthAlert]),
+    );
+    this.stealthNoise = 0;
 
     this.dealInitiativeForRound();
 
     this.addLog(
-      this.importedLoadout
-        ? `Combate iniciado! Mover: 1 PA = até ${this.movementTilesPerPa} espaços (1 + DES). Repita Mover sem penalidade.`
-        : `Playtest iniciado! Mover: 1 PA = até ${this.movementTilesPerPa} espaços (1 + DES). Repita Mover sem penalidade.`,
+      this.stealthMode
+        ? `Área de Testes de Furtividade pronta: 4 sentinelas inertes com cones e 5 paredes/portas/janelas. Use o painel de stealth para testar ruído (0-3), cones e Furtividade + DES. O combate normal não é afetado.`
+        : this.trainingMode
+          ? `Área de Treino pronta: obstáculos escaláveis, paredes/portas/janelas e 4 dummies. Eles não atacam e revivem ao chegar a 0 PV. Clique direito na estrutura para abrir/fechar (ação menor), escalar janela ou atacar. Mover: 1 PA = até ${this.movementTilesPerPa} espaços.`
+        : this.importedLoadout
+          ? `Combate iniciado! Mover: 1 PA = até ${this.movementTilesPerPa} espaços (1 + DES). Repita Mover sem penalidade.`
+          : `Playtest iniciado! Mover: 1 PA = até ${this.movementTilesPerPa} espaços (1 + DES). Repita Mover sem penalidade.`,
       'info',
     );
     this.recomputeReachable();
@@ -558,12 +738,24 @@ export class TacticalScene extends Phaser.Scene {
 
   public resetBattle() {
     this.tweens.killAll();
+    this.resetCameraPan();
     this.setupBoard();
   }
 
   /** Loadout escolhido no menu, aplicado quando a cena for criada. */
   public setInitialLoadout(loadout: ImportedCharacterLoadout | null) {
     this.importedLoadout = loadout;
+  }
+
+  /** Chamado antes do create(); o setupBoard lê este modo ao montar o mapa. */
+  public setTrainingMode(enabled: boolean) {
+    this.trainingMode = enabled;
+  }
+
+  /** Área isolada de stealth; herda o comportamento inerte do treino. */
+  public setStealthMode(enabled: boolean) {
+    this.stealthMode = enabled;
+    if (enabled) this.trainingMode = true;
   }
 
   private logImportedLoadout(loadout: ImportedCharacterLoadout) {
@@ -581,6 +773,7 @@ export class TacticalScene extends Phaser.Scene {
   /** Aplica um loadout já validado/mapeado e reinicia a cena com ele. */
   public applyImportedCharacter(loadout: ImportedCharacterLoadout) {
     this.tweens.killAll();
+    this.resetCameraPan();
     this.importedLoadout = loadout;
     this.setupBoard();
     this.logImportedLoadout(loadout);
@@ -619,9 +812,91 @@ export class TacticalScene extends Phaser.Scene {
             .setScale(1, 1 + (height - 1) * PILLAR_SCALE_PER_LEVEL)
             .setTint(tint);
           this.tileSprites.push(pillar);
+          this.obstacleSprites.push(pillar);
         }
       }
     }
+    this.renderMapFeatures();
+  }
+
+  private mapFeatureTexture(feature: MapFeature): string {
+    if (feature.kind === 'wall') return TEXTURE_KEYS.WALL;
+    if (feature.kind === 'door') {
+      return feature.open ? TEXTURE_KEYS.DOOR_OPEN : TEXTURE_KEYS.DOOR_CLOSED;
+    }
+    return feature.open ? TEXTURE_KEYS.WINDOW_OPEN : TEXTURE_KEYS.WINDOW_CLOSED;
+  }
+
+  private mapFeatureTint(material: WallMaterial): number {
+    if (material === 'madeira') return 0xd97706;
+    if (material === 'tijolos') return 0xf87171;
+    return 0xa5b4fc;
+  }
+
+  private updateFeatureHpBar(
+    bar: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    feature: MapFeature,
+  ) {
+    const ratio = Phaser.Math.Clamp(feature.hp / feature.maxHp, 0, 1);
+    const width = 30;
+    bar.clear();
+    bar.fillStyle(0x020617, 0.9);
+    bar.fillRect(x - width / 2 - 1, y - 58, width + 2, 6);
+    bar.fillStyle(ratio > 0.35 ? 0x22c55e : 0xef4444, 1);
+    bar.fillRect(x - width / 2, y - 57, width * ratio, 4);
+  }
+
+  /** Redesenha paredes/portas/janelas após abrir, fechar ou destruir. */
+  private renderMapFeatures() {
+    for (const sprite of this.featureSprites.values()) {
+      sprite.body.destroy();
+      sprite.hpBar.destroy();
+    }
+    this.featureSprites.clear();
+
+    for (const feature of this.mapFeatures) {
+      if (feature.destroyed) continue;
+      const iso = gridToIso(feature.col, feature.row, this.origin);
+      const body = this.add
+        .image(iso.x, iso.y, this.mapFeatureTexture(feature))
+        .setOrigin(0.5, STRUCTURE_ORIGIN_Y)
+        .setDepth(10 + feature.col + feature.row + 0.25)
+        .setTint(this.mapFeatureTint(feature.material));
+      const hpBar = this.add.graphics().setDepth(50);
+      this.updateFeatureHpBar(hpBar, iso.x, iso.y, feature);
+      this.featureSprites.set(feature.id, { body, hpBar });
+    }
+  }
+
+  private findMapFeatureAt(
+    tile: GridPos,
+    options: { onlyActive?: boolean } = {},
+  ): MapFeature | undefined {
+    return this.mapFeatures.find(
+      (feature) =>
+        feature.col === tile.col &&
+        feature.row === tile.row &&
+        (!options.onlyActive || !feature.destroyed),
+    );
+  }
+
+  private findMapFeatureById(featureId: string): MapFeature | undefined {
+    return this.mapFeatures.find((feature) => feature.id === featureId);
+  }
+
+  private tileHasBlockingFeature(tile: GridPos): boolean {
+    return this.mapFeatures.some(
+      (feature) =>
+        feature.col === tile.col &&
+        feature.row === tile.row &&
+        blocksMovement(feature),
+    );
+  }
+
+  private sceneHasLineOfSight(from: GridPos, to: GridPos): boolean {
+    return hasLineOfSight(from, to, this.mapFeatures);
   }
 
   private createPlayerEntity(pos: GridPos, stats: PlayerStats): PlayerEntity {
@@ -664,7 +939,7 @@ export class TacticalScene extends Phaser.Scene {
       `${label}: +${segments} segmento(s) em ${enemy.stats.name} (${next.clockSegments}/${next.maxClockSegments}).`,
       'arcane',
     );
-    if (next.defeated) {
+    if (!this.trainingMode && enemy.stats.defeated) {
       enemy.sprite.setVisible(false);
       enemy.hpBar.setVisible(false);
       this.addLog(`${enemy.stats.name} derrotado!`, 'info');
@@ -715,7 +990,14 @@ export class TacticalScene extends Phaser.Scene {
 
   /** Reescreve a projeção depois de uma mudança no estado puro. */
   private syncEnemyEntity(enemy: EnemyEntity, state: CombatEnemyState) {
-    enemy.stats = this.toEnemyStats(state, enemy.stats);
+    // Na área de treino, "morrer" só zera o relógio: o dummy volta pronto.
+    const revived =
+      this.trainingMode &&
+      (state.defeated || state.clockSegments >= state.maxClockSegments);
+    const finalState = revived
+      ? { ...state, clockSegments: 0, defeated: false }
+      : state;
+    enemy.stats = this.toEnemyStats(finalState, enemy.stats);
     const iso = gridToIso(enemy.pos.col, enemy.pos.row, this.origin);
     this.updateHpBar(
       enemy.hpBar,
@@ -724,6 +1006,12 @@ export class TacticalScene extends Phaser.Scene {
       enemy.stats.pv,
       enemy.stats.maxPv,
     );
+    if (revived) {
+      enemy.sprite.setVisible(true);
+      enemy.hpBar.setVisible(true);
+      this.spawnFloatingText(enemy.pos, 'Dummy revirou!', 0x38bdf8);
+      this.addLog(`${enemy.stats.name} revirou para continuar o treino.`, 'info');
+    }
   }
 
   private createEnemyEntity(
@@ -1015,6 +1303,11 @@ export class TacticalScene extends Phaser.Scene {
       this.startPlayerTurn();
       return;
     }
+    if (this.trainingMode) {
+      // Dummies não atacam e aliados não agem: a vez volta direto ao jogador.
+      this.advanceInitiative();
+      return;
+    }
     if (active.actor.kind === 'ALLY') {
       this.startCompanionTurn(active.actor.entityIds[0]);
       return;
@@ -1238,7 +1531,7 @@ export class TacticalScene extends Phaser.Scene {
           ? `+${resolution.segments} seg • ${resolution.finalDamage} dano`
           : `Falha • MoS ${roll.mos}`;
 
-    if (nextState.defeated || resolution.mookInstantDefeat) {
+    if (!this.trainingMode && (target.stats.defeated || resolution.mookInstantDefeat)) {
       target.sprite.setVisible(false);
       target.hpBar.setVisible(false);
     } else if (resolution.segments > 0) {
@@ -1256,7 +1549,7 @@ export class TacticalScene extends Phaser.Scene {
     });
     this.addLog(`${companion.definition.name} → ${target.stats.name}: ${result}.`, 'player', roll);
 
-    if (this.getAliveEnemies().length === 0) {
+    if (!this.trainingMode && this.getAliveEnemies().length === 0) {
       this.phase = 'VICTORY';
       this.highlightGraphics.clear();
       this.pathGraphics.clear();
@@ -1275,10 +1568,14 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   /** Ações menores: duas grátis por turno; as seguintes custam 1 PA. */
-  public useMinorAction(actionId: string) {
+  public useMinorAction(actionId: string, tile?: GridPos) {
     if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
     if (actionId.startsWith('item:')) {
       this.useShopConsumable(actionId.slice('item:'.length));
+      return;
+    }
+    if (tile && (actionId === 'door' || actionId === 'window')) {
+      this.toggleMapFeatureAt(tile, actionId);
       return;
     }
     const labels: Record<string, string> = {
@@ -1294,6 +1591,316 @@ export class TacticalScene extends Phaser.Scene {
       `Ação menor — ${labels[actionId] ?? actionId}: ${applied.join(' • ')}.`,
       'player',
     );
+    this.emitUIState();
+  }
+
+  /** Abre/fecha porta ou janela apontada, pagando uma ação menor (2 grátis). */
+  private toggleMapFeatureAt(tile: GridPos, expectedKind: 'door' | 'window') {
+    const feature = this.findMapFeatureAt(tile, { onlyActive: true });
+    if (!feature || feature.kind !== expectedKind) {
+      this.addLog(
+        `Não há ${expectedKind === 'door' ? 'porta' : 'janela'} neste tile.`,
+        'error',
+      );
+      this.emitUIState();
+      return;
+    }
+    if ((this.player.stats.minorActionsLeft ?? 0) <= 0 && this.player.stats.pa < 1) {
+      this.addLog('Sem ações menores e sem PA para abrir/fechar.', 'error');
+      this.emitUIState();
+      return;
+    }
+
+    const applied = applyManeuverStatuses([{ kind: 'minorAction' }], {
+      player: this.player.stats,
+      target: null,
+    });
+    const next = toggleMapFeature(feature);
+    this.mapFeatures = this.mapFeatures.map((entry) =>
+      entry.id === next.id ? next : entry,
+    );
+    if (
+      this.contextTarget &&
+      posKey(this.contextTarget.tile) === posKey(tile)
+    ) {
+      this.contextTarget = {
+        ...this.contextTarget,
+        featureOpen: next.open,
+        featureHp: next.hp,
+        featureMaxHp: next.maxHp,
+        featureRd: next.rd,
+      };
+    }
+    this.addLog(
+      `Ação menor — ${describeMapFeature(next)} ${next.open ? 'aberta' : 'fechada'}: ${applied.join(' • ')}.`,
+      'player',
+    );
+    this.renderMapFeatures();
+    this.recomputeReachable();
+    this.redrawOverlays();
+    this.emitUIState();
+  }
+
+  /** Janela aberta: 1 PA, sem teste; atravessa para o tile do outro lado. */
+  public climbWindow(tile: GridPos) {
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    const feature = this.findMapFeatureAt(tile, { onlyActive: true });
+    if (!feature || feature.kind !== 'window' || !feature.open) {
+      this.addLog('A janela precisa estar aberta para ser escalada.', 'error');
+      this.emitUIState();
+      return;
+    }
+    if (this.player.stats.pa < 1) {
+      this.addLog('PA insuficiente (escalar janela = 1 PA).', 'error');
+      this.emitUIState();
+      return;
+    }
+    const destination = windowCrossing(feature, this.player.pos);
+    if (!destination) {
+      this.addLog('Fique em um tile adjacente à janela para escalá-la.', 'error');
+      this.emitUIState();
+      return;
+    }
+    const obstacles = this.getObstaclesFor(this.player.pos, this.getPlayerHeight());
+    if (
+      obstacles.blocked[destination.row][destination.col] ||
+      obstacles.occupiedKeys.has(posKey(destination))
+    ) {
+      this.addLog('O outro lado da janela está ocupado ou bloqueado.', 'error');
+      this.emitUIState();
+      return;
+    }
+
+    this.player.stats.pa -= 1;
+    this.actionCounts.MOVE += 1;
+    this.phase = 'ANIMATING';
+    this.contextTarget = null;
+    this.hoveredTile = null;
+    this.highlightGraphics.clear();
+    this.pathGraphics.clear();
+    this.addLog(
+      `Escalou a ${describeMapFeature(feature)} aberta e passou para o outro lado (-1 PA, sem teste).`,
+      'player',
+    );
+    this.emitUIState();
+    this.moveEntityAlongPath(
+      this.player,
+      [{ ...tile }, destination],
+      () => {
+        if (this.isDestroyed) return;
+        this.phase = 'PLAYER_TURN';
+        this.recomputeReachable();
+        this.redrawOverlays();
+        this.emitUIState();
+      },
+    );
+  }
+
+  /** Ataque básico contra a estrutura: dano = 2 + MoS + bônus - RD. */
+  public attackMapFeature(featureId: string) {
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    const feature = this.findMapFeatureById(featureId);
+    if (!feature || feature.destroyed) {
+      this.addLog('Esta estrutura já não existe.', 'error');
+      this.emitUIState();
+      return;
+    }
+    if (this.player.stats.pa < 1) {
+      this.addLog('PA insuficiente (atacar estrutura = 1 PA).', 'error');
+      this.emitUIState();
+      return;
+    }
+    const ranged = this.getRangedInfo();
+    const reach = ranged.kind
+      ? ranged.rangeTiles
+      : 1 + (this.player.stats.reachBonus ?? 0);
+    if (chebyshevDistance(this.player.pos, feature) > reach) {
+      this.addLog(`Estrutura fora de alcance (${reach} espaço(s)).`, 'error');
+      this.emitUIState();
+      return;
+    }
+
+    this.player.stats.pa -= 1;
+    this.actionCounts.BASIC_ATTACK += 1;
+    this.breakHidden();
+    const bonusDamage = this.getAttackBonusDamage('BASIC_ATTACK');
+    const rollParams = {
+      baseDice:
+        this.getPhysicalAttackDice(undefined, { rangedPenalty: false }) +
+        this.getInitiativeBonusDice(),
+      difficulty: 0,
+      repeatPenalty: getRepeatPenaltyDice(this.actionCounts.BASIC_ATTACK),
+      exhaustedPenalty: this.player.stats.exhausted ? 1 : 0,
+    };
+    const roll = rollDicePool(rollParams);
+
+    this.presentPlayerRoll({
+      label: `Atacar ${describeMapFeature(feature)}`,
+      tone: 'player',
+      attackerName: this.player.stats.name,
+      defenderName: describeMapFeature(feature),
+      defenderRoll: null,
+      rollParams,
+      roll,
+      describe: (final) =>
+        final.mos < 0
+          ? { result: 'Errou a estrutura', tone: 'error' }
+          : {
+              result: `${Math.max(0, 2 + final.mos + bonusDamage - feature.rd)} dano após RD ${feature.rd}`,
+              tone: 'player',
+            },
+      commit: (final) => {
+        const rawDamage = final.mos < 0 ? 0 : 2 + final.mos + bonusDamage;
+        const current = this.findMapFeatureById(featureId);
+        if (!current || current.destroyed) return;
+        const outcome = damageMapFeature(current, rawDamage);
+        this.mapFeatures = this.mapFeatures.map((entry) =>
+          entry.id === outcome.feature.id ? outcome.feature : entry,
+        );
+        this.addLog(
+          `${describeMapFeature(current)}: ${outcome.damageApplied} dano (RD ${current.rd}) • ${outcome.feature.hp}/${outcome.feature.maxHp} PV${
+            outcome.destroyed ? ' • destruída!' : ''
+          }.`,
+          'player',
+          roll,
+        );
+        this.spawnFloatingText(
+          current,
+          outcome.damageApplied > 0 ? `-${outcome.damageApplied}` : 'RD',
+          outcome.destroyed ? 0xfacc15 : 0xf87171,
+        );
+        this.renderMapFeatures();
+        this.recomputeReachable();
+        this.redrawOverlays();
+        this.consumeAttackModifiers('BASIC_ATTACK');
+        this.emitUIState();
+      },
+    });
+  }
+
+  // =========================================================================
+  // Área de Testes de Furtividade (isolada do combate)
+  // =========================================================================
+
+  private getStealthPool(): number {
+    return getStealthDice({
+      destreza: this.player.stats.destreza,
+      furtividade: this.importedLoadout?.skills.furtividade ?? 0,
+      equipmentFurtividade:
+        this.importedLoadout?.shop?.bonuses.skillDice.furtividade ?? 0,
+    });
+  }
+
+  private getSentinelView(enemy: EnemyEntity): StealthSentinelView | null {
+    const facing = this.sentinelFacings.get(enemy.stats.id);
+    if (!facing) return null;
+    const vision = STEALTH_VISION[enemy.stats.tier];
+    return {
+      enemyId: enemy.stats.id,
+      name: enemy.stats.name,
+      tier: enemy.stats.tier,
+      facing: { ...facing },
+      perception: STEALTH_PERCEPTION[enemy.stats.tier],
+      coneDegrees: vision.coneDegrees,
+      rangeTiles: vision.rangeTiles,
+      alert: this.sentinelAlerts.get(enemy.stats.id) ?? 'UNSEEN',
+    };
+  }
+
+  private getStealthAreaView(): StealthAreaView {
+    return {
+      stealthDice: this.getStealthPool(),
+      noise: this.stealthNoise,
+      noiseRadius: noiseRadius(this.stealthNoise),
+      sentinels: this.getAliveEnemies()
+        .map((enemy) => this.getSentinelView(enemy))
+        .filter((view): view is StealthSentinelView => Boolean(view)),
+    };
+  }
+
+  /** Nível 0-3: ruído 0 não propaga; cada nível cobre 3 tiles de raio. */
+  public setStealthNoise(level: number) {
+    if (!this.stealthMode) return;
+    this.stealthNoise = Phaser.Math.Clamp(Math.floor(level), 0, 3);
+    this.addLog(`Ruído ajustado para ${this.stealthNoise} (raio ${noiseRadius(this.stealthNoise)} tiles).`, 'info');
+    if (this.stealthNoise > 0) {
+      for (const enemy of this.getAliveEnemies()) {
+        if (!hearsNoise(this.player.pos, enemy.pos, this.stealthNoise)) continue;
+        const view = this.getSentinelView(enemy);
+        if (!view) continue;
+        const difficulty = noiseDifficulty(this.stealthNoise);
+        const roll = rollDicePool({ baseDice: view.perception, difficulty });
+        if (roll.mos >= 0) {
+          this.sentinelAlerts.set(enemy.stats.id, 'SUSPICIOUS');
+          this.addLog(
+            `${view.name} ouviu o ruído (DC ${difficulty}): ${roll.successes} sucesso(s) → SUSPICIOUS.`,
+            'enemy',
+            roll,
+          );
+        } else {
+          this.addLog(
+            `${view.name} não ouviu o ruído (DC ${difficulty}): ${roll.successes} sucesso(s).`,
+            'player',
+            roll,
+          );
+        }
+      }
+    }
+    this.redrawOverlays();
+    this.emitUIState();
+  }
+
+  /** Teste livre: rola Furtividade + DES contra cada sentinela que vê o jogador. */
+  public testStealth() {
+    if (!this.stealthMode || this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    const dice = this.getStealthPool();
+    this.addLog(`Teste de furtividade: ${dice}d6 (DES + Furtividade + equipamento).`, 'player');
+    for (const enemy of this.getAliveEnemies()) {
+      const view = this.getSentinelView(enemy);
+      if (!view) continue;
+      const insideCone = isInVisionCone(
+        enemy.pos,
+        view.facing,
+        this.player.pos,
+        view.coneDegrees,
+        view.rangeTiles,
+      );
+      if (!insideCone || !this.sceneHasLineOfSight(enemy.pos, this.player.pos)) {
+        this.addLog(`${view.name}: fora do cone ou sem linha de visão — não detectou você.`, 'player');
+        continue;
+      }
+      const roll = rollDicePool({ baseDice: dice, difficulty: view.perception });
+      const outcome = stealthDetectionOutcome(roll.successes, view.perception);
+      this.sentinelAlerts.set(enemy.stats.id, outcome.detected ? 'ALERT' : 'UNSEEN');
+      this.addLog(
+        `${view.name} (PER ${view.perception}, DC ${view.perception}): ${roll.successes} sucesso(s) → ${
+          outcome.detected
+            ? 'DETECTADO'
+            : outcome.invisible
+              ? 'invisível (MoS 3+)'
+              : 'não detectado'
+        }.`,
+        outcome.detected ? 'enemy' : 'player',
+        roll,
+      );
+    }
+    this.redrawOverlays();
+    this.emitUIState();
+  }
+
+  /** Gira o cone de uma sentinela em 45° para testar ângulos diferentes. */
+  public rotateStealthSentinel(enemyId: string) {
+    if (!this.stealthMode) return;
+    const enemy = this.findAliveEnemyById(enemyId);
+    const facing = this.sentinelFacings.get(enemyId);
+    if (!enemy || !facing) return;
+    const next = rotateFacing(facing);
+    this.sentinelFacings.set(enemyId, next);
+    this.addLog(
+      `${enemy.stats.name} agora olha para ${facingLabel(next)} (${next.col},${next.row}).`,
+      'info',
+    );
+    this.redrawOverlays();
     this.emitUIState();
   }
 
@@ -1369,6 +1976,7 @@ export class TacticalScene extends Phaser.Scene {
     this.player.stats.pm = 0;
     const recovered = Math.min(this.player.stats.arcaneHeat, this.suppressionRecovery);
     this.player.stats.arcaneHeat -= recovered;
+    syncOverloadCondition(this.player.stats);
     this.player.stats.magicLocked = true;
     this.activeAbilityId = null;
     this.runeLevels = {};
@@ -1435,7 +2043,7 @@ export class TacticalScene extends Phaser.Scene {
     );
     this.spawnFloatingText(this.player.pos, rule.name, 0xdcbc72);
 
-    if (this.getAliveEnemies().length === 0) {
+    if (!this.trainingMode && this.getAliveEnemies().length === 0) {
       this.phase = 'VICTORY';
       this.player.stats.impetus = 0;
       this.highlightGraphics.clear();
@@ -2500,6 +3108,11 @@ export class TacticalScene extends Phaser.Scene {
 
   private registerInput() {
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (this.cameraDrag) {
+        this.updateCameraDrag(pointer);
+        return;
+      }
+
       if (this.phase !== 'PLAYER_TURN' || this.isRollPending) {
         if (this.hoveredTile) {
           this.hoveredTile = null;
@@ -2521,6 +3134,13 @@ export class TacticalScene extends Phaser.Scene {
     });
 
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      // Botão do meio (scroll): arrasta a câmera e não dispara ação no tile.
+      if (pointer.button === 1 || pointer.middleButtonDown()) {
+        this.beginCameraDrag(pointer);
+        return;
+      }
+      if (this.cameraDrag) return;
+
       if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
       this.clearInformationalRoll();
       const tile = isoToGrid(pointer.worldX, pointer.worldY, this.origin);
@@ -2532,6 +3152,7 @@ export class TacticalScene extends Phaser.Scene {
         }
         const enemy = this.findAliveEnemyAt(tile);
         const obstacle = this.obstacles.get(posKey(tile));
+        const feature = this.findMapFeatureAt(tile);
         this.contextTarget = {
           tile: { ...tile },
           enemyId: enemy?.stats.id ?? null,
@@ -2539,6 +3160,13 @@ export class TacticalScene extends Phaser.Scene {
           yRatio: Phaser.Math.Clamp(pointer.worldY / this.scale.height, 0, 1),
           elevation: obstacle?.height ?? 0,
           climbable: obstacle?.climbable ?? false,
+          featureId: feature?.id ?? null,
+          featureKind: feature?.kind ?? null,
+          featureMaterial: feature?.material ?? null,
+          featureOpen: feature?.open ?? false,
+          featureHp: feature?.hp,
+          featureMaxHp: feature?.maxHp,
+          featureRd: feature?.rd,
         };
         this.emitUIState();
         return;
@@ -2552,6 +3180,61 @@ export class TacticalScene extends Phaser.Scene {
       if (!tile) return;
       this.handleTileClick(tile);
     });
+
+    // Soltar o botão do meio congela a câmera onde ela ficou (não volta ao centro).
+    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      this.endCameraDrag(pointer);
+    });
+    this.input.on('pointerupoutside', (pointer: Phaser.Input.Pointer) => {
+      this.endCameraDrag(pointer);
+    });
+    this.input.on('gameout', () => this.endCameraDrag());
+  }
+
+  /** Inicia o arraste livre; funciona em qualquer fase do combate. */
+  private beginCameraDrag(pointer: Phaser.Input.Pointer) {
+    if (this.cameraDrag) return;
+    const camera = this.cameras.main;
+    this.cameraDrag = {
+      startX: pointer.x,
+      startY: pointer.y,
+      scrollX: camera.scrollX,
+      scrollY: camera.scrollY,
+    };
+    this.hoveredTile = null;
+    this.pathGraphics.clear();
+    this.input.setDefaultCursor('grabbing');
+    this.emitUIState();
+  }
+
+  /** Move a câmera na direção oposta ao arraste, preservando a posição inicial. */
+  private updateCameraDrag(pointer: Phaser.Input.Pointer) {
+    if (!this.cameraDrag) return;
+    const camera = this.cameras.main;
+    const dx = (pointer.x - this.cameraDrag.startX) / camera.zoom;
+    const dy = (pointer.y - this.cameraDrag.startY) / camera.zoom;
+    camera.setScroll(
+      Phaser.Math.Clamp(this.cameraDrag.scrollX - dx, -400, 400),
+      Phaser.Math.Clamp(this.cameraDrag.scrollY - dy, -300, 300),
+    );
+  }
+
+  /** Encerra o arraste ao soltar o botão do meio (ou ao sair da janela). */
+  private endCameraDrag(pointer?: Phaser.Input.Pointer) {
+    if (!this.cameraDrag) return;
+    if (pointer?.middleButtonDown()) return;
+    this.cameraDrag = null;
+    this.input.setDefaultCursor('default');
+    this.recomputeReachable();
+    this.redrawOverlays();
+    this.emitUIState();
+  }
+
+  /** Volta a câmera à posição fixa ao reiniciar o combate. */
+  private resetCameraPan() {
+    this.cameraDrag = null;
+    this.input?.setDefaultCursor('default');
+    this.cameras.main.setScroll(0, 0);
   }
 
   private handleTileClick(tile: GridPos) {
@@ -3001,7 +3684,9 @@ export class TacticalScene extends Phaser.Scene {
    */
   private triggerJumpOpportunityAttacks(landingTile: GridPos, onComplete: () => void) {
     const attackers = this.getAliveEnemies().filter(
-      (enemy) => chebyshevDistance(enemy.pos, landingTile) <= 1,
+      (enemy) =>
+        chebyshevDistance(enemy.pos, landingTile) <= 1 &&
+        this.sceneHasLineOfSight(enemy.pos, landingTile),
     );
 
     const next = (index: number) => {
@@ -3076,6 +3761,39 @@ export class TacticalScene extends Phaser.Scene {
       this.redrawOverlays();
       this.emitUIState();
     });
+  }
+
+  /**
+   * X-ray: reduz a opacidade de pilares e estruturas próximas ao jogador para
+   * revelar o que está atrás deles. A transição é suave (smoothstep) e o halo
+   * radial acompanha o personagem com borda desfocada.
+   */
+  update() {
+    if (this.isDestroyed || !this.player?.sprite) return;
+
+    const px = this.player.sprite.x;
+    const py = this.player.sprite.y;
+    this.xraySprite.setPosition(px, py - 16).setVisible(true);
+
+    const innerRadius = 16;
+    const outerRadius = 52;
+    const fadeSprite = (sprite: Phaser.GameObjects.Image) => {
+      const distance = Phaser.Math.Distance.Between(px, py, sprite.x, sprite.y);
+      const t = Phaser.Math.Clamp(
+        (distance - innerRadius) / (outerRadius - innerRadius),
+        0,
+        1,
+      );
+      const smooth = t * t * (3 - 2 * t);
+      // Quem está à frente na projeção isométrica (maior col + row) é o que
+      // realmente esconde o jogador, então recebe a maior transparência.
+      const inFront = sprite.x + sprite.y >= px + py - 4;
+      const minAlpha = inFront ? 0.22 : 0.5;
+      sprite.setAlpha(minAlpha + (1 - minAlpha) * smooth);
+    };
+
+    for (const sprite of this.obstacleSprites) fadeSprite(sprite);
+    for (const { body } of this.featureSprites.values()) fadeSprite(body);
   }
 
   /** Sombra projetada no chão, menor e mais fraca quanto maior a altura. */
@@ -3231,6 +3949,11 @@ export class TacticalScene extends Phaser.Scene {
       this.addLog(`Inimigo fora de alcance (${reach} espaço(s)).`, 'error');
       return;
     }
+    if (!this.sceneHasLineOfSight(this.player.pos, target.pos)) {
+      this.addLog('Linha de visão bloqueada pela parede.', 'error');
+      this.emitUIState();
+      return;
+    }
     const shotDistance = manhattanDistance(this.player.pos, target.pos);
     if (ranged.kind && rangedPenaltyDice(shotDistance, ranged.effectivePrecision) > 0) {
       this.addLog(
@@ -3240,8 +3963,8 @@ export class TacticalScene extends Phaser.Scene {
     }
 
     const repeatPenalty = getRepeatPenaltyDice(this.actionCounts.BASIC_ATTACK);
-    const physicalPenalty =
-      (this.player.stats.exhausted ? 1 : 0) + (this.isOvercharged() ? 2 : 0);
+    // Sobrecarga não cansa o personagem: só aumenta o dano mágico e expõe à Mácula.
+    const physicalPenalty = this.player.stats.exhausted ? 1 : 0;
     const difficulty = this.getAttackDifficulty(target);
     const bonusDamage = this.getAttackBonusDamage('BASIC_ATTACK');
     const sweep = Boolean(this.player.stats.sweepActive);
@@ -3312,7 +4035,8 @@ export class TacticalScene extends Phaser.Scene {
     const extras = this.getAliveEnemies().filter(
       (enemy) =>
         enemy.stats.id !== origin.stats.id &&
-        chebyshevDistance(this.player.pos, enemy.pos) <= reach,
+        chebyshevDistance(this.player.pos, enemy.pos) <= reach &&
+        this.sceneHasLineOfSight(this.player.pos, enemy.pos),
     );
     extras.forEach((enemy, index) => {
       if (this.phase === 'VICTORY') return;
@@ -3375,6 +4099,11 @@ export class TacticalScene extends Phaser.Scene {
         );
         return;
       }
+      if (!this.sceneHasLineOfSight(this.player.pos, enemy.pos)) {
+        this.addLog('Linha de visão bloqueada: a magia não atravessa a parede.', 'error');
+        this.emitUIState();
+        return;
+      }
     }
 
     const repeatPenalty = getRepeatPenaltyDice(this.actionCounts.RUNA);
@@ -3404,11 +4133,17 @@ export class TacticalScene extends Phaser.Scene {
         magicPenalty,
     );
 
+    // A condição é capturada antes do gasto: entrar em Sobrecarga não dispara
+    // Mácula nesta magia, apenas nos lançamentos seguintes.
+    const wasOverloaded = isOverloaded(this.player.stats);
     this.player.stats.pa -= 1;
     this.player.stats.pm -= totalPm;
     this.breakHidden();
     // Cada PM gasto aumenta o Limiar em +1. Ele NÃO reseta entre turnos.
     this.player.stats.arcaneHeat += totalPm;
+    const enteredOverload = syncOverloadCondition(this.player.stats);
+    // A condição já vale para a magia que a ativa; o SAVE fica para as seguintes.
+    const overloadDamageBonus = overloadMagicBonusDamage(this.player.stats);
     this.actionCounts.RUNA += 1;
     this.activeAbilityId = null;
     this.runeLevels = {};
@@ -3418,9 +4153,15 @@ export class TacticalScene extends Phaser.Scene {
         'arcane',
       );
     }
+    if (enteredOverload) {
+      this.addLog(
+        `Sobrecarga ativada (Limiar ${this.player.stats.arcaneHeat}/${this.player.stats.arcaneLimit}): +2 de dano mágico. SAVE de Mácula dispensado nesta conjuração.`,
+        'arcane',
+      );
+    }
 
-    if (this.isOvercharged()) {
-      this.runOverloadSave(primaryRuna, complexity);
+    if (wasOverloaded && isOverloaded(this.player.stats)) {
+      this.runOverloadSave(primaryRuna);
       if (this.phase === 'DEFEAT') return;
     }
 
@@ -3440,6 +4181,7 @@ export class TacticalScene extends Phaser.Scene {
         effectiveLevel,
         investedPm: 0,
       });
+      syncOverloadCondition(this.player.stats);
 
       const deltaPv = this.player.stats.pv - pvAntes;
       if (deltaPv !== 0) {
@@ -3483,7 +4225,8 @@ export class TacticalScene extends Phaser.Scene {
 
     const target = this.findAliveEnemyAt(tile)!;
     const difficulty = this.getAttackDifficulty(target);
-    const magicBonusDamage = this.getAttackBonusDamage('MAGIC');
+    const magicBonusDamage =
+      this.getAttackBonusDamage('MAGIC') + overloadDamageBonus;
     const rollParams = {
       baseDice: magicDice,
       difficulty,
@@ -3554,6 +4297,7 @@ export class TacticalScene extends Phaser.Scene {
           roll: final,
           affectTarget: landed && !resisted,
         });
+        syncOverloadCondition(this.player.stats);
         if (outcome.descriptions.length > 0) {
           this.addLog(`${castLabel}: ${outcome.descriptions.join(' • ')}.`, 'arcane');
         }
@@ -3582,45 +4326,41 @@ export class TacticalScene extends Phaser.Scene {
     });
   }
 
-  /** SAVE contra Mácula: dificuldade = Cx da magia (INT-chave reduz Cx). */
-  private runOverloadSave(runa: Runa, complexity: number) {
-    const maculaDifficulty = complexity;
+  /**
+   * SAVE de Mácula em Sobrecarga: DIF = excesso do Limiar após o gasto de PM,
+   * pool = Arcanismo + atributo-chave. Falha causa dano igual à margem.
+   */
+  private runOverloadSave(runa: Runa) {
+    const stats = this.player.stats;
+    const maculaDifficulty = overloadSaveDc(stats);
+    const saveDice = overloadSaveDice(stats);
     const saveRoll = rollDicePool({
-      baseDice: 2,
+      baseDice: saveDice,
       difficulty: maculaDifficulty,
     });
 
     if (saveRoll.mos >= 0) {
       this.addLog(
-        `SAVE de Mácula (${runa.nome}, Cx ${maculaDifficulty}) OK: ${saveRoll.successes} sucesso(s). Mácula evitada.`,
+        `SAVE de Mácula (${runa.nome}) OK: DIF ${maculaDifficulty} (Limiar ${stats.arcaneHeat}/${stats.arcaneLimit}), ` +
+          `${saveDice}d6 (Arcanismo ${stats.arcanismo} + atributo-chave ${stats.keyAttributeValue}) → ` +
+          `${saveRoll.successes} sucesso(s). Mácula evitada.`,
         'arcane',
         saveRoll,
       );
       return;
     }
 
-    // A Mácula é consequência da sobrecarga do Limiar, não da MoS do ataque.
-    // Ela nunca devolve dano proporcional à margem de falha da conjuração.
-    let effectLabel: string;
-    switch (runa.macula) {
-      case 'DESCARGA_ELEMENTAL':
-        // Falha de conjuração nunca reflete dano para o conjurador.
-        effectLabel = 'sem perda de PV';
-        break;
-      case 'SOBRECARGA_CORPORAL':
-        this.player.stats.exhausted = true;
-        this.spawnFloatingText(this.player.pos, 'Mácula: Exausto!', 0xc084fc);
-        effectLabel = 'Exausto (+1 menos dado)';
-        break;
-      default:
-        this.advanceEnemyClock(1);
-        effectLabel = 'Relógio de Catástrofe +1';
-        break;
+    const damage = overloadFailureDamage(maculaDifficulty, saveRoll.successes);
+    const condition = `Mácula: ${runa.macula}`;
+    if (!stats.conditions?.includes(condition)) {
+      stats.conditions = [...(stats.conditions ?? []), condition];
     }
+    this.damagePlayer(damage, `Mácula -${damage} PV`, 0xc084fc);
     this.logs = [
       {
         id: this.logCounter++,
-        message: `MÁCULA [${runa.macula}] Cx ${maculaDifficulty}: SAVE falhou (${saveRoll.successes} sucesso(s)) → ${effectLabel}. Não é dano de ataque nem reflexo de MoS.`,
+        message: `MÁCULA [${runa.macula}] DIF ${maculaDifficulty} (Limiar ${stats.arcaneHeat}/${stats.arcaneLimit}): ` +
+          `SAVE falhou (${saveRoll.successes} sucesso(s) em ${saveDice}d6) → margem ${damage} de dano.`,
         roll: saveRoll,
         macula: runa.macula,
         tone: 'error' as const,
@@ -3628,7 +4368,7 @@ export class TacticalScene extends Phaser.Scene {
       ...this.logs,
     ].slice(0, 14);
 
-    if (this.player.stats.pv <= 0) {
+    if (stats.pv <= 0) {
       this.phase = 'DEFEAT';
       this.addLog('Derrota! Seus PV chegaram a 0.', 'error');
       this.emitUIState();
@@ -3736,7 +4476,7 @@ export class TacticalScene extends Phaser.Scene {
 
     this.syncEnemyEntity(target, nextState);
 
-    if (resolution.mookInstantDefeat) {
+    if (resolution.mookInstantDefeat && !this.trainingMode) {
       target.sprite.setVisible(false);
       target.hpBar.setVisible(false);
       this.addLog(
@@ -3789,7 +4529,7 @@ export class TacticalScene extends Phaser.Scene {
         'enemy',
       );
     }
-    if (nextState.defeated && !resolution.mookInstantDefeat) {
+    if (!this.trainingMode && target.stats.defeated && !resolution.mookInstantDefeat) {
       target.sprite.setVisible(false);
       target.hpBar.setVisible(false);
       this.addLog(`${target.stats.name} derrotado!`, 'info');
@@ -3818,7 +4558,7 @@ export class TacticalScene extends Phaser.Scene {
       }
     }
 
-    if (this.getAliveEnemies().length === 0) {
+    if (!this.trainingMode && this.getAliveEnemies().length === 0) {
       this.phase = 'VICTORY';
       this.highlightGraphics.clear();
       this.pathGraphics.clear();
@@ -3895,7 +4635,7 @@ export class TacticalScene extends Phaser.Scene {
 
     const alive = this.getAliveEnemies();
     if (alive.length === 0) {
-      this.phase = 'VICTORY';
+      if (!this.trainingMode) this.phase = 'VICTORY';
       this.emitUIState();
       return;
     }
@@ -3968,7 +4708,8 @@ export class TacticalScene extends Phaser.Scene {
       }
 
       const inMelee = isMeleeAdjacent(enemy.pos, this.player.pos);
-      if (!inMelee) {
+      const canSeePlayer = this.sceneHasLineOfSight(enemy.pos, this.player.pos);
+      if (!inMelee || !canSeePlayer) {
         const obstacles = this.getObstaclesFor(enemy.pos);
         const adjacent = getFreeAdjacentTiles(this.player.pos, obstacles);
 
@@ -3981,6 +4722,23 @@ export class TacticalScene extends Phaser.Scene {
         }
 
         if (!bestPath || bestPath.length === 0) {
+          // Simetria: inimigo não abre portas, mas pode atacar a parede que o impede.
+          const wall = this.mapFeatures
+            .filter(
+              (feature) =>
+                !feature.destroyed &&
+                chebyshevDistance(enemy.pos, feature) <= 1 &&
+                (blocksMovement(feature) || blocksSight(feature)),
+            )
+            .sort(
+              (a, b) =>
+                manhattanDistance(a, this.player.pos) -
+                manhattanDistance(b, this.player.pos),
+            )[0];
+          if (wall) {
+            this.enemyAttackMapFeature(enemy, wall);
+            return;
+          }
           enemy.stats.pa = 0;
           this.enemyTurnQueue.shift();
           continue;
@@ -4081,6 +4839,42 @@ export class TacticalScene extends Phaser.Scene {
     }
 
     this.advanceInitiative();
+  }
+
+  /** Inimigo ataca uma estrutura que bloqueia seu caminho/visão (não abre nada). */
+  private enemyAttackMapFeature(enemy: EnemyEntity, feature: MapFeature) {
+    enemy.stats.pa = 0;
+    const roll = rollDicePool({
+      baseDice: Math.max(
+        1,
+        enemy.stats.attackDice - (enemy.stats.maneuverAttackPenalty ?? 0),
+      ),
+      difficulty: 0,
+    });
+    const outcome = damageMapFeature(feature, Math.max(0, roll.mos));
+    this.mapFeatures = this.mapFeatures.map((entry) =>
+      entry.id === outcome.feature.id ? outcome.feature : entry,
+    );
+    this.addLog(
+      `${enemy.stats.name} atacou ${describeMapFeature(feature)}: ${outcome.damageApplied} dano (RD ${feature.rd}) • ${outcome.feature.hp}/${outcome.feature.maxHp} PV${
+        outcome.destroyed ? ' • destruída!' : ''
+      }.`,
+      'enemy',
+      roll,
+    );
+    this.spawnFloatingText(
+      feature,
+      outcome.damageApplied > 0 ? `-${outcome.damageApplied}` : 'RD',
+      outcome.destroyed ? 0xfacc15 : 0xf87171,
+    );
+    this.enemyTurnQueue.shift();
+    this.renderMapFeatures();
+    this.recomputeReachable();
+    this.redrawOverlays();
+    this.emitUIState();
+    this.time.delayedCall(450, () => {
+      if (!this.isDestroyed) this.processNextEnemyStep();
+    });
   }
 
   // =========================================================================
@@ -4216,16 +5010,19 @@ export class TacticalScene extends Phaser.Scene {
   private getObstaclesFor(movingUnitPos: GridPos, elevation = 0): GridObstacles {
     // Um personagem elevado pode atravessar obstáculos da mesma altura ou menor.
     // Inimigos e companheiros chamam sem altura (0): para eles nada muda.
-    const blocked =
-      elevation > 0
-        ? this.blocked.map((row, rowIndex) =>
-            row.map((value, colIndex) => {
-              if (!value) return false;
-              const obstacle = this.obstacles.get(posKey({ col: colIndex, row: rowIndex }));
-              return obstacle ? obstacle.height > elevation : true;
-            }),
-          )
-        : this.blocked;
+    const blocked = this.blocked.map((row, rowIndex) =>
+      row.map((value, colIndex) => {
+        if (!value || elevation <= 0) return value;
+        const obstacle = this.obstacles.get(posKey({ col: colIndex, row: rowIndex }));
+        return obstacle ? obstacle.height > elevation : true;
+      }),
+    );
+    // Paredes/portas/janelas bloqueiam o caminho, mas não viram obstáculo
+    // escalável: ficam fora de `obstacles` e são sempre impassáveis (exceto
+    // porta aberta). A janela aberta exige `climbWindow`, nunca clique de Mover.
+    for (const feature of this.mapFeatures) {
+      if (blocksMovement(feature)) blocked[feature.row][feature.col] = true;
+    }
     const occupiedKeys = new Set<string>();
     if (
       this.player.pos.col !== movingUnitPos.col ||
@@ -4283,8 +5080,56 @@ export class TacticalScene extends Phaser.Scene {
     }
   }
 
+  /** Cones de visão e alerta das sentinelas, apenas na área isolada. */
+  private drawStealthOverlay() {
+    this.stealthGraphics.clear();
+    if (this.phase !== 'PLAYER_TURN') return;
+    for (const enemy of this.getAliveEnemies()) {
+      const view = this.getSentinelView(enemy);
+      if (!view) continue;
+      const color =
+        view.alert === 'ALERT'
+          ? 0xef4444
+          : view.alert === 'SUSPICIOUS'
+            ? 0xfacc15
+            : 0x22d3ee;
+      for (let row = 0; row < GRID_SIZE; row += 1) {
+        for (let col = 0; col < GRID_SIZE; col += 1) {
+          const tile = { col, row };
+          if (col === enemy.pos.col && row === enemy.pos.row) continue;
+          if (
+            !isInVisionCone(
+              enemy.pos,
+              view.facing,
+              tile,
+              view.coneDegrees,
+              view.rangeTiles,
+            )
+          ) {
+            continue;
+          }
+          if (!this.sceneHasLineOfSight(enemy.pos, tile)) continue;
+          this.drawIsoDiamond(this.stealthGraphics, col, row, color, 0.09, color, 0.38);
+        }
+      }
+      const originIso = gridToIso(enemy.pos.col, enemy.pos.row, this.origin);
+      const forwardIso = gridToIso(
+        enemy.pos.col + view.facing.col,
+        enemy.pos.row + view.facing.row,
+        this.origin,
+      );
+      this.stealthGraphics.lineStyle(2, color, 0.9);
+      this.stealthGraphics.beginPath();
+      this.stealthGraphics.moveTo(originIso.x, originIso.y - 12);
+      this.stealthGraphics.lineTo(forwardIso.x, forwardIso.y - 12);
+      this.stealthGraphics.strokePath();
+    }
+  }
+
   private redrawOverlays() {
     this.highlightGraphics.clear();
+    this.stealthGraphics.clear();
+    if (this.stealthMode) this.drawStealthOverlay();
     if (this.phase === 'PLAYER_TURN') {
       // Ameaça inimiga: alcance imediato (corpo a corpo ou projétil), em vermelho fraco.
       for (const enemy of this.getAliveEnemies()) {
@@ -4297,6 +5142,8 @@ export class TacticalScene extends Phaser.Scene {
             if (d === 0 || d > range) continue;
             if (
               this.blocked[row][col] ||
+              this.tileHasBlockingFeature({ col, row }) ||
+              !this.sceneHasLineOfSight(enemy.pos, { col, row }) ||
               this.findAliveEnemyAt({ col, row }) ||
               (this.player.pos.col === col && this.player.pos.row === row)
             ) {
@@ -4337,7 +5184,12 @@ export class TacticalScene extends Phaser.Scene {
           for (let row = 0; row < GRID_SIZE; row++) {
             for (let col = 0; col < GRID_SIZE; col++) {
               const d = manhattanDistance(this.player.pos, { col, row });
-              if (d > 0 && d <= 3 && !this.blocked[row][col]) {
+              if (
+                d > 0 &&
+                d <= 3 &&
+                !this.blocked[row][col] &&
+                !this.tileHasBlockingFeature({ col, row })
+              ) {
                 this.drawIsoDiamond(this.highlightGraphics, col, row, 0xa855f7, 0.28, 0xc084fc, 0.9);
               }
             }
@@ -4347,7 +5199,11 @@ export class TacticalScene extends Phaser.Scene {
         const color = 0xef4444;
         for (let row = 0; row < GRID_SIZE; row++) {
           for (let col = 0; col < GRID_SIZE; col++) {
-            if (isMeleeAdjacent(this.player.pos, { col, row }) && !this.blocked[row][col]) {
+            if (
+              isMeleeAdjacent(this.player.pos, { col, row }) &&
+              !this.blocked[row][col] &&
+              !this.tileHasBlockingFeature({ col, row })
+            ) {
               this.drawIsoDiamond(this.highlightGraphics, col, row, color, 0.3, color, 0.95);
             }
           }
@@ -4386,7 +5242,7 @@ export class TacticalScene extends Phaser.Scene {
     const path = findPath(
       this.player.pos,
       tile,
-      this.getObstaclesFor(this.player.pos),
+      this.getObstaclesFor(this.player.pos, this.getPlayerHeight()),
     );
     if (!path || path.length === 0) return;
 
@@ -4565,6 +5421,9 @@ export class TacticalScene extends Phaser.Scene {
   private emitUIState() {
     if (!this.onStateChange) return;
 
+    // Última linha de defesa: todo snapshot expõe a condição sincronizada.
+    syncOverloadCondition(this.player.stats);
+
     const pendingReaction: PendingReaction | null = this.pendingReactionCtx
       ? {
           id: this.pendingReactionCtx.id,
@@ -4638,6 +5497,9 @@ export class TacticalScene extends Phaser.Scene {
     ];
 
     this.onStateChange({
+      training: this.trainingMode,
+      stealth: this.stealthMode,
+      stealthArea: this.stealthMode ? this.getStealthAreaView() : undefined,
       phase: this.phase,
       turnNumber: this.turnNumber,
       actionMode: this.actionMode,
@@ -4659,6 +5521,7 @@ export class TacticalScene extends Phaser.Scene {
       party,
       companions,
       enemies: this.enemies.map((e) => ({ ...e.stats })),
+      mapFeatures: this.mapFeatures.map((feature) => ({ ...feature })),
       initiative: this.initiativeEntries.map((entry) => ({
         ...entry,
         actor: { ...entry.actor, entityIds: [...entry.actor.entityIds] },

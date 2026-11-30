@@ -13,7 +13,7 @@ import { HudRoot } from './HudRoot';
 import { ImportCharacterPanel } from './ImportCharacterPanel';
 import { MainMenu } from './MainMenu';
 
-type Screen = 'menu' | 'arena';
+type Screen = 'menu' | 'arena' | 'training' | 'stealth';
 
 /** Porta de entrada: menu primeiro; o Phaser só é montado na arena. */
 export function AppShell() {
@@ -40,6 +40,14 @@ export function AppShell() {
           setInitialLoadout(buildLoadout(baseLoadout));
           setScreen('arena');
         }}
+        onStartTraining={() => {
+          setInitialLoadout(buildLoadout(baseLoadout));
+          setScreen('training');
+        }}
+        onStartStealth={() => {
+          setInitialLoadout(buildLoadout(baseLoadout));
+          setScreen('stealth');
+        }}
         onImport={importForShop}
       />
     );
@@ -51,10 +59,18 @@ export function AppShell() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="font-display text-lg tracking-wide text-amber-200 md:text-xl">
-              Amnia Tactical — Playtest Isométrico
+              {screen === 'training'
+                ? 'Amnia Tactical — Área de Treino'
+                : screen === 'stealth'
+                  ? 'Amnia Tactical — Área de Testes de Furtividade'
+                  : 'Amnia Tactical — Playtest Isométrico'}
             </h1>
             <p className="text-[11px] text-slate-400">
-              Phaser 3.80 • Grid 10x10 • Runas &amp; Mácula • PA &amp; Reações
+              {screen === 'training'
+                ? 'Dummies inertes • revivem ao morrer • "Reiniciar treino" reconstrói a área'
+                : screen === 'stealth'
+                  ? 'Sentinelas inertes • cones e ruído • "Reiniciar treino" preserva a ficha'
+                  : 'Phaser 3.80 • Grid 10x10 • Runas &amp; Mácula • PA &amp; Reações'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -87,8 +103,12 @@ export function AppShell() {
       </header>
 
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        <HudRoot>
-          <PhaserGame initialLoadout={initialLoadout} />
+        <HudRoot training={screen === 'training' || screen === 'stealth'}>
+          <PhaserGame
+            initialLoadout={initialLoadout}
+            trainingMode={screen === 'training'}
+            stealthMode={screen === 'stealth'}
+          />
         </HudRoot>
       </div>
     </main>

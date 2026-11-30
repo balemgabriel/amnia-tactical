@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import { RUNAS_DATABASE, type Runa } from '@/data/runas';
+import { DEFAULT_PLAYER_STATS } from '@/game/defaultLoadout';
 import {
   appliesDebuff,
+  isOverloaded,
   isSelfCast,
+  overloadFailureDamage,
+  overloadMagicBonusDamage,
+  overloadSaveDc,
+  overloadSaveDice,
   spellComplexity,
   spellSaveDc,
+  syncOverloadCondition,
 } from '@/game/magicRules';
 
 function runes(...ids: string[]): Runa[] {
@@ -56,5 +63,59 @@ describe('regras de conjuração do Codex', () => {
     expect(appliesDebuff(runes('alteracao_tempo_n3'))).toBe(true);
     expect(appliesDebuff(runes('miscelaneas_cura_n2'))).toBe(false);
     expect(appliesDebuff(runes('reforco_forca_n2'))).toBe(false);
+  });
+});
+
+describe('Sobrecarga e Mácula', () => {
+  const stats = () => ({
+    ...DEFAULT_PLAYER_STATS,
+    arcaneLimit: 10,
+    arcaneHeat: 10,
+    keyAttributeValue: 3,
+    arcanismo: 2,
+  });
+
+  it('Sobrecarga é um switch sincronizado com o Limiar', () => {
+    const player = stats();
+    expect(isOverloaded(player)).toBe(false);
+
+    // Limiar 10 → 11: condição entra agora, sem SAVE nesta magia.
+    player.arcaneHeat = 11;
+    expect(syncOverloadCondition(player)).toBe(true);
+    expect(isOverloaded(player)).toBe(true);
+    expect(overloadSaveDc(player)).toBe(1);
+
+    // 11 → 13: já estava em Sobrecarga; DIF é o excesso sobre o Limiar.
+    player.arcaneHeat = 13;
+    expect(syncOverloadCondition(player)).toBe(false);
+    expect(overloadSaveDc(player)).toBe(3);
+
+    player.arcaneHeat = 9;
+    expect(syncOverloadCondition(player)).toBe(false);
+    expect(isOverloaded(player)).toBe(false);
+  });
+
+  it('SAVE usa Arcanismo + atributo-chave, ou apenas o que existir', () => {
+    const player = stats();
+    expect(overloadSaveDice(player)).toBe(5);
+    expect(overloadSaveDice({ ...player, arcanismo: 0 })).toBe(3);
+    expect(overloadSaveDice({ ...player, keyAttributeValue: 0 })).toBe(2);
+    expect(
+      overloadSaveDice({ ...player, arcanismo: 0, keyAttributeValue: 0 }),
+    ).toBe(0);
+  });
+
+  it('Mácula simplificada causa dano igual à margem de falha do SAVE', () => {
+    expect(overloadFailureDamage(3, 1)).toBe(2);
+    expect(overloadFailureDamage(5, 2)).toBe(3);
+    expect(overloadFailureDamage(3, 4)).toBe(0);
+  });
+
+  it('magias causam +2 de dano apenas com a condição ativa', () => {
+    const player = stats();
+    expect(overloadMagicBonusDamage(player)).toBe(0);
+    player.arcaneHeat = 11;
+    syncOverloadCondition(player);
+    expect(overloadMagicBonusDamage(player)).toBe(2);
   });
 });

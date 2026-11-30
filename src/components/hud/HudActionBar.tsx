@@ -226,7 +226,7 @@ export function HudActionBar({
               }
         }
       >
-        <div className={`pointer-events-auto w-full ${widthLimitClass}`}>
+        <div className={`pointer-events-none w-full ${widthLimitClass}`}>
           <HudRuneCard />
         </div>
 
