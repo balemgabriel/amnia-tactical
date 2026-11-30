@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react';
 
-import { createDefaultLoadout } from '@/game/defaultLoadout';
 import { getShopLoadout } from '@/game/equipmentShop';
 import { withShopLoadout } from '@/game/loadoutWithShop';
 import { useShop } from '@/state/shopStore';

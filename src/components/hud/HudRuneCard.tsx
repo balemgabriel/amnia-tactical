@@ -12,6 +12,13 @@ import {
   type Runa,
 } from '@/data/runas';
 import { RUNE_CIRCLE_RGB, RUNE_CIRCLE_TEXT } from '@/data/runeCircleColors';
+import {
+  describeSpellForm,
+  getFormPmCost,
+  getSpellPmCost,
+  SPELL_FORMS,
+  SPELL_FORM_LABEL,
+} from '@/game/spellCreation';
 import { useGameCommands, useGameState } from '@/state/gameStore';
 
 import { describeRuneEffect, describeRuneRange } from './hudView';
@@ -220,16 +227,21 @@ export function HudRuneCard() {
   if (rows.length === 0) return null;
 
   const titleColor = RUNE_CIRCLE_TEXT[rows[0].runa.circulo];
-  const totalCost = rows.reduce((sum, row) => sum + row.cost, 0);
+  const draft = state.spellDraft ?? {
+    form: 'toque' as const,
+    size: null,
+    sizeCap: Math.max(1, state.player.keyAttributeValue),
+  };
+  const runeCost = rows.reduce((sum, row) => sum + row.cost, 0);
+  const formCost = getFormPmCost(draft.form);
+  const totalCost = getSpellPmCost(runeCost, draft.form);
   const pmRestante = Math.max(0, state.player.pm - totalCost);
   const magicDice = state.player.attribute + state.player.magicBonus;
   const selfCast = rows.every(
     (row) => row.runa.circulo === 'Reforço' || row.runa.nome === 'Cura',
   );
-  const canChoose =
-    state.phase === 'PLAYER_TURN' &&
-    !state.player.magicLocked &&
-    state.player.pa >= 1;
+  const canPlan = state.phase === 'PLAYER_TURN' && !state.player.magicLocked;
+  const canChoose = canPlan && state.player.pa >= 1;
 
   return (
     <section
@@ -319,7 +331,9 @@ export function HudRuneCard() {
                   const locked = level > MAX_UNLOCKED_RUNE_LEVEL;
                   const affordable =
                     state.player.pm >=
-                    otherCost + getRunePmCost(resolveRunaEntry(row.id, level) ?? row.runa);
+                    otherCost +
+                      formCost +
+                      getRunePmCost(resolveRunaEntry(row.id, level) ?? row.runa);
                   return (
                     <button
                       key={level}
@@ -345,7 +359,89 @@ export function HudRuneCard() {
         })}
       </div>
 
+      <div className="mt-[1vmin] rounded-lg border border-slate-800 bg-slate-950/70 px-[1vmin] py-[0.7vmin]">
+        <div className="flex flex-wrap items-center justify-between gap-[0.6vmin]">
+          <p className="text-[length:var(--hud-sm)] font-semibold text-slate-200">
+            Forma de ataque
+          </p>
+          <p className="text-[length:var(--hud-xs)] text-slate-500">
+            Custos fixos por forma; o tamanho não muda o PM.
+          </p>
+        </div>
+        <div
+          className="mt-[0.5vmin] flex flex-wrap gap-[0.4vmin]"
+          role="group"
+          aria-label="Forma de ataque"
+        >
+          {SPELL_FORMS.map((form) => {
+            const selected = draft.form === form;
+            return (
+              <button
+                key={form}
+                type="button"
+                aria-pressed={selected}
+                title={describeSpellForm(form)}
+                disabled={!canPlan}
+                onClick={() => commands.setSpellForm(form)}
+                className={`rounded border px-[0.6vmin] py-[0.35vmin] text-[length:var(--hud-sm)] font-semibold ${
+                  selected
+                    ? 'border-indigo-400 bg-indigo-500/25 text-indigo-100'
+                    : 'border-slate-700 text-slate-300 hover:border-indigo-500/60'
+                } disabled:cursor-not-allowed disabled:opacity-30`}
+              >
+                {SPELL_FORM_LABEL[form]}{' '}
+                <span className="font-mono text-[length:var(--hud-xs)] text-indigo-200">
+                  +{getFormPmCost(form)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {draft.form !== 'toque' ? (
+          <div className="mt-[0.6vmin] flex flex-wrap items-center gap-[0.5vmin]">
+            <span className="text-[length:var(--hud-sm)] text-slate-300">
+              Tamanho/alcance: {draft.size ?? 1} / {draft.sizeCap} espaços
+            </span>
+            <div className="flex items-center gap-[0.3vmin]" role="group" aria-label="Tamanho da magia">
+              <button
+                type="button"
+                aria-label="Diminuir tamanho"
+                disabled={!canPlan || (draft.size ?? 1) <= 1}
+                onClick={() => commands.setSpellSize((draft.size ?? 1) - 1)}
+                className="h-[2.6vmin] min-w-[2.6vmin] rounded border border-slate-700 text-[length:var(--hud-sm)] font-bold text-slate-200 hover:border-indigo-500/60 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                aria-label="Aumentar tamanho"
+                disabled={!canPlan || (draft.size ?? 1) >= draft.sizeCap}
+                onClick={() => commands.setSpellSize((draft.size ?? 1) + 1)}
+                className="h-[2.6vmin] min-w-[2.6vmin] rounded border border-slate-700 text-[length:var(--hud-sm)] font-bold text-slate-200 hover:border-indigo-500/60 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                +
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className="mt-[0.6vmin] text-[length:var(--hud-xs)] text-slate-500">
+            Toque não possui tamanho/alcance.
+          </p>
+        )}
+
+        <button
+          type="button"
+          disabled={!canPlan}
+          onClick={() => commands.createSpell()}
+          className="mt-[0.6vmin] rounded border border-indigo-500/70 bg-indigo-500/15 px-[0.8vmin] py-[0.35vmin] text-[length:var(--hud-sm)] font-semibold text-indigo-100 hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:opacity-30"
+        >
+          Salvar magia
+        </button>
+      </div>
+
       <p className="mt-[1vmin] text-[length:var(--hud-sm)] leading-snug text-slate-300">
+        Custo final: {runeCost} PM das runas + {formCost} PM da forma = {totalCost} PM.
         O custo é o nível escolhido ({magicDice}d6 de magia base); trocar de nível
         troca os efeitos da runa. Níveis 6-7 ficam travados até regras de condição.
       </p>

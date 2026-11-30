@@ -1,5 +1,6 @@
 import type { Runa, TipoMacula } from '@/data/runas';
 import type { RangedAttackKind } from '@/game/rangedRules';
+import type { SpellDraftView, SpellForm } from '@/game/spellCreation';
 import type {
   ImportedAbilitySummary,
   ImportedCharacterLoadout,
@@ -382,6 +383,12 @@ export interface GameCommands {
   selectAbility: (abilityId: string) => void;
   /** Nível escolhido para a runa (1-5); o PM é gasto só na conjuração. */
   setRuneLevel: (runaId: string, level: number) => void;
+  /** Forma de ataque do card aberto; o tamanho é revalidado ao trocar. */
+  setSpellForm: (form: SpellForm) => void;
+  /** Tamanho/alcance em espaços, limitado ao atributo-chave. */
+  setSpellSize: (size: number) => void;
+  /** Salva a runa/nível/forma/tamanho atuais como uma magia reutilizável. */
+  createSpell: () => void;
   clearAbility: () => void;
   endTurn: () => void;
   suppress: () => void;
@@ -465,7 +472,11 @@ export interface GameUIState {
   activeAbilityId: string | null;
   /** Nível escolhido por slug de runa (índice 1-5); 6-7 seguem travados. */
   runeLevels: Record<string, number>;
+  /** Forma/tamanho em edição no card de conjuração. */
+  spellDraft: SpellDraftView;
   availableSpells: ImportedSpellSummary[];
+  /** Magias criadas na sessão; preservadas e revalidadas ao importar ficha. */
+  createdSpells: ImportedSpellSummary[];
   sheetAbilities: ImportedAbilitySummary[];
   /** null quando a ficha não escolheu uma habilidade central. */
   classAbility: ClassAbilityView | null;

@@ -85,9 +85,20 @@ import {
   overloadMagicBonusDamage,
   overloadSaveDc,
   overloadSaveDice,
-  spellComplexity,
   syncOverloadCondition,
 } from '@/game/magicRules';
+import {
+  createSpellId,
+  formatCreatedSpellName,
+  getFormPmCost,
+  getSpellPmCost,
+  getSpellSizeCap,
+  isSpellForm,
+  normalizeSpellSize,
+  revalidateCreatedSpell,
+  type SpellDraftView,
+  type SpellForm,
+} from '@/game/spellCreation';
 import {
   blocksMovement,
   blocksSight,
@@ -327,6 +338,9 @@ interface PendingReactionContext {
   options: ReactionOption[];
 }
 
+/** Magias criadas no HUD sobrevivem à recriação da cena ao trocar de ficha. */
+const CREATED_SPELLS_KEY = 'amnia:created-spells';
+
 /** Conjuração montada no HUD: runa isolada ou magia com várias runas. */
 interface ActiveCast {
   abilityId: string;
@@ -335,8 +349,10 @@ interface ActiveCast {
   runaIds: string[];
   /** Entradas reais do catálogo no nível escolhido (1-5 por enquanto). */
   runes: Runa[];
-  /** Custo já calculado: soma das entradas escolhidas, sem somar PM investido. */
+  /** Custo já calculado: runas no nível escolhido + taxa fixa da forma. */
   totalPmCost: number;
+  form: SpellForm;
+  size: number | null;
   primaryRuna: Runa;
 }
 
@@ -398,12 +414,16 @@ export class TacticalScene extends Phaser.Scene {
   private availableRunas: Runa[] = [];
   private selectedRunaId: string = PLAYTEST_RUNA_IDS[0];
   private availableSpells: ImportedSpellSummary[] = [];
+  /** Magias criadas no HUD; preservadas entre resets e importações de ficha. */
+  private createdSpells: ImportedSpellSummary[] = [];
   private sheetAbilities: ImportedAbilitySummary[] = [];
   /** `rune:<id>` ou `spell:<id>`; null fecha o card de conjuração. */
   private activeAbilityId: string | null = null;
-  /** PM planejados por runa; só são debitados no clique no alvo. */
   /** Nível escolhido por slug de runa; o PM só é debitado na conjuração. */
   private runeLevels: Record<string, number> = {};
+  /** Forma/tamanho em edição no card; Toque nunca guarda tamanho. */
+  private activeSpellForm: SpellForm = 'toque';
+  private activeSpellSize: number | null = null;
   /** Configurações derivadas da ficha; playtest usa valores conservadores. */
   private movementTilesPerPa = 1;
   private suppressionRecovery = 2 + DEFAULT_PLAYER_STATS.magicBonus;
@@ -511,6 +531,94 @@ export class TacticalScene extends Phaser.Scene {
     Object.assign(this.player.stats, this.freshClassBuffs());
   }
 
+  /** Cap de espaços da forma: o atributo-chave da ficha (mínimo 1). */
+  private getSpellSizeCap(): number {
+    return getSpellSizeCap(
+      this.importedLoadout?.stats.keyAttributeValue ??
+        DEFAULT_PLAYER_STATS.keyAttributeValue,
+    );
+  }
+
+  private resetSpellDraft(form: SpellForm = 'toque', size: number | null = null) {
+    this.activeSpellForm = form;
+    this.activeSpellSize = normalizeSpellSize(form, size, this.getSpellSizeCap());
+  }
+
+  private getSpellDraft(): SpellDraftView {
+    return {
+      form: this.activeSpellForm,
+      size: normalizeSpellSize(
+        this.activeSpellForm,
+        this.activeSpellSize,
+        this.getSpellSizeCap(),
+      ),
+      sizeCap: this.getSpellSizeCap(),
+    };
+  }
+
+  private loadCreatedSpells(): ImportedSpellSummary[] {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = window.localStorage.getItem(CREATED_SPELLS_KEY);
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter((entry): entry is ImportedSpellSummary =>
+          Boolean(
+            entry &&
+              typeof entry === 'object' &&
+              typeof entry.id === 'string' &&
+              typeof entry.name === 'string' &&
+              Array.isArray(entry.runaIds) &&
+              typeof entry.basePmCost === 'number',
+          ),
+        )
+        .map((spell) => ({
+          ...spell,
+          runaIds: [...spell.runaIds],
+          runes: Array.isArray(spell.runes)
+            ? spell.runes.map((rune) => ({ ...rune }))
+            : [],
+          conditions: Array.isArray(spell.conditions) ? [...spell.conditions] : [],
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  private persistCreatedSpells() {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(
+        CREATED_SPELLS_KEY,
+        JSON.stringify(this.createdSpells),
+      );
+    } catch {
+      // Preferência não crítica: as magias seguem disponíveis nesta sessão.
+    }
+  }
+
+  /** Revalida o tamanho das magias da ficha e das criadas na sessão. */
+  private refreshAvailableSpells() {
+    const cap = this.getSpellSizeCap();
+    const importedSpells = (this.importedLoadout?.spells ?? []).map((spell) =>
+      revalidateCreatedSpell(spell, cap),
+    );
+    this.createdSpells = this.createdSpells.map((spell) => {
+      const revalidated = revalidateCreatedSpell(spell, cap);
+      return {
+        ...revalidated,
+        name: formatCreatedSpellName(
+          spell.name,
+          revalidated.form,
+          revalidated.size,
+        ),
+      };
+    });
+    this.availableSpells = [...importedSpells, ...this.createdSpells];
+    this.persistCreatedSpells();
+  }
+
   private get isRollPending(): boolean {
     return this.pendingPlayerRoll !== null;
   }
@@ -552,7 +660,10 @@ export class TacticalScene extends Phaser.Scene {
       .map((id) => RUNAS_DATABASE.find((runa) => runa.id === id))
       .filter((runa): runa is Runa => Boolean(runa));
     this.selectedRunaId = this.availableRunas[0]?.id ?? '';
-    this.availableSpells = this.importedLoadout?.spells ?? [];
+    if (this.createdSpells.length === 0) {
+      this.createdSpells = this.loadCreatedSpells();
+    }
+    this.refreshAvailableSpells();
     this.sheetAbilities = this.importedLoadout?.abilities ?? [];
     this.classAbilityId = this.importedLoadout?.metadata.classAbilityId ?? null;
     this.classAbilityRule = getClassAbilityRule(
@@ -571,6 +682,7 @@ export class TacticalScene extends Phaser.Scene {
       2 + DEFAULT_PLAYER_STATS.magicBonus;
     this.activeAbilityId = null;
     this.runeLevels = {};
+    this.resetSpellDraft();
     this.diceRoll = null;
     this.pendingPlayerRoll = null;
     this.carMagicRerollAvailable = true;
@@ -1115,6 +1227,7 @@ export class TacticalScene extends Phaser.Scene {
       }
       this.activeAbilityId = null;
       this.runeLevels = {};
+      this.resetSpellDraft();
       this.actionMode = mode;
       this.redrawOverlays();
       this.emitUIState();
@@ -1130,6 +1243,7 @@ export class TacticalScene extends Phaser.Scene {
       }
       this.selectedRunaId = runaId;
       this.activeAbilityId = abilityId;
+      this.resetSpellDraft();
       this.actionMode = 'RUNA';
     } else if (abilityId.startsWith('spell:')) {
       const spell = this.availableSpells.find(
@@ -1142,6 +1256,7 @@ export class TacticalScene extends Phaser.Scene {
       }
       this.activeAbilityId = abilityId;
       this.selectedRunaId = spell.runaIds[0];
+      this.resetSpellDraft(spell.form ?? 'toque', spell.size ?? null);
       this.actionMode = 'RUNA';
     } else {
       return;
@@ -1173,9 +1288,87 @@ export class TacticalScene extends Phaser.Scene {
     const otherCost = cast.runes
       .filter((rune) => getRunaSlug(rune.id) !== slug)
       .reduce((sum, rune) => sum + getRunePmCost(rune), 0);
-    if (otherCost + getRunePmCost(chosenRune) > this.player.stats.pm) return;
+    if (
+      otherCost +
+        getRunePmCost(chosenRune) +
+        getFormPmCost(this.activeSpellForm) >
+      this.player.stats.pm
+    ) {
+      return;
+    }
 
     this.runeLevels[slug] = wanted;
+    this.emitUIState();
+  }
+
+  /** Escolhe a forma do card. Sair de Toque retoma o tamanho padrão 1. */
+  public setSpellForm(form: SpellForm) {
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    if (!isSpellForm(form)) return;
+    const previousForm = this.activeSpellForm;
+    this.activeSpellForm = form;
+    if (form === 'toque') {
+      this.activeSpellSize = null;
+    } else if (previousForm === 'toque') {
+      this.activeSpellSize = normalizeSpellSize(form, 1, this.getSpellSizeCap());
+    } else {
+      this.activeSpellSize = normalizeSpellSize(
+        form,
+        this.activeSpellSize,
+        this.getSpellSizeCap(),
+      );
+    }
+    this.emitUIState();
+  }
+
+  public setSpellSize(size: number) {
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    if (this.activeSpellForm === 'toque') return;
+    this.activeSpellSize = normalizeSpellSize(
+      this.activeSpellForm,
+      size,
+      this.getSpellSizeCap(),
+    );
+    this.emitUIState();
+  }
+
+  /** Salva a conjuração atual como uma magia reutilizável na sessão. */
+  public createSpell() {
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    const cast = this.getActiveCast();
+    if (!cast || cast.runaIds.length === 0) return;
+
+    const form = this.activeSpellForm;
+    const size = normalizeSpellSize(form, this.activeSpellSize, this.getSpellSizeCap());
+    const levels = cast.runaIds.map((id) => getSelectedRuneLevel(id, this.runeLevels));
+    const id = createSpellId(
+      `${cast.runaIds[0]}-${form}-${size ?? 0}`,
+      this.createdSpells.length + 1,
+    );
+    const spell: ImportedSpellSummary = {
+      id,
+      name: formatCreatedSpellName(cast.primaryRuna.nome, form, size),
+      runes: cast.runaIds.map((runaId, index) => ({
+        externalRuneId: runaId,
+        level: levels[index],
+        internalRunaId: runaId,
+      })),
+      runaIds: [...cast.runaIds],
+      basePmCost: getRuneSetPmCost(cast.runaIds, this.runeLevels),
+      form,
+      size,
+      conditions: [],
+    };
+    this.createdSpells.push(spell);
+    this.refreshAvailableSpells();
+
+    this.activeAbilityId = `spell:${id}`;
+    this.selectedRunaId = cast.runaIds[0];
+    this.actionMode = 'RUNA';
+    this.addLog(
+      `Magia criada: ${spell.name} • ${getSpellPmCost(spell.basePmCost, form)} PM.`,
+      'player',
+    );
     this.emitUIState();
   }
 
@@ -1183,6 +1376,7 @@ export class TacticalScene extends Phaser.Scene {
     if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
     this.activeAbilityId = null;
     this.runeLevels = {};
+    this.resetSpellDraft();
     if (this.actionMode === 'RUNA') this.actionMode = 'MOVE';
     this.redrawOverlays();
     this.emitUIState();
@@ -1206,12 +1400,19 @@ export class TacticalScene extends Phaser.Scene {
     const runes = this.resolveCastRunes(runaIds);
     const primaryRuna = runes[0];
     if (!primaryRuna) return null;
+    const form = this.activeSpellForm;
+    const size = normalizeSpellSize(form, this.activeSpellSize, this.getSpellSizeCap());
     return {
       abilityId,
       label,
       runaIds,
       runes,
-      totalPmCost: getRuneSetPmCost(runaIds, this.runeLevels),
+      totalPmCost: getSpellPmCost(
+        getRuneSetPmCost(runaIds, this.runeLevels),
+        form,
+      ),
+      form,
+      size,
       primaryRuna,
     };
   }
@@ -4114,8 +4315,6 @@ export class TacticalScene extends Phaser.Scene {
       MAX_UNLOCKED_RUNE_LEVEL,
       primaryRuna.nivel + getMagicLevelBonus(castRunes),
     );
-    // Cx da magia: a Inteligência-chave reduz a dificuldade de SAVE/Mácula.
-    const complexity = spellComplexity(castRunes, this.player.stats.keyAttribute);
     // Os dados e o dano já vêm dos efeitos do nível escolhido; não somar PM de novo.
     const ranged = this.getRangedInfo();
     const projectile = !selfCast && isProjectileSpell(castRunes);
@@ -5508,7 +5707,14 @@ export class TacticalScene extends Phaser.Scene {
       selectedRunaId: this.selectedRunaId,
       activeAbilityId: this.activeAbilityId,
       runeLevels: { ...this.runeLevels },
+      spellDraft: this.getSpellDraft(),
       availableSpells: this.availableSpells,
+      createdSpells: this.createdSpells.map((spell) => ({
+        ...spell,
+        runaIds: [...spell.runaIds],
+        runes: spell.runes.map((rune) => ({ ...rune })),
+        conditions: [...(spell.conditions ?? [])],
+      })),
       sheetAbilities: this.sheetAbilities,
       classAbility,
       movementTilesPerPa: this.movementTilesPerPa,

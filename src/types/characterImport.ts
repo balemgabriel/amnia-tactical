@@ -1,3 +1,4 @@
+import type { SpellForm } from '@/game/spellCreation';
 import type { ShopLoadout } from '@/types/shop';
 import type { PlayerStats } from '@/types/game';
 
@@ -177,6 +178,12 @@ export interface ImportedSpellSummary {
   runaIds: string[];
   /** Soma do custo base das runas reconhecidas (mínimo 1). */
   basePmCost: number;
+  /** Forma escolhida na criação; magias antigas sem forma são consideradas Toque. */
+  form?: SpellForm;
+  /** Espaços da forma; `null` para Toque. Limitado ao atributo-chave da ficha. */
+  size?: number | null;
+  /** Condições do modelo de criação (sem UI própria nesta etapa). */
+  conditions?: string[];
 }
 
 /** Habilidade externa sem regra implementada: serve como possibilidade no HUD. */

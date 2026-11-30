@@ -9,6 +9,11 @@ import {
 import { runeCircleTone, type RuneCircleTone } from '@/data/runeCircleColors';
 import { getRepeatPenaltyDice } from '@/game/dice';
 import { isProjectileSpell } from '@/game/magicRules';
+import {
+  getFormPmCost,
+  getSpellPmCost,
+  SPELL_FORM_LABEL,
+} from '@/game/spellCreation';
 import type {
   ActionMode,
   GameCommands,
@@ -263,9 +268,22 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
     const firstRuna = spell.runaIds[0]
       ? selectedRuneEntry(spell.runaIds[0], state)
       : null;
-    const pmCost = selectedCost(spell.runaIds, state);
+    const selectedInCard = state?.activeAbilityId === `spell:${spell.id}`;
+    const form =
+      selectedInCard && state?.spellDraft
+        ? state.spellDraft.form
+        : (spell.form ?? 'toque');
+    const size =
+      selectedInCard && state?.spellDraft
+        ? state.spellDraft.size
+        : (spell.size ?? null);
+    const pmCost = getSpellPmCost(selectedCost(spell.runaIds, state), form);
     const spellRunes = spell.runaIds.map((id) => selectedRuneEntry(id, state));
     const shortcutNumber = 4 + runaCount + index;
+    const formLabel =
+      form === 'toque'
+        ? SPELL_FORM_LABEL[form]
+        : `${SPELL_FORM_LABEL[form]} ${size ?? 1}`;
     return {
       id: `spell-${spell.id}`,
       label: spell.name,
@@ -275,13 +293,15 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
       pmCost,
       range: firstRuna ? describeRuneRange(firstRuna) : '3 tiles',
       effect:
-        spellRunes.map((runa) => runa.nome).join(' + ') ||
-        'Sem runas reconhecidas no catálogo interno.',
+        `${spellRunes.map((runa) => runa.nome).join(' + ') || 'Sem runas reconhecidas no catálogo interno.'} • ${formLabel}`,
       requirements: firstRuna
-        ? `Runa principal: ${firstRuna.circulo}.`
-        : undefined,
+        ? `Runa principal: ${firstRuna.circulo}. Forma: ${formLabel} (+${getFormPmCost(form)} PM).`
+        : `Forma: ${formLabel} (+${getFormPmCost(form)} PM).`,
       note: [
         'O card permite escolher o nível (1-5) de cada runa.',
+        form === 'toque'
+          ? null
+          : `Tamanho ${size ?? 1} / ${Math.max(1, state?.player.keyAttributeValue ?? 1)} espaços; o tamanho não altera o custo.`,
         isProjectileSpell(spellRunes) && state?.ranged
           ? `Projétil: -1d6 a cada 2 espaços além da Precisão Efetiva ${state.ranged.effectivePrecision}.`
           : null,

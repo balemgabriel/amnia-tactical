@@ -80,6 +80,9 @@ export function PhaserGame({
         selectRuna: (runaId) => tacticalScene.selectRuna(runaId),
         selectAbility: (abilityId) => tacticalScene.selectAbility(abilityId),
         setRuneLevel: (runaId, level) => tacticalScene.setRuneLevel(runaId, level),
+        setSpellForm: (form) => tacticalScene.setSpellForm(form),
+        setSpellSize: (size) => tacticalScene.setSpellSize(size),
+        createSpell: () => tacticalScene.createSpell(),
         clearAbility: () => tacticalScene.clearAbility(),
         endTurn: () => tacticalScene.endPlayerTurn(),
         suppress: () => tacticalScene.suppress(),
@@ -115,7 +118,7 @@ export function PhaserGame({
       game?.destroy(true);
       game = null;
     };
-  }, [initialLoadout, trainingMode]);
+  }, [initialLoadout, trainingMode, stealthMode]);
 
   return (
     <div
