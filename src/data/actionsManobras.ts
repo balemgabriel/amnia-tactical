@@ -204,7 +204,7 @@ export const ACOES_MANOBRAS: AcaoManobra[] = [
   { ...codex('varrer', 'Varrer', 'Modificadores de ataque', '1 PA', 'Atinge vários alvos; -1 de dano por alvo extra.'), implementada: true },
   { ...codex('mirar', 'Mirar', 'Modificadores de ataque', '1 PA', '+1d6 no próximo ataque à distância (máximo 2 usos).'), implementada: true },
 
-  // Manobras de save (quando o ataque acerta).
+  // Manobras de save (o alvo resiste contra o SAVE DC do jogador, 1 + VON).
   { ...codex('expor', 'Expor', 'Manobras de save', '1 PA', 'Alvo recebe +1d6 em ataques contra ele até seu próximo turno.'), implementada: true },
   { ...codex('atingir-tendoes', 'Atingir tendões', 'Manobras de save', '1 PA', 'Alvo fica lento: mover custa +1 PA.'), implementada: true },
   { ...codex('impedir', 'Impedir', 'Manobras de save', '1 PA', 'Alvo fica impedido (-1d6 em ataques).'), implementada: true },

@@ -29,6 +29,7 @@ import {
 } from '@/game/combat/analysis';
 import {
   getManeuverRule,
+  maneuverSaveApplies,
   type ManeuverEffect,
   type ManeuverRule,
 } from '@/game/combat/maneuvers';
@@ -2426,6 +2427,16 @@ export class TacticalScene extends Phaser.Scene {
     this.player.stats.pa -= rule.paCost;
     this.contextTarget = null;
 
+    if (rule.save) {
+      if (!target) {
+        this.addLog(`${this.maneuverName(maneuverId)} precisa de uma criatura viva.`, 'error');
+        this.finishManeuver();
+        return;
+      }
+      this.resolveManeuverSave(maneuverId, rule, target);
+      return;
+    }
+
     if (rule.test) {
       const difficulty =
         rule.test.difficulty === 'enemy'
@@ -2488,6 +2499,65 @@ export class TacticalScene extends Phaser.Scene {
       'player',
     );
     this.spawnFloatingText(this.player.pos, this.maneuverName(maneuverId), 0xdcbc72);
+  }
+
+  /**
+   * Manobra de save: o alvo rola contra o SAVE DC do jogador (1 + VON).
+   * Os efeitos só entram quando ele falha; passar no save não aplica nada.
+   */
+  private resolveManeuverSave(
+    maneuverId: string,
+    rule: ManeuverRule,
+    target: EnemyEntity,
+  ) {
+    const saveDc = this.getSaveDc();
+    const saveParams = {
+      baseDice: this.getEnemySaveDice(target),
+      difficulty: saveDc,
+    };
+    const saveRoll = rollDicePool(saveParams);
+    const failedSave = maneuverSaveApplies(rule, saveRoll);
+    const resisted = !failedSave;
+    const name = this.maneuverName(maneuverId);
+    const applied = failedSave
+      ? this.applyManeuverEffects(rule.effects, target)
+      : [];
+
+    this.addLog(
+      `Manobra — ${name} (${rule.paCost} PA): ${target.stats.name} ` +
+        `${resisted ? 'resistiu' : 'falhou'} no SAVE (DIF ${saveDc}, ` +
+        `${saveRoll.successes} sucesso(s))` +
+        `${
+          applied.length > 0
+            ? ` — ${applied.join(' • ')}`
+            : resisted
+              ? ' — sem efeito'
+              : ''
+        }.`,
+      resisted ? 'enemy' : 'player',
+      saveRoll,
+    );
+    this.showDiceRoll({
+      label: `SAVE de ${target.stats.name} — ${name}`,
+      tone: resisted ? 'enemy' : 'player',
+      attackerName: target.stats.name,
+      attackerRoll: saveRoll,
+      defenderName: this.player.stats.name,
+      defenderRoll: null,
+      result: resisted
+        ? `Resistiu (${saveRoll.successes} ≥ ${saveDc})`
+        : `Falhou (${saveRoll.successes} < ${saveDc}) — ${name} aplicada`,
+    });
+
+    if (!resisted) {
+      this.spawnFloatingText(target.pos, name, 0xdcbc72);
+    }
+    this.finishManeuver();
+  }
+
+  /** Pool padrão de SAVE inimigo, o mesmo usado para resistir a magias. */
+  private getEnemySaveDice(target: EnemyEntity): number {
+    return Math.min(6, Math.max(2, target.stats.attackDice));
   }
 
   private finishManeuver() {
@@ -4615,7 +4685,7 @@ export class TacticalScene extends Phaser.Scene {
         // contra o SAVE DC do conjurador (1 + VON, +1 se VON é a chave).
         if (landed && appliesDebuff(castRunes)) {
           const saveParams = {
-            baseDice: Math.min(6, Math.max(2, target.stats.attackDice)),
+            baseDice: this.getEnemySaveDice(target),
             difficulty: this.getSaveDc(),
           };
           const saveRoll = rollDicePool(saveParams);

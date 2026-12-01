@@ -1,4 +1,4 @@
-import type { ActionMode } from '@/types/game';
+import type { ActionMode, DiceRollResult } from '@/types/game';
 
 /**
  * Efeitos executáveis das manobras publicadas no Codex.
@@ -60,6 +60,11 @@ export interface ManeuverRule {
   needsEnemy?: boolean;
   /** Quando presente, os efeitos só são aplicados se o teste passar. */
   test?: ManeuverTest;
+  /**
+   * Manobra de save: o alvo rola contra o SAVE DC do jogador (1 + VON) e só
+   * recebe os efeitos quando falha. Não exige teste de ataque.
+   */
+  save?: boolean;
   effects: ManeuverEffect[];
 }
 
@@ -241,29 +246,33 @@ const RULES: ManeuverRule[] = [
     effects: [{ kind: 'aim', amount: 1 }],
   },
 
-  // Manobras de save (aplicadas quando o ataque acerta).
+  // Manobras de save: o alvo resiste contra o SAVE DC do jogador (1 + VON).
   {
     id: 'expor',
     paCost: 1,
     needsEnemy: true,
+    save: true,
     effects: [{ kind: 'expose', amount: 1 }],
   },
   {
     id: 'atingir-tendoes',
     paCost: 1,
     needsEnemy: true,
+    save: true,
     effects: [{ kind: 'slowPA', amount: 1 }],
   },
   {
     id: 'impedir',
     paCost: 1,
     needsEnemy: true,
+    save: true,
     effects: [{ kind: 'enemyAttackPenalty', amount: 1 }],
   },
   {
     id: 'derrubar',
     paCost: 1,
     needsEnemy: true,
+    save: true,
     effects: [{ kind: 'prone' }],
   },
 
@@ -298,6 +307,19 @@ const RULES: ManeuverRule[] = [
 
 export function getManeuverRule(id: string): ManeuverRule | null {
   return RULES.find((rule) => rule.id === id) ?? null;
+}
+
+/**
+ * Resultado do SAVE decide se a manobra de save aplica seus efeitos.
+ * MoS negativo = falha; MoS 0 ou mais = resistiu. Manobras sem `save` seguem
+ * o fluxo normal (aplicam após o teste de ataque, quando houver).
+ */
+export function maneuverSaveApplies(
+  rule: ManeuverRule,
+  saveRoll: Pick<DiceRollResult, 'mos'> | null,
+): boolean {
+  if (!rule.save) return true;
+  return saveRoll !== null && saveRoll.mos < 0;
 }
 
 /** IDs com efeito real; usado pela UI para saber quais manobras podem ser clicadas. */

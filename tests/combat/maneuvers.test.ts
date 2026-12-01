@@ -7,6 +7,7 @@ import {
   getManeuverPaCost,
   getManeuverRule,
   getManeuverRuleIds,
+  maneuverSaveApplies,
 } from '@/game/combat/maneuvers';
 import {
   applyManeuverStatus,
@@ -124,6 +125,38 @@ describe('manobras defensivas executáveis', () => {
     expect(ids).toContain('tactical-ataque-basico');
     expect(ids).toContain('tactical-supressao');
     expect(ids).toContain('analisar-criatura');
+  });
+});
+
+describe('manobras de save', () => {
+  const SAVE_IDS = ['expor', 'atingir-tendoes', 'impedir', 'derrubar'];
+
+  it('marca as quatro manobras de save com alvo obrigatório', () => {
+    for (const id of SAVE_IDS) {
+      const rule = getManeuverRule(id);
+      expect(rule?.save).toBe(true);
+      expect(rule?.needsEnemy).toBe(true);
+      expect(rule?.test).toBeUndefined();
+    }
+  });
+
+  it('não marca as demais manobras como save', () => {
+    for (const id of ['finta', 'desarmar', 'agarrar', 'ataque-pesado']) {
+      expect(getManeuverRule(id)?.save).not.toBe(true);
+    }
+  });
+
+  it('só aplica o efeito quando o alvo falha no SAVE (MoS negativo)', () => {
+    const rule = getManeuverRule('expor')!;
+    expect(maneuverSaveApplies(rule, null)).toBe(false);
+    expect(maneuverSaveApplies(rule, roll(0))).toBe(false);
+    expect(maneuverSaveApplies(rule, roll(-1))).toBe(true);
+  });
+
+  it('manobras sem save seguem o fluxo normal independentemente do save', () => {
+    const rule = getManeuverRule('finta')!;
+    expect(maneuverSaveApplies(rule, roll(-3))).toBe(true);
+    expect(rule.save).not.toBe(true);
   });
 });
 
