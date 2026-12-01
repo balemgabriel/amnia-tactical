@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chebyshevDistance, isMeleeAdjacent } from '@/game/isoMath';
+import { chebyshevDistance, coneTilesToward, isMeleeAdjacent } from '@/game/isoMath';
 
 describe('alcance corpo a corpo', () => {
   it('trata as 8 casas vizinhas como adjacentes', () => {
@@ -29,5 +29,26 @@ describe('alcance corpo a corpo', () => {
     expect(isMeleeAdjacent(origin, { col: 6, row: 4 })).toBe(false);
     expect(isMeleeAdjacent(origin, { col: 6, row: 6 })).toBe(false);
     expect(chebyshevDistance(origin, { col: 6, row: 6 })).toBe(2);
+  });
+});
+
+describe('cone de Varrer', () => {
+  it('abre 3 casas na direção do alvo (centro + 2 laterais)', () => {
+    const origin = { col: 4, row: 4 };
+    const east = coneTilesToward(origin, { col: 5, row: 4 });
+    expect(new Set(east.map((tile) => `${tile.col},${tile.row}`))).toEqual(
+      new Set(['5,3', '5,4', '5,5']),
+    );
+
+    const diagonal = coneTilesToward(origin, { col: 5, row: 5 });
+    expect(new Set(diagonal.map((tile) => `${tile.col},${tile.row}`))).toEqual(
+      new Set(['5,4', '5,5', '4,5']),
+    );
+  });
+
+  it('não gera cone sem direção ou com alcance zero', () => {
+    const origin = { col: 4, row: 4 };
+    expect(coneTilesToward(origin, origin)).toEqual([]);
+    expect(coneTilesToward(origin, { col: 5, row: 4 }, 0)).toEqual([]);
   });
 });

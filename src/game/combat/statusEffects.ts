@@ -53,7 +53,7 @@ export function applyManeuverStatus(
     }
     case 'heavyDamage':
       player.heavyAttackDamage = (player.heavyAttackDamage ?? 0) + effect.amount;
-      return `+${effect.amount} de dano base no próximo ataque`;
+      return `+${effect.amount} de dano no próximo ataque corpo a corpo (total +${player.heavyAttackDamage})`;
     case 'reach':
       player.reachBonus = (player.reachBonus ?? 0) + effect.tiles;
       player.nextAttackDamagePenalty =
@@ -166,6 +166,33 @@ export function applyManeuverStatuses(
     .filter((description): description is string => description !== null);
 }
 
+/** Usos no turno atual das manobras que têm limite por turno. */
+export function getManeuverUsesThisTurn(
+  player: PlayerStats,
+  maneuverId: string,
+): number {
+  switch (maneuverId) {
+    case 'estender':
+      return player.estenderUsesThisTurn ?? 0;
+    case 'mirar':
+      return player.mirarUsesThisTurn ?? 0;
+    default:
+      return 0;
+  }
+}
+
+/** Incrementa o contador de uso da manobra quando ela é executada. */
+export function recordManeuverUse(player: PlayerStats, maneuverId: string): void {
+  switch (maneuverId) {
+    case 'estender':
+      player.estenderUsesThisTurn = (player.estenderUsesThisTurn ?? 0) + 1;
+      break;
+    case 'mirar':
+      player.mirarUsesThisTurn = (player.mirarUsesThisTurn ?? 0) + 1;
+      break;
+  }
+}
+
 /** Efeitos que duram até o próximo turno do jogador são limpos aqui. */
 export function clearTurnStatuses(
   player: PlayerStats,
@@ -176,6 +203,8 @@ export function clearTurnStatuses(
   player.reachBonus = 0;
   player.nextAttackDamagePenalty = 0;
   player.aimDice = 0;
+  player.estenderUsesThisTurn = 0;
+  player.mirarUsesThisTurn = 0;
   player.chargeAttackDice = 0;
   player.chargeDefensePenalty = 0;
   player.sweepActive = false;

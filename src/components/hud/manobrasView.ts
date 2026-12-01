@@ -4,6 +4,7 @@ import {
   type AcaoManobra,
 } from '@/data/actionsManobras';
 import { getManeuverPaCost, getManeuverRule } from '@/game/combat/maneuvers';
+import { getManeuverUsesThisTurn } from '@/game/combat/statusEffects';
 import type { GameCommands, GameUIState } from '@/types/game';
 
 export interface ManobraQuickGroup {
@@ -82,7 +83,14 @@ export function podeUsarManobra(
     return cost !== null && (state.player.pd ?? 0) >= cost;
   }
   if (state.phase !== 'PLAYER_TURN') return false;
-  if (!entry.comando && !getManeuverRule(entry.id)) return false;
+  const rule = getManeuverRule(entry.id);
+  if (!entry.comando && !rule) return false;
+  if (
+    rule?.maxUsesPerTurn &&
+    getManeuverUsesThisTurn(state.player, entry.id) >= rule.maxUsesPerTurn
+  ) {
+    return false;
+  }
   const cost = custoManobra(entry);
   return cost === null || (state.player.pa ?? 0) >= cost;
 }

@@ -58,6 +58,52 @@ export function isMeleeAdjacent(a: GridPos, b: GridPos): boolean {
   return chebyshevDistance(a, b) === 1;
 }
 
+/** As 8 direções do grid, em ordem circular (45° entre vizinhas). */
+const RING_DIRECTIONS: GridPos[] = [
+  { col: 1, row: 0 },
+  { col: 1, row: 1 },
+  { col: 0, row: 1 },
+  { col: -1, row: 1 },
+  { col: -1, row: 0 },
+  { col: -1, row: -1 },
+  { col: 0, row: -1 },
+  { col: 1, row: -1 },
+];
+
+/**
+ * Casas de um cone de 90° (3 direções) apontado de `from` para `to`.
+ * `distance` é o alcance em tiles; o padrão é 1 (Varrer: centro + 2 laterais).
+ */
+export function coneTilesToward(
+  from: GridPos,
+  to: GridPos,
+  distance = 1,
+): GridPos[] {
+  const radius = Math.max(0, Math.floor(distance));
+  if (radius === 0) return [];
+
+  const stepCol = Math.sign(to.col - from.col);
+  const stepRow = Math.sign(to.row - from.row);
+  if (stepCol === 0 && stepRow === 0) return [];
+
+  const center = RING_DIRECTIONS.findIndex(
+    (dir) => dir.col === stepCol && dir.row === stepRow,
+  );
+  if (center < 0) return [];
+
+  const tiles: GridPos[] = [];
+  for (let ring = 1; ring <= radius; ring += 1) {
+    for (const offset of [-1, 0, 1]) {
+      const dir = RING_DIRECTIONS[(center + offset + RING_DIRECTIONS.length) % RING_DIRECTIONS.length];
+      tiles.push({
+        col: from.col + dir.col * ring,
+        row: from.row + dir.row * ring,
+      });
+    }
+  }
+  return tiles;
+}
+
 export function posKey(pos: GridPos): string {
   return `${pos.col},${pos.row}`;
 }

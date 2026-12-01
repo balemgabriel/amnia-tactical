@@ -65,6 +65,8 @@ export interface ManeuverRule {
    * recebe os efeitos quando falha. Não exige teste de ataque.
    */
   save?: boolean;
+  /** Limite de usos por turno do jogador (ausente = sem limite). */
+  maxUsesPerTurn?: number;
   effects: ManeuverEffect[];
 }
 
@@ -233,6 +235,7 @@ const RULES: ManeuverRule[] = [
   {
     id: 'estender',
     paCost: 1,
+    maxUsesPerTurn: 1,
     effects: [{ kind: 'reach', tiles: 1, damagePenalty: 1 }],
   },
   {
@@ -243,6 +246,7 @@ const RULES: ManeuverRule[] = [
   {
     id: 'mirar',
     paCost: 1,
+    maxUsesPerTurn: 2,
     effects: [{ kind: 'aim', amount: 1 }],
   },
 

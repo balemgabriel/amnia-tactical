@@ -13,6 +13,8 @@ import {
   applyManeuverStatus,
   applyManeuverStatuses,
   clearTurnStatuses,
+  getManeuverUsesThisTurn,
+  recordManeuverUse,
 } from '@/game/combat/statusEffects';
 import { getRestRuleIds } from '@/game/rest';
 import type { DiceRollResult, EnemyStats, PlayerStats } from '@/types/game';
@@ -258,8 +260,7 @@ describe('efeitos de estado das manobras', () => {
     expect(alvo.grappledBy).toBe('player');
   });
 
-  it('acumula bônus de ataque e limita Mirar a 2 dados', () => {
-    const heroi = player();
+  it('acumula bônus de ataque e limita Mirar a 2 dados', () => {    const heroi = player();
     const context = { player: heroi, target: null };
 
     applyManeuverStatus({ kind: 'heavyDamage', amount: 1 }, context);
@@ -326,6 +327,25 @@ describe('efeitos de estado das manobras', () => {
     expect(heroi.pv).toBe(12);
     expect(heroi.conditions).toEqual(['Medo']);
     expect(heroi.exhausted).toBe(false);
+  });
+
+  it('limita Estender a 1 uso e Mirar a 2 usos por turno', () => {
+    expect(getManeuverRule('estender')?.maxUsesPerTurn).toBe(1);
+    expect(getManeuverRule('mirar')?.maxUsesPerTurn).toBe(2);
+    expect(getManeuverRule('ataque-pesado')?.maxUsesPerTurn).toBeUndefined();
+    expect(getManeuverRule('varrer')?.maxUsesPerTurn).toBeUndefined();
+
+    const heroi = player();
+    recordManeuverUse(heroi, 'estender');
+    recordManeuverUse(heroi, 'mirar');
+    recordManeuverUse(heroi, 'mirar');
+    expect(getManeuverUsesThisTurn(heroi, 'estender')).toBe(1);
+    expect(getManeuverUsesThisTurn(heroi, 'mirar')).toBe(2);
+    expect(getManeuverUsesThisTurn(heroi, 'ataque-pesado')).toBe(0);
+
+    clearTurnStatuses(heroi, []);
+    expect(getManeuverUsesThisTurn(heroi, 'estender')).toBe(0);
+    expect(getManeuverUsesThisTurn(heroi, 'mirar')).toBe(0);
   });
 
   it('limpa apenas os efeitos de turno', () => {

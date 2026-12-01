@@ -192,6 +192,10 @@ export interface PlayerStats {
   nextAttackDamagePenalty?: number;
   /** Mirar: +1d6 por uso no próximo ataque à distância (máx. 2). */
   aimDice?: number;
+  /** Usos de Estender no turno atual (limite de 1). */
+  estenderUsesThisTurn?: number;
+  /** Usos de Mirar no turno atual (limite de 2). */
+  mirarUsesThisTurn?: number;
   /** Investida: +d6 no ataque e -d6 na defesa até o próximo turno. */
   chargeAttackDice?: number;
   chargeDefensePenalty?: number;

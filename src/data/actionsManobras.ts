@@ -199,10 +199,10 @@ export const ACOES_MANOBRAS: AcaoManobra[] = [
   { ...codex('atropelar', 'Atropelar', 'Ofensivas', '1 PA + ataque', 'Tenta agarrar e derrubar no mesmo teste.', 'FOR + Atletismo vs. ataque do alvo'), implementada: true },
 
   // Modificadores (acumuláveis, 1 PA cada).
-  { ...codex('ataque-pesado', 'Ataque pesado', 'Modificadores de ataque', '1 PA', '+1 de dano base.'), implementada: true },
-  { ...codex('estender', 'Estender', 'Modificadores de ataque', '1 PA', 'Mais alcance sem sofrer oportunidade; -1 de dano.'), implementada: true },
-  { ...codex('varrer', 'Varrer', 'Modificadores de ataque', '1 PA', 'Atinge vários alvos; -1 de dano por alvo extra.'), implementada: true },
-  { ...codex('mirar', 'Mirar', 'Modificadores de ataque', '1 PA', '+1d6 no próximo ataque à distância (máximo 2 usos).'), implementada: true },
+  { ...codex('ataque-pesado', 'Ataque pesado', 'Modificadores de ataque', '1 PA', '+1 de dano no próximo ataque corpo a corpo (acumula por uso).'), implementada: true },
+  { ...codex('estender', 'Estender', 'Modificadores de ataque', '1 PA', '+1 de alcance corpo a corpo e -1 de dano final; 1 uso por turno.'), implementada: true },
+  { ...codex('varrer', 'Varrer', 'Modificadores de ataque', '1 PA', 'Cone de alcance 1 (3 quadrados à frente); -1 de dano por alvo extra.'), implementada: true },
+  { ...codex('mirar', 'Mirar', 'Modificadores de ataque', '1 PA', '+1d6 no próximo ataque à distância; máximo 2 usos por turno.'), implementada: true },
 
   // Manobras de save (o alvo resiste contra o SAVE DC do jogador, 1 + VON).
   { ...codex('expor', 'Expor', 'Manobras de save', '1 PA', 'Alvo recebe +1d6 em ataques contra ele até seu próximo turno.'), implementada: true },

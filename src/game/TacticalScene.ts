@@ -36,6 +36,8 @@ import {
 import {
   applyManeuverStatuses,
   clearTurnStatuses,
+  getManeuverUsesThisTurn,
+  recordManeuverUse,
 } from '@/game/combat/statusEffects';
 import {
   applyAttackToEnemy,
@@ -154,6 +156,7 @@ import type {
 import {
   GRID_SIZE,
   chebyshevDistance,
+  coneTilesToward,
   gridToIso,
   type IsoOrigin,
   isoToGrid,
@@ -2411,6 +2414,18 @@ export class TacticalScene extends Phaser.Scene {
     const rule = getManeuverRule(maneuverId);
     if (!rule || this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
 
+    if (rule.maxUsesPerTurn) {
+      const used = getManeuverUsesThisTurn(this.player.stats, maneuverId);
+      if (used >= rule.maxUsesPerTurn) {
+        this.addLog(
+          `${this.maneuverName(maneuverId)} já foi usada ${rule.maxUsesPerTurn}x neste turno.`,
+          'error',
+        );
+        this.emitUIState();
+        return;
+      }
+    }
+
     if (this.player.stats.pa < rule.paCost) {
       this.addLog(`PA insuficiente para ${this.maneuverName(maneuverId)}.`, 'error');
       this.emitUIState();
@@ -2425,6 +2440,7 @@ export class TacticalScene extends Phaser.Scene {
     }
 
     this.player.stats.pa -= rule.paCost;
+    recordManeuverUse(this.player.stats, maneuverId);
     this.contextTarget = null;
 
     if (rule.save) {
@@ -4318,28 +4334,37 @@ export class TacticalScene extends Phaser.Scene {
     const conjured = melee ? (stats.conjuredWeaponDamage ?? 0) : 0;
     const rune = melee ? (stats.runeAttackDamage ?? 0) : 0;
     const weapon = melee ? (stats.restBonuses?.weaponDamageBonus ?? 0) : 0;
+    const penalty = melee ? (stats.nextAttackDamagePenalty ?? 0) : 0;
     return (
       heavy +
       conjured +
       rune +
       weapon +
       (stats.classDamage ?? 0) -
-      (stats.nextAttackDamagePenalty ?? 0)
+      penalty
     );
   }
 
-  /** Efeitos de um único ataque são consumidos após a resolução. */
-  private consumeAttackModifiers(kind: 'BASIC_ATTACK' | 'MAGIC') {
+  /**
+   * Efeitos de um único ataque corpo a corpo são consumidos após a resolução.
+   * Magias não gastam Ataque pesado/Estender/Mirar: esses modificadores valem
+   * para o próximo ataque de arma, não para conjurações.
+   */
+  private consumeAttackModifiers(
+    kind: 'BASIC_ATTACK' | 'MAGIC',
+    options: { ranged?: boolean } = {},
+  ) {
     const stats = this.player.stats;
-    stats.heavyAttackDamage = 0;
-    stats.nextAttackDamagePenalty = 0;
     stats.chargeAttackDice = 0;
     stats.chargeDefensePenalty = 0;
-    if (kind === 'MAGIC') stats.aimDice = 0;
-    if (kind !== 'MAGIC') {
-      stats.sweepActive = false;
-      stats.heroicJumpAttackDice = 0;
-    }
+    if (kind === 'MAGIC') return;
+
+    stats.heavyAttackDamage = 0;
+    stats.nextAttackDamagePenalty = 0;
+    stats.reachBonus = 0;
+    stats.sweepActive = false;
+    stats.heroicJumpAttackDice = 0;
+    if (options.ranged) stats.aimDice = 0;
   }
 
   private getDefenseDice() {
@@ -4389,7 +4414,11 @@ export class TacticalScene extends Phaser.Scene {
     const physicalPenalty = this.player.stats.exhausted ? 1 : 0;
     const difficulty = this.getAttackDifficulty(target);
     const bonusDamage = this.getAttackBonusDamage('BASIC_ATTACK');
-    const sweep = Boolean(this.player.stats.sweepActive);
+    const heavyBonus = this.player.stats.heavyAttackDamage ?? 0;
+    const sweep = Boolean(this.player.stats.sweepActive) && !ranged.kind;
+    if (!ranged.kind && heavyBonus > 0) {
+      this.addLog(`Ataque pesado: +${heavyBonus} de dano neste ataque.`, 'player');
+    }
 
     this.player.stats.pa -= 1;
     this.actionCounts.BASIC_ATTACK += 1;
@@ -4440,24 +4469,29 @@ export class TacticalScene extends Phaser.Scene {
           'BASIC_ATTACK',
           bonusDamage,
         );
-        if (sweep) this.applySweep(target, final, 'BASIC_ATTACK', bonusDamage, reach);
-        this.consumeAttackModifiers('BASIC_ATTACK');
+        if (sweep) this.applySweep(target, final, 'BASIC_ATTACK', bonusDamage);
+        this.consumeAttackModifiers('BASIC_ATTACK', { ranged: Boolean(ranged.kind) });
       },
     });
   }
 
-  /** Varrer: o mesmo ataque atinge cada inimigo no alcance, com -1 dano por extra. */
+  /**
+   * Varrer: o mesmo ataque atinge o alvo e as duas casas laterais do cone de
+   * alcance 1, com -1 de dano por alvo extra.
+   */
   private applySweep(
     origin: EnemyEntity,
     roll: DiceRollResult,
     kind: 'BASIC_ATTACK',
     bonusDamage: number,
-    reach: number,
   ) {
+    const cone = new Set(
+      coneTilesToward(this.player.pos, origin.pos, 1).map((tile) => posKey(tile)),
+    );
     const extras = this.getAliveEnemies().filter(
       (enemy) =>
         enemy.stats.id !== origin.stats.id &&
-        chebyshevDistance(this.player.pos, enemy.pos) <= reach &&
+        cone.has(posKey(enemy.pos)) &&
         this.sceneHasLineOfSight(this.player.pos, enemy.pos),
     );
     extras.forEach((enemy, index) => {
