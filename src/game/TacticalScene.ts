@@ -14,6 +14,7 @@ import {
 } from '@/data/runas';
 import { ACOES_MANOBRAS_COMBATE } from '@/data/actionsManobras';
 import { EXAMPLE_ENEMIES } from '@/data/enemies';
+import { runeCircleColorNumber } from '@/data/runeCircleColors';
 import { getShopItem } from '@/data/shop';
 import { STRUCTURE_ORIGIN_Y, TEXTURE_KEYS } from '@/game/assets';
 import {
@@ -89,9 +90,11 @@ import {
 } from '@/game/magicRules';
 import {
   createSpellId,
+  describeSpellReach,
   formatCreatedSpellName,
   getFormPmCost,
   getSpellPmCost,
+  getSpellShapeTiles,
   getSpellSizeCap,
   isSpellForm,
   normalizeSpellSize,
@@ -129,11 +132,7 @@ import {
   RANGED_ATTACK_RANGE_TILES,
   type RangedAttackKind,
 } from '@/game/rangedRules';
-import {
-  applyMagicEffects,
-  getMagicLevelBonus,
-  getMagicRangeTiles,
-} from '@/game/magicEffects';
+import { applyMagicEffects, getMagicLevelBonus } from '@/game/magicEffects';
 import { applyRestAction } from '@/game/rest';
 import {
   HEIGHT_STEP_PX,
@@ -405,6 +404,8 @@ export class TacticalScene extends Phaser.Scene {
   private highlightGraphics!: Phaser.GameObjects.Graphics;
   private pathGraphics!: Phaser.GameObjects.Graphics;
   private stealthGraphics!: Phaser.GameObjects.Graphics;
+  /** Prévia roxa da forma da magia (toque, linha, cone, área...). */
+  private spellPreviewGraphics!: Phaser.GameObjects.Graphics;
 
   private player!: PlayerEntity;
   private enemies: EnemyEntity[] = [];
@@ -556,6 +557,137 @@ export class TacticalScene extends Phaser.Scene {
     };
   }
 
+  /** Buffs/cura não usam forma de ataque: aplicam no próprio tile. */
+  private isSelfCastSelection(): boolean {
+    const cast = this.getActiveCast();
+    if (cast) return isSelfCast(cast.runes);
+    const runa = this.availableRunas.find((r) => r.id === this.selectedRunaId);
+    return Boolean(
+      runa && (runa.circulo === 'Reforço' || runa.nome === 'Cura'),
+    );
+  }
+
+  /** Tiles da forma atual, já sem obstáculos e com linha de visão. */
+  private getActiveSpellShapeTiles(target: GridPos | null): GridPos[] {
+    const draft = this.getSpellDraft();
+    return getSpellShapeTiles({
+      form: draft.form,
+      origin: this.player.pos,
+      target,
+      size: draft.size,
+      gridSize: GRID_SIZE,
+    }).filter(
+      (tile) =>
+        !this.blocked[tile.row]?.[tile.col] &&
+        !this.tileHasBlockingFeature(tile) &&
+        this.sceneHasLineOfSight(this.player.pos, tile),
+    );
+  }
+
+  /** Prévia roxa da forma escolhida, seguindo o tile sob o mouse. */
+  private drawSpellPreview() {
+    this.spellPreviewGraphics.clear();
+    if (this.actionMode !== 'RUNA' || this.isSelfCastSelection()) return;
+
+    const tiles = this.getActiveSpellShapeTiles(this.hoveredTile);
+    for (const tile of tiles) {
+      this.drawIsoDiamond(
+        this.spellPreviewGraphics,
+        tile.col,
+        tile.row,
+        0xa855f7,
+        0.28,
+        0xc084fc,
+        0.9,
+      );
+    }
+
+    if (
+      this.hoveredTile &&
+      tiles.some(
+        (tile) =>
+          tile.col === this.hoveredTile?.col &&
+          tile.row === this.hoveredTile?.row,
+      )
+    ) {
+      this.drawIsoDiamond(
+        this.spellPreviewGraphics,
+        this.hoveredTile.col,
+        this.hoveredTile.row,
+        0xc084fc,
+        0.32,
+        0xf0abfc,
+        1,
+      );
+    }
+  }
+
+  /** Esfera simples de conjuração, colorida pelo círculo da runa principal. */
+  private playSpellAnimation(target: GridPos | null, runa: Runa | undefined) {
+    if (this.isDestroyed || !this.player?.sprite) return;
+    const color = runeCircleColorNumber(runa?.circulo ?? 'Miscelâneas');
+    const startX = this.player.sprite.x;
+    const startY = this.player.sprite.y - 28;
+    let endX = startX;
+    let endY = startY;
+
+    if (target) {
+      const enemy = this.findAliveEnemyAt(target);
+      if (enemy) {
+        endX = enemy.sprite.x;
+        endY = enemy.sprite.y - 28;
+      } else {
+        const iso = gridToIso(target.col, target.row, this.origin);
+        const elevation = this.obstacles.get(posKey(target))?.height ?? 0;
+        endX = iso.x;
+        endY = iso.y - tileSurfaceYOffsetPx(elevation) - 28;
+      }
+    }
+
+    const glow = this.add
+      .circle(startX, startY, 14, color, 0.3)
+      .setDepth(79)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    const core = this.add.circle(startX, startY, 7, color, 0.95).setDepth(80);
+    const distance = Phaser.Math.Distance.Between(startX, startY, endX, endY);
+
+    if (distance < 2) {
+      this.tweens.add({
+        targets: [glow, core],
+        scale: 2.2,
+        alpha: 0,
+        duration: 420,
+        ease: 'Quad.easeOut',
+        onComplete: () => {
+          glow.destroy();
+          core.destroy();
+        },
+      });
+      return;
+    }
+
+    this.tweens.add({
+      targets: [glow, core],
+      x: endX,
+      y: endY,
+      duration: Phaser.Math.Clamp(distance * 3.2, 180, 420),
+      ease: 'Sine.easeIn',
+      onComplete: () => {
+        const flash = this.add.circle(endX, endY, 10, color, 0.75).setDepth(80);
+        this.tweens.add({
+          targets: flash,
+          scale: 2.4,
+          alpha: 0,
+          duration: 240,
+          ease: 'Quad.easeOut',
+          onComplete: () => flash.destroy(),
+        });
+        glow.destroy();
+        core.destroy();
+      },
+    });
+  }
+
   private loadCreatedSpells(): ImportedSpellSummary[] {
     if (typeof window === 'undefined') return [];
     try {
@@ -630,6 +762,7 @@ export class TacticalScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
 
     this.highlightGraphics = this.add.graphics().setDepth(4);
+    this.spellPreviewGraphics = this.add.graphics().setDepth(4.5);
     this.pathGraphics = this.add.graphics().setDepth(5);
     this.stealthGraphics = this.add.graphics().setDepth(3);
 
@@ -1943,13 +2076,18 @@ export class TacticalScene extends Phaser.Scene {
       defenderRoll: null,
       rollParams,
       roll,
-      describe: (final) =>
-        final.mos < 0
-          ? { result: 'Errou a estrutura', tone: 'error' }
-          : {
-              result: `${Math.max(0, 2 + final.mos + bonusDamage - feature.rd)} dano após RD ${feature.rd}`,
-              tone: 'player',
-            },
+      describe: (final) => {
+        if (final.mos < 0) return { result: 'Errou a estrutura', tone: 'error' };
+        const rawDamage = 2 + final.mos + bonusDamage;
+        const applied = Math.max(0, Math.floor(rawDamage) - feature.rd);
+        return {
+          result:
+            applied > 0
+              ? `${applied} dano após RD ${feature.rd} (${rawDamage} bruto)`
+              : `0 dano — RD ${feature.rd} absorveu o golpe (${rawDamage} bruto)`,
+          tone: 'player',
+        };
+      },
       commit: (final) => {
         const rawDamage = final.mos < 0 ? 0 : 2 + final.mos + bonusDamage;
         const current = this.findMapFeatureById(featureId);
@@ -1958,16 +2096,23 @@ export class TacticalScene extends Phaser.Scene {
         this.mapFeatures = this.mapFeatures.map((entry) =>
           entry.id === outcome.feature.id ? outcome.feature : entry,
         );
+        const absorbed = outcome.damageApplied === 0 && rawDamage > 0;
         this.addLog(
-          `${describeMapFeature(current)}: ${outcome.damageApplied} dano (RD ${current.rd}) • ${outcome.feature.hp}/${outcome.feature.maxHp} PV${
-            outcome.destroyed ? ' • destruída!' : ''
-          }.`,
+          absorbed
+            ? `${describeMapFeature(current)}: RD ${current.rd} absorveu o golpe (${rawDamage} bruto) • ${outcome.feature.hp}/${outcome.feature.maxHp} PV.`
+            : `${describeMapFeature(current)}: ${outcome.damageApplied} dano (RD ${current.rd}) • ${outcome.feature.hp}/${outcome.feature.maxHp} PV${
+                outcome.destroyed ? ' • destruída!' : ''
+              }.`,
           'player',
           roll,
         );
         this.spawnFloatingText(
           current,
-          outcome.damageApplied > 0 ? `-${outcome.damageApplied}` : 'RD',
+          absorbed
+            ? `RD ${current.rd}`
+            : outcome.damageApplied > 0
+              ? `-${outcome.damageApplied}`
+              : 'RD',
           outcome.destroyed ? 0xfacc15 : 0xf87171,
         );
         this.renderMapFeatures();
@@ -3317,7 +3462,7 @@ export class TacticalScene extends Phaser.Scene {
       if (this.phase !== 'PLAYER_TURN' || this.isRollPending) {
         if (this.hoveredTile) {
           this.hoveredTile = null;
-          this.pathGraphics.clear();
+          this.drawHoverAndPath();
           this.emitUIState();
         }
         return;
@@ -3880,15 +4025,21 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   /**
-   * Ataque de oportunidade: qualquer inimigo ao alcance do pouso reage uma vez.
+   * Ataque de oportunidade: inimigos ao alcance do pouso reagem uma vez, mas
+   * só quando estão na mesma altura do tile onde você aterrissou. Pular para
+   * cima de algo mais alto não deixa o inimigo no chão te alcançar.
    * Não consome a reação grátis do jogador — é uma reação automática inimiga.
    */
   private triggerJumpOpportunityAttacks(landingTile: GridPos, onComplete: () => void) {
-    const attackers = this.getAliveEnemies().filter(
-      (enemy) =>
+    const landingHeight = this.obstacles.get(posKey(landingTile))?.height ?? 0;
+    const attackers = this.getAliveEnemies().filter((enemy) => {
+      const enemyHeight = this.obstacles.get(posKey(enemy.pos))?.height ?? 0;
+      return (
+        enemyHeight === landingHeight &&
         chebyshevDistance(enemy.pos, landingTile) <= 1 &&
-        this.sceneHasLineOfSight(enemy.pos, landingTile),
-    );
+        this.sceneHasLineOfSight(enemy.pos, landingTile)
+      );
+    });
 
     const next = (index: number) => {
       if (this.isDestroyed) return;
@@ -4277,7 +4428,9 @@ export class TacticalScene extends Phaser.Scene {
     }
 
     const selfCast = isSelfCast(castRunes);
-    const rangeTiles = getMagicRangeTiles(castRunes);
+    const draft = this.getSpellDraft();
+    const reach = describeSpellReach(draft.form, draft.size);
+    let spellTarget: EnemyEntity | null = null;
 
     if (selfCast) {
       if (tile.col !== this.player.pos.col || tile.row !== this.player.pos.row) {
@@ -4288,23 +4441,21 @@ export class TacticalScene extends Phaser.Scene {
       const enemy = this.findAliveEnemyAt(tile);
       if (!enemy) {
         this.addLog(
-          `Clique em um inimigo vivo até ${rangeTiles} tiles para lançar ${label}.`,
+          `Clique em um inimigo vivo no alcance da magia (${reach}) para lançar ${label}.`,
           'error',
         );
         return;
       }
-      if (manhattanDistance(this.player.pos, enemy.pos) > rangeTiles) {
-        this.addLog(
-          `Inimigo fora do alcance da magia (alcance ${rangeTiles}).`,
-          'error',
-        );
-        return;
-      }
-      if (!this.sceneHasLineOfSight(this.player.pos, enemy.pos)) {
-        this.addLog('Linha de visão bloqueada: a magia não atravessa a parede.', 'error');
+      const shape = this.getActiveSpellShapeTiles(tile);
+      const inside = shape.some(
+        (pos) => pos.col === enemy.pos.col && pos.row === enemy.pos.row,
+      );
+      if (!inside) {
+        this.addLog(`Alvo fora do alcance (${reach}).`, 'error');
         this.emitUIState();
         return;
       }
+      spellTarget = enemy;
     }
 
     const repeatPenalty = getRepeatPenaltyDice(this.actionCounts.RUNA);
@@ -4338,6 +4489,10 @@ export class TacticalScene extends Phaser.Scene {
     this.player.stats.pa -= 1;
     this.player.stats.pm -= totalPm;
     this.breakHidden();
+    // Esfera cosmética: área pulsa no conjurador; demais formas voam ao alvo.
+    const animationTarget =
+      selfCast || draft.form === 'area' ? null : (spellTarget?.pos ?? tile);
+    this.playSpellAnimation(animationTarget, primaryRuna);
     // Cada PM gasto aumenta o Limiar em +1. Ele NÃO reseta entre turnos.
     this.player.stats.arcaneHeat += totalPm;
     const enteredOverload = syncOverloadCondition(this.player.stats);
@@ -5054,16 +5209,24 @@ export class TacticalScene extends Phaser.Scene {
     this.mapFeatures = this.mapFeatures.map((entry) =>
       entry.id === outcome.feature.id ? outcome.feature : entry,
     );
+    const rawDamage = Math.max(0, roll.mos);
+    const absorbed = outcome.damageApplied === 0 && rawDamage > 0;
     this.addLog(
-      `${enemy.stats.name} atacou ${describeMapFeature(feature)}: ${outcome.damageApplied} dano (RD ${feature.rd}) • ${outcome.feature.hp}/${outcome.feature.maxHp} PV${
-        outcome.destroyed ? ' • destruída!' : ''
-      }.`,
+      absorbed
+        ? `${enemy.stats.name} atacou ${describeMapFeature(feature)}: RD ${feature.rd} absorveu o golpe (${rawDamage} bruto) • ${outcome.feature.hp}/${outcome.feature.maxHp} PV.`
+        : `${enemy.stats.name} atacou ${describeMapFeature(feature)}: ${outcome.damageApplied} dano (RD ${feature.rd}) • ${outcome.feature.hp}/${outcome.feature.maxHp} PV${
+            outcome.destroyed ? ' • destruída!' : ''
+          }.`,
       'enemy',
       roll,
     );
     this.spawnFloatingText(
       feature,
-      outcome.damageApplied > 0 ? `-${outcome.damageApplied}` : 'RD',
+      absorbed
+        ? `RD ${feature.rd}`
+        : outcome.damageApplied > 0
+          ? `-${outcome.damageApplied}`
+          : 'RD',
       outcome.destroyed ? 0xfacc15 : 0xf87171,
     );
     this.enemyTurnQueue.shift();
@@ -5367,9 +5530,9 @@ export class TacticalScene extends Phaser.Scene {
           this.drawIsoDiamond(this.highlightGraphics, col, row, 0x22c55e, 0.3, 0x4ade80, 0.95);
         }
       } else if (this.actionMode === 'RUNA') {
-        const runa = this.availableRunas.find((r) => r.id === this.selectedRunaId);
-        const isSelf = runa?.circulo === 'Reforço' || runa?.nome === 'Cura';
-        if (isSelf) {
+        // A prévia roxa da forma é desenhada em `drawSpellPreview`, que segue
+        // o mouse; aqui só marcamos buffs/cura no próprio conjurador.
+        if (this.isSelfCastSelection()) {
           this.drawIsoDiamond(
             this.highlightGraphics,
             this.player.pos.col,
@@ -5379,20 +5542,6 @@ export class TacticalScene extends Phaser.Scene {
             0x4ade80,
             1,
           );
-        } else {
-          for (let row = 0; row < GRID_SIZE; row++) {
-            for (let col = 0; col < GRID_SIZE; col++) {
-              const d = manhattanDistance(this.player.pos, { col, row });
-              if (
-                d > 0 &&
-                d <= 3 &&
-                !this.blocked[row][col] &&
-                !this.tileHasBlockingFeature({ col, row })
-              ) {
-                this.drawIsoDiamond(this.highlightGraphics, col, row, 0xa855f7, 0.28, 0xc084fc, 0.9);
-              }
-            }
-          }
         }
       } else {
         const color = 0xef4444;
@@ -5414,7 +5563,10 @@ export class TacticalScene extends Phaser.Scene {
 
   private drawHoverAndPath() {
     this.pathGraphics.clear();
+    this.spellPreviewGraphics.clear();
     if (this.phase !== 'PLAYER_TURN') return;
+
+    this.drawSpellPreview();
 
     const tile =
       this.hoveredTile ??

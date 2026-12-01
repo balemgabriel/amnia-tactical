@@ -14,6 +14,7 @@ import {
 import { RUNE_CIRCLE_RGB, RUNE_CIRCLE_TEXT } from '@/data/runeCircleColors';
 import {
   describeSpellForm,
+  describeSpellReach,
   getFormPmCost,
   getSpellPmCost,
   SPELL_FORMS,
@@ -247,7 +248,7 @@ export function HudRuneCard() {
     <section
       ref={cardRef}
       aria-label={`Card de ${title}`}
-      className={`hud-panel hud-panel-arcane pointer-events-auto p-[1.2vmin] ${dragging ? 'z-50 select-none' : ''}`}
+      className={`hud-panel hud-panel-arcane pointer-events-auto max-h-[70vh] w-full max-w-[min(30rem,calc(100vw-2rem))] overflow-y-auto p-[0.9vmin] ${dragging ? 'z-50 select-none' : ''}`}
       style={{
         transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
         transition: dragging ? 'none' : undefined,
@@ -256,7 +257,7 @@ export function HudRuneCard() {
       <div
         {...dragHandlers}
         title="Arraste pelo cabeçalho para mover o card"
-        className="flex flex-wrap items-start justify-between gap-[1vmin] cursor-grab touch-none active:cursor-grabbing"
+        className="flex flex-wrap items-start justify-between gap-[0.7vmin] cursor-grab touch-none active:cursor-grabbing"
       >
         <div>
           <h2
@@ -290,13 +291,13 @@ export function HudRuneCard() {
         </div>
       </div>
 
-      <div className="mt-[1vmin] space-y-[0.7vmin]">
+      <div className="mt-[0.7vmin] space-y-[0.5vmin]">
         {rows.map((row) => {
           const otherCost = totalCost - row.cost;
           return (
             <div
               key={row.id}
-              className="rounded-lg border border-l-2 border-slate-800 bg-slate-950/70 px-[1vmin] py-[0.7vmin]"
+              className="rounded-lg border border-l-2 border-slate-800 bg-slate-950/70 px-[0.8vmin] py-[0.5vmin]"
               style={{ borderLeftColor: `rgb(${RUNE_CIRCLE_RGB[row.runa.circulo]})` }}
             >
               <div className="flex flex-wrap items-center gap-[1vmin]">
@@ -325,7 +326,7 @@ export function HudRuneCard() {
                 </span>
               </div>
 
-              <div className="mt-[0.6vmin] flex flex-wrap gap-[0.4vmin]" role="group" aria-label={`Nível de ${row.runa.nome}`}>
+              <div className="mt-[0.4vmin] flex flex-wrap gap-[0.3vmin]" role="group" aria-label={`Nível de ${row.runa.nome}`}>
                 {[1, 2, 3, 4, 5, 6, 7].map((level) => {
                   const published = level <= 5 && row.levels.includes(level);
                   const locked = level > MAX_UNLOCKED_RUNE_LEVEL;
@@ -343,7 +344,7 @@ export function HudRuneCard() {
                       disabled={!canChoose || locked || !published || !affordable}
                       title={locked ? 'Níveis 6-7 exigem condição Severa/Extrema/Absoluta' : undefined}
                       onClick={() => commands.setRuneLevel(row.id, level)}
-                      className={`h-[3vmin] min-w-[3vmin] rounded border px-[0.5vmin] text-[length:var(--hud-sm)] font-bold ${
+                      className={`h-[2.4vmin] min-w-[2.4vmin] rounded border px-[0.4vmin] text-[length:var(--hud-xs)] font-bold ${
                         row.level === level
                           ? 'border-indigo-400 bg-indigo-500/25 text-indigo-100'
                           : 'border-slate-700 text-slate-300 hover:border-indigo-500/60'
@@ -359,8 +360,8 @@ export function HudRuneCard() {
         })}
       </div>
 
-      <div className="mt-[1vmin] rounded-lg border border-slate-800 bg-slate-950/70 px-[1vmin] py-[0.7vmin]">
-        <div className="flex flex-wrap items-center justify-between gap-[0.6vmin]">
+      <div className="mt-[0.7vmin] rounded-lg border border-slate-800 bg-slate-950/70 px-[0.8vmin] py-[0.5vmin]">
+        <div className="flex flex-wrap items-center justify-between gap-[0.4vmin]">
           <p className="text-[length:var(--hud-sm)] font-semibold text-slate-200">
             Forma de ataque
           </p>
@@ -369,7 +370,7 @@ export function HudRuneCard() {
           </p>
         </div>
         <div
-          className="mt-[0.5vmin] flex flex-wrap gap-[0.4vmin]"
+          className="mt-[0.4vmin] flex flex-wrap gap-[0.3vmin]"
           role="group"
           aria-label="Forma de ataque"
         >
@@ -383,7 +384,7 @@ export function HudRuneCard() {
                 title={describeSpellForm(form)}
                 disabled={!canPlan}
                 onClick={() => commands.setSpellForm(form)}
-                className={`rounded border px-[0.6vmin] py-[0.35vmin] text-[length:var(--hud-sm)] font-semibold ${
+                className={`rounded border px-[0.5vmin] py-[0.25vmin] text-[length:var(--hud-xs)] font-semibold ${
                   selected
                     ? 'border-indigo-400 bg-indigo-500/25 text-indigo-100'
                     : 'border-slate-700 text-slate-300 hover:border-indigo-500/60'
@@ -399,17 +400,17 @@ export function HudRuneCard() {
         </div>
 
         {draft.form !== 'toque' ? (
-          <div className="mt-[0.6vmin] flex flex-wrap items-center gap-[0.5vmin]">
-            <span className="text-[length:var(--hud-sm)] text-slate-300">
+          <div className="mt-[0.4vmin] flex flex-wrap items-center gap-[0.4vmin]">
+            <span className="text-[length:var(--hud-xs)] text-slate-300">
               Tamanho/alcance: {draft.size ?? 1} / {draft.sizeCap} espaços
             </span>
-            <div className="flex items-center gap-[0.3vmin]" role="group" aria-label="Tamanho da magia">
+            <div className="flex items-center gap-[0.25vmin]" role="group" aria-label="Tamanho da magia">
               <button
                 type="button"
                 aria-label="Diminuir tamanho"
                 disabled={!canPlan || (draft.size ?? 1) <= 1}
                 onClick={() => commands.setSpellSize((draft.size ?? 1) - 1)}
-                className="h-[2.6vmin] min-w-[2.6vmin] rounded border border-slate-700 text-[length:var(--hud-sm)] font-bold text-slate-200 hover:border-indigo-500/60 disabled:cursor-not-allowed disabled:opacity-30"
+                className="h-[2.2vmin] min-w-[2.2vmin] rounded border border-slate-700 text-[length:var(--hud-xs)] font-bold text-slate-200 hover:border-indigo-500/60 disabled:cursor-not-allowed disabled:opacity-30"
               >
                 −
               </button>
@@ -418,7 +419,7 @@ export function HudRuneCard() {
                 aria-label="Aumentar tamanho"
                 disabled={!canPlan || (draft.size ?? 1) >= draft.sizeCap}
                 onClick={() => commands.setSpellSize((draft.size ?? 1) + 1)}
-                className="h-[2.6vmin] min-w-[2.6vmin] rounded border border-slate-700 text-[length:var(--hud-sm)] font-bold text-slate-200 hover:border-indigo-500/60 disabled:cursor-not-allowed disabled:opacity-30"
+                className="h-[2.2vmin] min-w-[2.2vmin] rounded border border-slate-700 text-[length:var(--hud-xs)] font-bold text-slate-200 hover:border-indigo-500/60 disabled:cursor-not-allowed disabled:opacity-30"
               >
                 +
               </button>
@@ -440,15 +441,14 @@ export function HudRuneCard() {
         </button>
       </div>
 
-      <p className="mt-[1vmin] text-[length:var(--hud-sm)] leading-snug text-slate-300">
-        Custo final: {runeCost} PM das runas + {formCost} PM da forma = {totalCost} PM.
-        O custo é o nível escolhido ({magicDice}d6 de magia base); trocar de nível
-        troca os efeitos da runa. Níveis 6-7 ficam travados até regras de condição.
+      <p className="mt-[0.6vmin] text-[length:var(--hud-xs)] leading-snug text-slate-400">
+        {runeCost} PM de runas + {formCost} PM de forma = {totalCost} PM •{' '}
+        {magicDice}d6 de magia base.
       </p>
-      <p className="mt-[0.5vmin] text-[length:var(--hud-sm)] font-semibold text-indigo-300">
+      <p className="mt-[0.3vmin] text-[length:var(--hud-xs)] font-semibold text-indigo-300">
         {selfCast
           ? 'Clique no seu próprio tile para aplicar.'
-          : 'Clique em um inimigo vivo para conjurar.'}{' '}
+          : `Clique em um inimigo no alcance: ${describeSpellReach(draft.form, draft.size)}.`}{' '}
         Os PM só são gastos no clique.
       </p>
     </section>

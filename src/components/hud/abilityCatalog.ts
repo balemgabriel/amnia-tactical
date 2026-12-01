@@ -10,6 +10,7 @@ import { runeCircleTone, type RuneCircleTone } from '@/data/runeCircleColors';
 import { getRepeatPenaltyDice } from '@/game/dice';
 import { isProjectileSpell } from '@/game/magicRules';
 import {
+  describeSpellReach,
   getFormPmCost,
   getSpellPmCost,
   SPELL_FORM_LABEL,
@@ -291,7 +292,7 @@ export function buildAbilityGroups(state: GameUIState | null): HudAbilityGroups 
       shortcut: shortcutNumber <= 9 ? String(shortcutNumber) : '·',
       paCost: 1,
       pmCost,
-      range: firstRuna ? describeRuneRange(firstRuna) : '3 tiles',
+      range: describeSpellReach(form, size),
       effect:
         `${spellRunes.map((runa) => runa.nome).join(' + ') || 'Sem runas reconhecidas no catálogo interno.'} • ${formLabel}`,
       requirements: firstRuna

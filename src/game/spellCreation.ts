@@ -26,6 +26,160 @@ export const SPELL_FORMS: readonly SpellForm[] = [
   'area',
 ];
 
+/** Ponto genérico de grade; evita acoplar as regras puras ao Phaser. */
+export interface SpellGridPoint {
+  col: number;
+  row: number;
+}
+
+export interface SpellShapeParams {
+  form: SpellForm;
+  origin: SpellGridPoint;
+  /** Tile apontado pelo mouse/clique; dá a direção de Linha e Cone. */
+  target?: SpellGridPoint | null;
+  /** Tamanho/alcance; Toque ignora. */
+  size?: number | null;
+  /** Quando informado, descarta tiles fora do tabuleiro. */
+  gridSize?: number;
+}
+
+function spellReach(size: number | null | undefined): number {
+  const value =
+    typeof size === 'number' && Number.isFinite(size) ? Math.round(size) : 1;
+  return Math.max(1, value);
+}
+
+function tilesInDisc(origin: SpellGridPoint, radius: number): SpellGridPoint[] {
+  const tiles: SpellGridPoint[] = [];
+  for (let col = origin.col - radius; col <= origin.col + radius; col += 1) {
+    for (let row = origin.row - radius; row <= origin.row + radius; row += 1) {
+      if (col === origin.col && row === origin.row) continue;
+      if (Math.max(Math.abs(col - origin.col), Math.abs(row - origin.row)) > radius) {
+        continue;
+      }
+      tiles.push({ col, row });
+    }
+  }
+  return tiles;
+}
+
+/** Linha reta na direção do mouse, estendida até `length` espaços. */
+function tilesInLine(
+  origin: SpellGridPoint,
+  target: SpellGridPoint,
+  length: number,
+): SpellGridPoint[] {
+  const deltaCol = target.col - origin.col;
+  const deltaRow = target.row - origin.row;
+  const dominant = Math.max(Math.abs(deltaCol), Math.abs(deltaRow));
+  if (dominant === 0) return tilesInDisc(origin, length);
+
+  const tiles: SpellGridPoint[] = [];
+  const seen = new Set<string>();
+  for (let step = 1; step <= length; step += 1) {
+    const col = origin.col + Math.round((deltaCol / dominant) * step);
+    const row = origin.row + Math.round((deltaRow / dominant) * step);
+    const key = `${col},${row}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tiles.push({ col, row });
+  }
+  return tiles;
+}
+
+/** Cone de 90° (45° para cada lado) na direção do mouse. */
+function tilesInCone(
+  origin: SpellGridPoint,
+  target: SpellGridPoint,
+  length: number,
+): SpellGridPoint[] {
+  const deltaCol = target.col - origin.col;
+  const deltaRow = target.row - origin.row;
+  const magnitude = Math.hypot(deltaCol, deltaRow);
+  if (magnitude === 0) return tilesInDisc(origin, length);
+
+  const unitCol = deltaCol / magnitude;
+  const unitRow = deltaRow / magnitude;
+  // Um epsilon evita que a diagonal exatamente a 45° caia fora por arredondamento.
+  const minCos = Math.cos(Math.PI / 4) - 1e-9;
+  const tiles: SpellGridPoint[] = [];
+  for (let col = origin.col - length; col <= origin.col + length; col += 1) {
+    for (let row = origin.row - length; row <= origin.row + length; row += 1) {
+      const offsetCol = col - origin.col;
+      const offsetRow = row - origin.row;
+      if (offsetCol === 0 && offsetRow === 0) continue;
+      if (Math.max(Math.abs(offsetCol), Math.abs(offsetRow)) > length) continue;
+      const distance = Math.hypot(offsetCol, offsetRow);
+      const cos =
+        (offsetCol * unitCol + offsetRow * unitRow) / (distance || 1);
+      if (cos < minCos) continue;
+      tiles.push({ col, row });
+    }
+  }
+  return tiles;
+}
+
+/**
+ * Tiles cobertos pela forma escolhida. Toque e Área não dependem do mouse;
+ * Linha e Cone seguem o tile apontado. Sem hover, as formas direcionais
+ * mostram o alcance máximo em disco para o jogador saber até onde pode ir.
+ */
+export function getSpellShapeTiles({
+  form,
+  origin,
+  target = null,
+  size = null,
+  gridSize,
+}: SpellShapeParams): SpellGridPoint[] {
+  const reach = spellReach(size);
+  let tiles: SpellGridPoint[];
+  if (form === 'toque') {
+    tiles = tilesInDisc(origin, 1);
+  } else if (form === 'area' || form === 'projatil') {
+    tiles = tilesInDisc(origin, reach);
+  } else if (
+    !target ||
+    (target.col === origin.col && target.row === origin.row)
+  ) {
+    tiles = tilesInDisc(origin, reach);
+  } else if (form === 'linha') {
+    tiles = tilesInLine(origin, target, reach);
+  } else {
+    tiles = tilesInCone(origin, target, reach);
+  }
+
+  if (typeof gridSize !== 'number' || !Number.isFinite(gridSize)) return tiles;
+  return tiles.filter(
+    (tile) =>
+      tile.col >= 0 &&
+      tile.col < gridSize &&
+      tile.row >= 0 &&
+      tile.row < gridSize,
+  );
+}
+
+/** Texto curto do alcance real da forma, usado no HUD e nos erros de conjuração. */
+export function describeSpellReach(
+  form: SpellForm,
+  size: number | null | undefined,
+): string {
+  if (form === 'toque') return 'toque (8 casas ao redor)';
+  const reach = spellReach(size);
+  const spaces = reach === 1 ? '1 espaço' : `${reach} espaços`;
+  switch (form) {
+    case 'projatil':
+      return `projétil (alvo único até ${spaces})`;
+    case 'linha':
+      return `linha de ${spaces}`;
+    case 'cone':
+      return `cone de ${spaces}`;
+    case 'area':
+      return `área de raio ${spaces}`;
+    default:
+      return SPELL_FORM_LABEL[form];
+  }
+}
+
 /** Runa/nível/condições/forma/tamanho, conforme o modelo da proposta. */
 export interface CreatedSpellDefinition {
   runeId: string;

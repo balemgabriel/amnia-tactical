@@ -47,3 +47,11 @@ export const RUNE_CIRCLE_TONE: Record<CirculoRuna, RuneCircleTone> = {
 export function runeCircleTone(circulo: CirculoRuna): RuneCircleTone {
   return RUNE_CIRCLE_TONE[circulo] ?? 'circle-miscelaneas';
 }
+
+/** Cor numérica do círculo para efeitos do Phaser (esfera de conjuração). */
+export function runeCircleColorNumber(circulo: CirculoRuna): number {
+  const [r = 168, g = 85, b = 247] = (RUNE_CIRCLE_RGB[circulo] ?? '168 85 247')
+    .split(' ')
+    .map(Number);
+  return ((r & 0xff) << 16) | ((g & 0xff) << 8) | (b & 0xff);
+}
