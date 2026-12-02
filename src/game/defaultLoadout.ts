@@ -33,7 +33,8 @@ export const DEFAULT_PLAYER_STATS: PlayerStats = {
   forca: 4,
   carisma: 3,
   inteligencia: 3,
-  vontade: 3,
+  // VON 1 + Vontade-chave (+1) + base = SAVE DC 3, coerente com `saveDc`.
+  vontade: 1,
   destreza: 2,
   attackBonus: 2,
   magicBonus: 3,
