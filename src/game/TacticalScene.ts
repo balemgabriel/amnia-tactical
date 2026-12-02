@@ -525,9 +525,13 @@ export class TacticalScene extends Phaser.Scene {
       classDamageTaken: 0,
       classMarkedEnemyId: null,
       classMarkedDice: 0,
-      classImmuneToDamage: false,
+      classMarkedDamage: 0,
       classHidden: false,
       classEnemyDifficulty: 0,
+      opportunityDefenseDice: 0,
+      opportunityImmune: false,
+      dodgeNextAttackPenalty: 0,
+      dodgeAllAttacksPenalty: 0,
       heroicJumpAttackDice: 0,
     };
   }
@@ -1232,6 +1236,9 @@ export class TacticalScene extends Phaser.Scene {
       restrained: previous?.restrained ?? false,
       charmed: previous?.charmed ?? false,
       disarmed: previous?.disarmed ?? false,
+      intimidated: previous?.intimidated ?? false,
+      provokedByPlayer: previous?.provokedByPlayer ?? false,
+      provokeTurns: previous?.provokeTurns ?? 0,
       conditions: previous?.conditions ?? [],
       magicPenaltyDice: previous?.magicPenaltyDice ?? 0,
     };
@@ -2502,9 +2509,11 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   private maneuverName(maneuverId: string): string {
-    return (
-      ACOES_MANOBRAS_COMBATE.find((entry) => entry.id === maneuverId)?.nome ?? maneuverId
-    );
+    const maxMatch = /^(.*)-maximo$/.exec(maneuverId);
+    const baseId = maxMatch ? maxMatch[1] : maneuverId;
+    const baseName =
+      ACOES_MANOBRAS_COMBATE.find((entry) => entry.id === baseId)?.nome ?? maneuverId;
+    return maxMatch ? `${baseName} (máxima)` : baseName;
   }
 
   private logManeuver(maneuverId: string, paCost: number, applied: string[]) {
@@ -2582,11 +2591,44 @@ export class TacticalScene extends Phaser.Scene {
     this.emitUIState();
   }
 
+  /** Valor do atributo do jogador usado em testes de perícia. */
+  private getPlayerAttribute(
+    attribute: 'forca' | 'destreza' | 'carisma' | 'inteligencia' | 'vontade',
+  ): number {
+    const stats = this.player.stats;
+    switch (attribute) {
+      case 'forca':
+        return stats.forca ?? stats.attribute;
+      case 'destreza':
+        return stats.destreza;
+      case 'carisma':
+        return stats.carisma ?? 0;
+      case 'inteligencia':
+        return stats.inteligencia ?? 0;
+      case 'vontade':
+        return stats.vontade ?? 0;
+    }
+  }
+
   private getManeuverTestDice(rule: ManeuverRule, target: EnemyEntity | null): number {
     const stats = this.player.stats;
     switch (rule.test?.dice) {
       case 'fixed':
         return rule.test.fixedDice ?? stats.attribute;
+      case 'skill': {
+        const skillId = rule.test.skillId ?? '';
+        const attribute = rule.test.attribute ?? 'carisma';
+        const skillDice = Math.max(
+          this.importedLoadout?.skills?.[skillId] ?? 0,
+          stats.combatSkillId === skillId ? stats.combatSkillDice : 0,
+        );
+        return (
+          this.getPlayerAttribute(attribute) +
+          skillDice +
+          (stats.shopSkillDice?.[skillId] ?? 0) +
+          (stats.restBonuses?.skillBonus ?? 0)
+        );
+      }
       case 'magic':
         return (
           stats.attribute +
@@ -2660,11 +2702,6 @@ export class TacticalScene extends Phaser.Scene {
           applied.push(`+${effect.amount}d6 de defesa`);
           break;
         }
-        case 'immune': {
-          stats.classImmuneToDamage = true;
-          applied.push('imune ao dano até seu próximo turno');
-          break;
-        }
         case 'hidden': {
           stats.classHidden = true;
           stats.classEnemyDifficulty = Math.max(
@@ -2682,7 +2719,7 @@ export class TacticalScene extends Phaser.Scene {
         case 'mark': {
           stats.classMarkedEnemyId = target?.stats.id ?? null;
           stats.classMarkedDice = effect.attackDice;
-          stats.classDamage = (stats.classDamage ?? 0) + effect.damage;
+          stats.classMarkedDamage = (stats.classMarkedDamage ?? 0) + effect.damage;
           applied.push(
             target
               ? `+${effect.attackDice}d6 e +${effect.damage} de dano contra ${target.stats.name}`
@@ -3432,10 +3469,6 @@ export class TacticalScene extends Phaser.Scene {
       finalDamage = Math.max(0, finalDamage - resistance);
       result = `${result ? `${result} • ` : ''}RD arcana ${resistance}`;
     }
-    if (this.player.stats.classImmuneToDamage) {
-      finalDamage = 0;
-      result = 'Recuar: dano anulado';
-    }
     this.showDiceRoll({
       label,
       attackerName: ctx.attacker.stats.name,
@@ -4133,12 +4166,22 @@ export class TacticalScene extends Phaser.Scene {
         onComplete();
         return;
       }
+      if (this.player.stats.opportunityImmune) {
+        this.addLog(
+          'Recuo máximo: você está imune a ataques de oportunidade até o próximo turno.',
+          'player',
+        );
+        onComplete();
+        return;
+      }
 
       const enemy = attackers[index];
       const roll = rollDicePool({
         baseDice: Math.max(
           1,
-          enemy.stats.attackDice - (enemy.stats.maneuverAttackPenalty ?? 0),
+          enemy.stats.attackDice -
+            this.getEnemyAttackPenalty(enemy) -
+            this.consumeOpportunityPenalty(),
         ),
         difficulty: Math.max(
           0,
@@ -4327,19 +4370,27 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   /** Dano extra de manobras/magias que dura até o próximo ataque. */
-  private getAttackBonusDamage(kind: 'BASIC_ATTACK' | 'MAGIC'): number {
+  private getAttackBonusDamage(
+    kind: 'BASIC_ATTACK' | 'MAGIC',
+    targetId?: string,
+  ): number {
     const stats = this.player.stats;
     const melee = kind !== 'MAGIC';
     const heavy = melee ? (stats.heavyAttackDamage ?? 0) : 0;
     const conjured = melee ? (stats.conjuredWeaponDamage ?? 0) : 0;
     const rune = melee ? (stats.runeAttackDamage ?? 0) : 0;
     const weapon = melee ? (stats.restBonuses?.weaponDamageBonus ?? 0) : 0;
+    const marked =
+      melee && targetId && stats.classMarkedEnemyId === targetId
+        ? (stats.classMarkedDamage ?? 0)
+        : 0;
     const penalty = melee ? (stats.nextAttackDamagePenalty ?? 0) : 0;
     return (
       heavy +
       conjured +
       rune +
       weapon +
+      marked +
       (stats.classDamage ?? 0) -
       penalty
     );
@@ -4378,6 +4429,34 @@ export class TacticalScene extends Phaser.Scene {
     );
   }
 
+  /** Condições do alvo + Intimidar (só vale enquanto ele vê o jogador). */
+  private getEnemyAttackPenalty(enemy: EnemyEntity): number {
+    let penalty = enemy.stats.maneuverAttackPenalty ?? 0;
+    if (
+      enemy.stats.intimidated &&
+      this.sceneHasLineOfSight(enemy.pos, this.player.pos)
+    ) {
+      penalty += 1;
+    }
+    return penalty;
+  }
+
+  /** Consome o -d6 de Desvio no próximo ataque e soma o desvio máximo. */
+  private consumeDodgePenalty(): number {
+    const stats = this.player.stats;
+    let penalty = stats.dodgeAllAttacksPenalty ?? 0;
+    if ((stats.dodgeNextAttackPenalty ?? 0) > 0) {
+      penalty += stats.dodgeNextAttackPenalty ?? 0;
+      stats.dodgeNextAttackPenalty = 0;
+    }
+    return penalty;
+  }
+
+  /** Penalidade de dados em ataques de oportunidade (Recuar + Desvio). */
+  private consumeOpportunityPenalty(): number {
+    return (this.player.stats.opportunityDefenseDice ?? 0) + this.consumeDodgePenalty();
+  }
+
   private getSaveDc() {
     return this.player.stats.saveDc + (this.player.stats.classSaveDc ?? 0);
   }
@@ -4413,7 +4492,7 @@ export class TacticalScene extends Phaser.Scene {
     // Sobrecarga não cansa o personagem: só aumenta o dano mágico e expõe à Mácula.
     const physicalPenalty = this.player.stats.exhausted ? 1 : 0;
     const difficulty = this.getAttackDifficulty(target);
-    const bonusDamage = this.getAttackBonusDamage('BASIC_ATTACK');
+    const bonusDamage = this.getAttackBonusDamage('BASIC_ATTACK', target.stats.id);
     const heavyBonus = this.player.stats.heavyAttackDamage ?? 0;
     const sweep = Boolean(this.player.stats.sweepActive) && !ranged.kind;
     if (!ranged.kind && heavyBonus > 0) {
@@ -5252,7 +5331,8 @@ export class TacticalScene extends Phaser.Scene {
           1,
           enemy.stats.attackDice +
             this.getInitiativeBonusDice() -
-            (enemy.stats.maneuverAttackPenalty ?? 0) -
+            this.getEnemyAttackPenalty(enemy) -
+            this.consumeDodgePenalty() -
             (isProjectileSpell ? (enemy.stats.magicPenaltyDice ?? 0) : 0),
         ),
         difficulty: Math.max(
@@ -5305,7 +5385,7 @@ export class TacticalScene extends Phaser.Scene {
     const roll = rollDicePool({
       baseDice: Math.max(
         1,
-        enemy.stats.attackDice - (enemy.stats.maneuverAttackPenalty ?? 0),
+        enemy.stats.attackDice - this.getEnemyAttackPenalty(enemy),
       ),
       difficulty: 0,
     });
@@ -5408,10 +5488,7 @@ export class TacticalScene extends Phaser.Scene {
 
   private damagePlayer(amount: number, label: string, color: number) {
     // Fúria Primal aumenta o dano recebido; o valor vem do efeito da habilidade.
-    // Recuar (manobra defensiva) anula o dano até o próximo turno.
-    const total = this.player.stats.classImmuneToDamage
-      ? 0
-      : Math.max(0, amount + (this.player.stats.classDamageTaken ?? 0));
+    const total = Math.max(0, amount + (this.player.stats.classDamageTaken ?? 0));
     this.player.stats.pv = Math.max(0, this.player.stats.pv - total);
     this.updateHpBar(
       this.player.hpBar,
@@ -5422,11 +5499,7 @@ export class TacticalScene extends Phaser.Scene {
     );
     this.spawnFloatingText(
       this.player.pos,
-      this.player.stats.classImmuneToDamage
-        ? 'Imune!'
-        : total === amount
-          ? label
-          : `-${total} PV`,
+      total === amount ? label : `-${total} PV`,
       color,
       this.getPlayerHeight(),
     );

@@ -43,6 +43,36 @@ export function applyManeuverStatus(
       }
       return `${target.name} cai e fica prostrado`;
     }
+    case 'intimidate': {
+      if (!target) return null;
+      target.intimidated = true;
+      return `${target.name} fica intimidado (-1d6 em testes na sua linha de visão)`;
+    }
+    case 'provoke': {
+      if (!target) return null;
+      target.provokedByPlayer = true;
+      target.provokeTurns = Math.max(target.provokeTurns ?? 0, effect.turns);
+      return `${target.name} foca você por ${effect.turns} turno(s) (-1d6 contra outros)`;
+    }
+    case 'opportunityDefense': {
+      player.opportunityDefenseDice =
+        (player.opportunityDefenseDice ?? 0) + effect.amount;
+      return `-${effect.amount}d6 em ataques de oportunidade contra você`;
+    }
+    case 'opportunityImmunity': {
+      player.opportunityImmune = true;
+      return 'imune a ataques de oportunidade até seu próximo turno';
+    }
+    case 'dodge': {
+      player.dodgeNextAttackPenalty =
+        (player.dodgeNextAttackPenalty ?? 0) + effect.amount;
+      return `-${effect.amount}d6 no próximo ataque contra você`;
+    }
+    case 'dodgeAll': {
+      player.dodgeAllAttacksPenalty =
+        (player.dodgeAllAttacksPenalty ?? 0) + effect.amount;
+      return `-${effect.amount}d6 em todos os ataques contra você até seu próximo turno`;
+    }
     case 'stagger': {
       if (!target) return null;
       if (!target.staggered) {
@@ -148,7 +178,6 @@ export function applyManeuverStatus(
     case 'suppress':
     case 'analyze':
     case 'defenseDice':
-    case 'immune':
     case 'hidden':
     case 'revealSecret':
     case 'mark':
@@ -212,6 +241,10 @@ export function clearTurnStatuses(
   player.preparedManeuverId = null;
   player.preparedTrigger = undefined;
   player.jumpMeters = 0;
+  player.opportunityDefenseDice = 0;
+  player.opportunityImmune = false;
+  player.dodgeNextAttackPenalty = 0;
+  player.dodgeAllAttacksPenalty = 0;
   player.prone = false;
   player.conditions = (player.conditions ?? []).filter(
     (condition) => condition !== PRONE_CONDITION,
@@ -228,5 +261,10 @@ export function clearTurnStatuses(
     enemy.restrained = false;
     enemy.charmed = false;
     enemy.disarmed = false;
+    enemy.intimidated = false;
+    if ((enemy.provokeTurns ?? 0) > 0) {
+      enemy.provokeTurns = Math.max(0, (enemy.provokeTurns ?? 0) - 1);
+      if (enemy.provokeTurns === 0) enemy.provokedByPlayer = false;
+    }
   }
 }

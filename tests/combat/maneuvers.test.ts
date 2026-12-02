@@ -105,9 +105,12 @@ describe('manobras defensivas executáveis', () => {
   });
 
   it('define efeitos reais e alvo obrigatório quando necessário', () => {
-    expect(getManeuverRule('recuar')?.effects).toContainEqual({ kind: 'immune' });
+    expect(getManeuverRule('recuar')?.effects).toContainEqual({
+      kind: 'opportunityDefense',
+      amount: 1,
+    });
     expect(getManeuverRule('desvio')?.effects).toContainEqual({
-      kind: 'defenseDice',
+      kind: 'dodge',
       amount: 1,
     });
     expect(getManeuverRule('esconder')?.effects).toContainEqual({
@@ -119,6 +122,46 @@ describe('manobras defensivas executáveis', () => {
     expect(getManeuverRule('finta')?.needsEnemy).toBe(true);
     expect(getManeuverRule('intimidar')?.needsEnemy).toBe(true);
     expect(getManeuverRule('provocar')?.needsEnemy).toBe(true);
+  });
+
+  it('usa perícia + atributo nos testes sociais', () => {
+    const finta = getManeuverRule('finta');
+    expect(finta?.test).toMatchObject({
+      dice: 'skill',
+      skillId: 'subterfugio',
+      attribute: 'carisma',
+    });
+    expect(getManeuverRule('intimidar')?.test).toMatchObject({
+      dice: 'skill',
+      skillId: 'intimidacao',
+      attribute: 'forca',
+    });
+    expect(getManeuverRule('provocar')?.test).toMatchObject({
+      dice: 'skill',
+      skillId: 'intimidacao',
+      attribute: 'carisma',
+    });
+  });
+
+  it('oferece versões máximas por +1 PA para recuar, desvio e provocar', () => {
+    for (const id of ['recuar', 'desvio', 'provocar']) {
+      const rule = getManeuverRule(id)!;
+      expect(rule.maxVersionId).toBe(`${id}-maximo`);
+      const maxRule = getManeuverRule(rule.maxVersionId!)!;
+      expect(maxRule.paCost).toBe(rule.paCost + 1);
+    }
+
+    expect(getManeuverRule('recuar-maximo')?.effects).toContainEqual({
+      kind: 'opportunityImmunity',
+    });
+    expect(getManeuverRule('desvio-maximo')?.effects).toContainEqual({
+      kind: 'dodgeAll',
+      amount: 1,
+    });
+    expect(getManeuverRule('provocar-maximo')?.effects).toContainEqual({
+      kind: 'provoke',
+      turns: 2,
+    });
   });
 
   it('mantém as ações básicas e supressão como comandos executáveis', () => {
@@ -329,6 +372,41 @@ describe('efeitos de estado das manobras', () => {
     expect(heroi.exhausted).toBe(false);
   });
 
+  it('aplica defesas de Recuar/Desvio e condições sociais no alvo', () => {
+    const heroi = player();
+    const alvo = enemy();
+
+    expect(
+      applyManeuverStatus(
+        { kind: 'opportunityDefense', amount: 1 },
+        { player: heroi, target: null },
+      ),
+    ).toContain('oportunidade');
+    expect(heroi.opportunityDefenseDice).toBe(1);
+
+    applyManeuverStatus({ kind: 'opportunityImmunity' }, { player: heroi, target: null });
+    expect(heroi.opportunityImmune).toBe(true);
+
+    expect(
+      applyManeuverStatus({ kind: 'dodge', amount: 1 }, { player: heroi, target: null }),
+    ).toContain('próximo ataque');
+    expect(heroi.dodgeNextAttackPenalty).toBe(1);
+
+    applyManeuverStatus({ kind: 'dodgeAll', amount: 1 }, { player: heroi, target: null });
+    expect(heroi.dodgeAllAttacksPenalty).toBe(1);
+
+    expect(
+      applyManeuverStatus({ kind: 'intimidate' }, { player: heroi, target: alvo }),
+    ).toContain('intimidado');
+    expect(alvo.intimidated).toBe(true);
+
+    expect(
+      applyManeuverStatus({ kind: 'provoke', turns: 2 }, { player: heroi, target: alvo }),
+    ).toContain('2 turno');
+    expect(alvo.provokedByPlayer).toBe(true);
+    expect(alvo.provokeTurns).toBe(2);
+  });
+
   it('limita Estender a 1 uso e Mirar a 2 usos por turno', () => {
     expect(getManeuverRule('estender')?.maxUsesPerTurn).toBe(1);
     expect(getManeuverRule('mirar')?.maxUsesPerTurn).toBe(2);
@@ -369,5 +447,31 @@ describe('efeitos de estado das manobras', () => {
     expect(alvo.prone).toBe(false);
     expect(alvo.exposedDice).toBe(0);
     expect(alvo.maneuverAttackPenalty).toBe(0);
+  });
+
+  it('remove defesas no início do turno e reduz a duração de Provocar', () => {
+    const heroi = player();
+    heroi.opportunityDefenseDice = 1;
+    heroi.opportunityImmune = true;
+    heroi.dodgeNextAttackPenalty = 1;
+    heroi.dodgeAllAttacksPenalty = 1;
+    const alvo = enemy();
+    alvo.intimidated = true;
+    alvo.provokedByPlayer = true;
+    alvo.provokeTurns = 2;
+
+    clearTurnStatuses(heroi, [{ stats: alvo }]);
+
+    expect(heroi.opportunityDefenseDice).toBe(0);
+    expect(heroi.opportunityImmune).toBe(false);
+    expect(heroi.dodgeNextAttackPenalty).toBe(0);
+    expect(heroi.dodgeAllAttacksPenalty).toBe(0);
+    expect(alvo.intimidated).toBe(false);
+    expect(alvo.provokeTurns).toBe(1);
+    expect(alvo.provokedByPlayer).toBe(true);
+
+    clearTurnStatuses(heroi, [{ stats: alvo }]);
+    expect(alvo.provokeTurns).toBe(0);
+    expect(alvo.provokedByPlayer).toBe(false);
   });
 });

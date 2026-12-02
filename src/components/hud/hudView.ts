@@ -45,12 +45,34 @@ export function getPlayerConditions(player: PlayerStats): HudCondition[] {
       hint: 'Runa de Reforço ativa: bônus de dados em testes de Força.',
     });
   }
-  if (player.classImmuneToDamage) {
+  if (player.opportunityImmune) {
     conditions.push({
-      id: 'maneuver-recular',
-      label: 'Imune',
+      id: 'maneuver-recuo-maximo',
+      label: 'Recuo máximo',
       tone: 'success',
-      hint: 'Recuar: dano anulado até o próximo turno.',
+      hint: 'Imune a ataques de oportunidade até o próximo turno.',
+    });
+  } else if ((player.opportunityDefenseDice ?? 0) > 0) {
+    conditions.push({
+      id: 'maneuver-recuar',
+      label: `Recuar -${player.opportunityDefenseDice}d6`,
+      tone: 'info',
+      hint: 'Ataques de oportunidade contra você perdem dados até o próximo turno.',
+    });
+  }
+  if ((player.dodgeAllAttacksPenalty ?? 0) > 0) {
+    conditions.push({
+      id: 'maneuver-desvio-maximo',
+      label: `Desvio -${player.dodgeAllAttacksPenalty}d6`,
+      tone: 'success',
+      hint: 'Todos os ataques contra você perdem dados até o próximo turno.',
+    });
+  } else if ((player.dodgeNextAttackPenalty ?? 0) > 0) {
+    conditions.push({
+      id: 'maneuver-desvio',
+      label: `Desvio -${player.dodgeNextAttackPenalty}d6`,
+      tone: 'info',
+      hint: 'O próximo ataque contra você perde dados.',
     });
   }
   if (player.classHidden) {

@@ -151,11 +151,11 @@ export const ACOES_MANOBRAS: AcaoManobra[] = [
 
   // Manobras defensivas e utilitárias (efeitos em game/combat/maneuvers.ts).
   {
-    ...codex('recuar', 'Recuar', 'Defensivas e utilitárias', '1 PA', '1 PA: fica imune ao dano até o próximo turno.'),
+    ...codex('recuar', 'Recuar', 'Defensivas e utilitárias', '1 PA', '1 PA: -1d6 em ataques de oportunidade contra você até o próximo turno. +1 PA (máxima): imune a ataques de oportunidade.'),
     implementada: true,
   },
   {
-    ...codex('desvio', 'Desvio', 'Defensivas e utilitárias', '1 PA', '1 PA: +1d6 de defesa contra ataques até o próximo turno.'),
+    ...codex('desvio', 'Desvio', 'Defensivas e utilitárias', '1 PA', '1 PA: -1d6 no próximo ataque contra você. +1 PA (máxima): -1d6 em todos os ataques contra você até o próximo turno.'),
     implementada: true,
   },
   {
@@ -171,11 +171,11 @@ export const ACOES_MANOBRAS: AcaoManobra[] = [
     implementada: true,
   },
   {
-    ...codex('intimidar', 'Intimidar', 'Defensivas e utilitárias', '1 PA', '1 PA: alvo sofre -1d6 em ataques até o próximo turno.', 'Intimidação + FOR vs. CAR + VON'),
+    ...codex('intimidar', 'Intimidar', 'Defensivas e utilitárias', '1 PA', '1 PA: alvo intimidado sofre -1d6 em testes enquanto estiver na sua linha de visão.', 'Intimidação + FOR vs. CAR + VON'),
     implementada: true,
   },
   {
-    ...codex('provocar', 'Provocar', 'Defensivas e utilitárias', '1 PA', '1 PA: alvo sofre -1d6 em ataques e você ganha +1d6 de defesa.', 'Intimidação + CAR vs. VON + INT'),
+    ...codex('provocar', 'Provocar', 'Defensivas e utilitárias', '1 PA', '1 PA: alvo foca você e sofre -1d6 contra os outros. +1 PA (máxima): dura 1 turno extra.', 'Intimidação + CAR vs. VON + INT'),
     implementada: true,
   },
 

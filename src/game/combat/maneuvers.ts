@@ -12,7 +12,12 @@ export type ManeuverEffect =
   | { kind: 'suppress' }
   | { kind: 'analyze' }
   | { kind: 'defenseDice'; amount: number }
-  | { kind: 'immune' }
+  | { kind: 'opportunityDefense'; amount: number }
+  | { kind: 'opportunityImmunity' }
+  | { kind: 'dodge'; amount: number }
+  | { kind: 'dodgeAll'; amount: number }
+  | { kind: 'intimidate' }
+  | { kind: 'provoke'; turns: number }
   | { kind: 'hidden'; difficultyBonus: number }
   | { kind: 'revealSecret' }
   | { kind: 'mark'; attackDice: number; damage: number }
@@ -45,9 +50,13 @@ export type ManeuverEffect =
 
 export interface ManeuverTest {
   label: string;
-  /** Pool usado no teste; `fixed` usa `fixedDice`. */
-  dice: 'physical' | 'magic' | 'fixed';
+  /** Pool usado no teste; `fixed` usa `fixedDice` e `skill` usa perícia + atributo. */
+  dice: 'physical' | 'magic' | 'fixed' | 'skill';
   fixedDice?: number;
+  /** Perícia usada quando `dice` é `skill` (ex.: `subterfugio`). */
+  skillId?: string;
+  /** Atributo somado à perícia em testes `skill`. */
+  attribute?: 'forca' | 'destreza' | 'carisma' | 'inteligencia' | 'vontade';
   /** `enemy` usa a dificuldade do alvo; número usa DC fixa do Codex. */
   difficulty: 'enemy' | number;
 }
@@ -58,6 +67,8 @@ export interface ManeuverRule {
   paCost: number;
   /** Exige uma criatura apontada (botão direito) ou a criatura mais próxima. */
   needsEnemy?: boolean;
+  /** Versão ampliada, oferecida pelo botão "+" do HUD (custo +1 PA). */
+  maxVersionId?: string;
   /** Quando presente, os efeitos só são aplicados se o teste passar. */
   test?: ManeuverTest;
   /**
@@ -99,12 +110,24 @@ const RULES: ManeuverRule[] = [
   {
     id: 'recuar',
     paCost: 1,
-    effects: [{ kind: 'immune' }],
+    maxVersionId: 'recuar-maximo',
+    effects: [{ kind: 'opportunityDefense', amount: 1 }],
+  },
+  {
+    id: 'recuar-maximo',
+    paCost: 2,
+    effects: [{ kind: 'opportunityImmunity' }],
   },
   {
     id: 'desvio',
     paCost: 1,
-    effects: [{ kind: 'defenseDice', amount: 1 }],
+    maxVersionId: 'desvio-maximo',
+    effects: [{ kind: 'dodge', amount: 1 }],
+  },
+  {
+    id: 'desvio-maximo',
+    paCost: 2,
+    effects: [{ kind: 'dodgeAll', amount: 1 }],
   },
   {
     id: 'esconder',
@@ -120,22 +143,54 @@ const RULES: ManeuverRule[] = [
     id: 'finta',
     paCost: 1,
     needsEnemy: true,
+    test: {
+      label: 'Finta · Subterfúgio + CAR',
+      dice: 'skill',
+      skillId: 'subterfugio',
+      attribute: 'carisma',
+      difficulty: 'enemy',
+    },
     effects: [{ kind: 'mark', attackDice: 1, damage: 1 }],
   },
   {
     id: 'intimidar',
     paCost: 1,
     needsEnemy: true,
-    effects: [{ kind: 'enemyAttackPenalty', amount: 1 }],
+    test: {
+      label: 'Intimidar · Intimidação + FOR',
+      dice: 'skill',
+      skillId: 'intimidacao',
+      attribute: 'forca',
+      difficulty: 'enemy',
+    },
+    effects: [{ kind: 'intimidate' }],
   },
   {
     id: 'provocar',
     paCost: 1,
     needsEnemy: true,
-    effects: [
-      { kind: 'enemyAttackPenalty', amount: 1 },
-      { kind: 'defenseDice', amount: 1 },
-    ],
+    maxVersionId: 'provocar-maximo',
+    test: {
+      label: 'Provocar · Intimidação + CAR',
+      dice: 'skill',
+      skillId: 'intimidacao',
+      attribute: 'carisma',
+      difficulty: 'enemy',
+    },
+    effects: [{ kind: 'provoke', turns: 1 }],
+  },
+  {
+    id: 'provocar-maximo',
+    paCost: 2,
+    needsEnemy: true,
+    test: {
+      label: 'Provocar (máxima) · Intimidação + CAR',
+      dice: 'skill',
+      skillId: 'intimidacao',
+      attribute: 'carisma',
+      difficulty: 'enemy',
+    },
+    effects: [{ kind: 'provoke', turns: 2 }],
   },
 
   // Ações e interação/perícias.

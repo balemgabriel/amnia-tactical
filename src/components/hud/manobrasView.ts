@@ -3,7 +3,11 @@ import {
   type AcaoCategoria,
   type AcaoManobra,
 } from '@/data/actionsManobras';
-import { getManeuverPaCost, getManeuverRule } from '@/game/combat/maneuvers';
+import {
+  getManeuverPaCost,
+  getManeuverRule,
+  type ManeuverRule,
+} from '@/game/combat/maneuvers';
 import { getManeuverUsesThisTurn } from '@/game/combat/statusEffects';
 import type { GameCommands, GameUIState } from '@/types/game';
 
@@ -85,14 +89,42 @@ export function podeUsarManobra(
   if (state.phase !== 'PLAYER_TURN') return false;
   const rule = getManeuverRule(entry.id);
   if (!entry.comando && !rule) return false;
+  if (rule && !podeUsarRegraManobra(rule, state)) return false;
+  const cost = custoManobra(entry);
+  return cost === null || (state.player.pa ?? 0) >= cost;
+}
+
+/** Regra da versão "máxima" (botão +) ou null quando a manobra não tem uma. */
+export function maxVersionRule(entry: AcaoManobra): ManeuverRule | null {
+  const rule = getManeuverRule(entry.id);
+  if (!rule?.maxVersionId) return null;
+  return getManeuverRule(rule.maxVersionId);
+}
+
+/** PA e limites de uma regra específica, usada também pela versão máxima. */
+export function podeUsarRegraManobra(
+  rule: ManeuverRule,
+  state: GameUIState | null,
+): boolean {
+  if (!state || state.phase !== 'PLAYER_TURN') return false;
   if (
-    rule?.maxUsesPerTurn &&
-    getManeuverUsesThisTurn(state.player, entry.id) >= rule.maxUsesPerTurn
+    rule.maxUsesPerTurn &&
+    getManeuverUsesThisTurn(state.player, rule.id) >= rule.maxUsesPerTurn
   ) {
     return false;
   }
-  const cost = custoManobra(entry);
-  return cost === null || (state.player.pa ?? 0) >= cost;
+  return (state.player.pa ?? 0) >= rule.paCost;
+}
+
+export function applyMaxAcaoManobra(
+  entry: AcaoManobra,
+  commands: GameCommands | null,
+  state: GameUIState | null,
+  targetEnemyId?: string,
+): void {
+  const rule = maxVersionRule(entry);
+  if (!commands || !rule || !podeUsarRegraManobra(rule, state)) return;
+  commands.useManeuver(rule.id, targetEnemyId);
 }
 
 export function applyAcaoManobra(

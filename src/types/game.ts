@@ -152,6 +152,11 @@ export interface PlayerStats {
   impetus: number;
   maxImpetus: number;
   attribute: number;
+  /** Atributos sociais/mentais usados por testes de manobra (perícia + atributo). */
+  forca?: number;
+  carisma?: number;
+  inteligencia?: number;
+  vontade?: number;
   /** DES pura da ficha; define o deslocamento em grid: 1 + DES espaços por PA. */
   destreza: number;
   attackBonus: number;
@@ -175,10 +180,17 @@ export interface PlayerStats {
   /** Alvo marcado por Atirador de Elite / Jogo da Caça / Olho do General. */
   classMarkedEnemyId?: string | null;
   classMarkedDice?: number;
+  /** Dano extra apenas contra o alvo marcado (Finta). */
+  classMarkedDamage?: number;
   /** Manobras defensivas: efeitos temporários até o próximo turno do jogador. */
-  classImmuneToDamage?: boolean;
   classHidden?: boolean;
   classEnemyDifficulty?: number;
+  /** Recuar: -d6 em ataques de oportunidade; máximo torna imune a eles. */
+  opportunityDefenseDice?: number;
+  opportunityImmune?: boolean;
+  /** Desvio: -d6 no próximo ataque / em todos os ataques até o próximo turno. */
+  dodgeNextAttackPenalty?: number;
+  dodgeAllAttacksPenalty?: number;
 
   // Efeitos das manobras e magias do Codex. Todos são temporários (turno/cena)
   // e reconstruídos pelo motor; a ficha externa não os fornece.
@@ -284,6 +296,11 @@ export interface EnemyStats extends CombatEnemyState {
   charmed?: boolean;
   /** Desarmar: o item cai e o ataque desarmado perde dados. */
   disarmed?: boolean;
+  /** Intimidar: -1d6 em testes enquanto o jogador estiver na linha de visão. */
+  intimidated?: boolean;
+  /** Provocar: foca o jogador e sofre -1d6 contra outros por N turnos. */
+  provokedByPlayer?: boolean;
+  provokeTurns?: number;
   /** Condições textuais aplicadas por runas (Queimando, Medo etc.). */
   conditions?: string[];
   /** -d6 em testes de magia impostos por runas de Projeção. */
