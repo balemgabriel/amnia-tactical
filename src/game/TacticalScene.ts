@@ -2380,6 +2380,7 @@ export class TacticalScene extends Phaser.Scene {
   public useClassAbility() {
     const rule = this.classAbilityRule;
     if (!rule || this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    this.pendingThrow = null;
 
     const alreadyUsed =
       rule.usesPer === 'round'
@@ -3081,6 +3082,7 @@ export class TacticalScene extends Phaser.Scene {
   /** Ataque básico imediato a partir do card de contexto. */
   public attackEnemy(enemyId: string) {
     if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    this.pendingThrow = null;
     const target = this.findAliveEnemyById(enemyId);
     this.contextTarget = null;
     if (!target) {
@@ -4286,6 +4288,7 @@ export class TacticalScene extends Phaser.Scene {
    */
   public verticalMove(tile: GridPos) {
     if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    this.pendingThrow = null;
     if (chebyshevDistance(this.player.pos, tile) !== 1) {
       this.addLog('Escolha um tile elevado adjacente ao personagem.', 'error');
       this.emitUIState();
@@ -4446,6 +4449,7 @@ export class TacticalScene extends Phaser.Scene {
 
   /** Comando do card de contexto: executa o pulo até o tile apontado. */
   public jumpTo(tile: GridPos) {
+    this.pendingThrow = null;
     this.tryPlayerJump(tile);
   }
 

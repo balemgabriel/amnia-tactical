@@ -24,7 +24,10 @@ const STORAGE_KEYS = {
   companions: 'amnia:shop:companions',
 } as const;
 
-export function createShopState(zigs = 0): ShopState {
+/** Saldo inicial provisório da loja enquanto não existe economia de campanha. */
+export const DEFAULT_SHOP_ZIGS = 500;
+
+export function createShopState(zigs = DEFAULT_SHOP_ZIGS): ShopState {
   return {
     zigs: Math.max(0, Math.floor(Number.isFinite(zigs) ? zigs : 0)),
     purchases: {},

@@ -7,6 +7,7 @@ import {
   scaleEffectForQuality,
 } from '@/data/shop';
 import {
+  DEFAULT_SHOP_ZIGS,
   applyShopBonuses,
   buyShopItem,
   consumeShopItem,
@@ -54,6 +55,11 @@ const BASE_STATS: PlayerStats = {
 };
 
 describe('catálogo da loja (wiki)', () => {
+  it('começa com 500 zigs por padrão', () => {
+    expect(DEFAULT_SHOP_ZIGS).toBe(500);
+    expect(createShopState().zigs).toBe(500);
+  });
+
   it('contém equipamentos, consumíveis e aliados com preços em zigs', () => {
     const categories = new Set(SHOP_ITEMS.map((item) => item.category));
     expect(categories).toContain('melee');
