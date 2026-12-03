@@ -49,7 +49,13 @@ export function HudContextMenu() {
   const canSpendPa = state.player.pa >= 1;
   const canUseMinorAction = (state.player.minorActionsLeft ?? 0) > 0 || canSpendPa;
   const windowExit = feature && state.playerPos
-    ? windowCrossing(feature, state.playerPos)
+    ? windowCrossing(
+        feature,
+        state.playerPos,
+        state.gridCols && state.gridRows
+          ? { cols: state.gridCols, rows: state.gridRows }
+          : undefined,
+      )
     : null;
   const flipX = contextTarget.xRatio > 0.68;
   const activeGroup = groupId ? getGrupoManobras(groupId) : null;

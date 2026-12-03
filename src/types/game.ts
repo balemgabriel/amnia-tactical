@@ -484,6 +484,9 @@ export interface GameUIState {
   stealth?: boolean;
   /** Painel de sentineles/cones/ruído quando `stealth` é verdadeiro. */
   stealthArea?: StealthAreaView;
+  /** Dimensões efetivas do tabuleiro (úteis para validações do editor). */
+  gridCols?: number;
+  gridRows?: number;
   phase: TurnPhase;
   turnNumber: number;
   actionMode: ActionMode;

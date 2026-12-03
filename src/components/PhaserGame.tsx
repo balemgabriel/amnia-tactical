@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { useGameStore } from '@/state/gameStore';
 import type { ImportedCharacterLoadout } from '@/types/characterImport';
 import type { GameCommands } from '@/types/game';
+import type { AmniaMapData } from '@/types/map';
 
 /** Mantido como alias para compatibilidade com imports antigos. */
 export type GameController = GameCommands;
@@ -18,6 +19,7 @@ export function PhaserGame({
   initialLoadout = null,
   trainingMode = false,
   stealthMode = false,
+  customMap = null,
 }: {
   /** Ficha escolhida no menu; aplicada a cada montagem da cena (StrictMode seguro). */
   initialLoadout?: ImportedCharacterLoadout | null;
@@ -25,6 +27,8 @@ export function PhaserGame({
   trainingMode?: boolean;
   /** Área isolada de stealth: sentinelas inertes, cones e ruído. */
   stealthMode?: boolean;
+  /** Mapa vindo do editor; substitui o layout de playtest. */
+  customMap?: AmniaMapData | null;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { publishState, registerCommands } = useGameStore();
@@ -57,6 +61,7 @@ export function PhaserGame({
       // A cena ainda não tem `tweens`/`add`; modo e loadout entram antes do create().
       tacticalScene.setTrainingMode(trainingMode);
       tacticalScene.setStealthMode(stealthMode);
+      tacticalScene.setCustomMap(customMap);
       tacticalScene.setInitialLoadout(initialLoadout);
 
       game = new PhaserLib.Game({
@@ -118,7 +123,7 @@ export function PhaserGame({
       game?.destroy(true);
       game = null;
     };
-  }, [initialLoadout, trainingMode, stealthMode]);
+  }, [initialLoadout, trainingMode, stealthMode, customMap]);
 
   return (
     <div

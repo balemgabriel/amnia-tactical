@@ -9,6 +9,12 @@ export interface IsoOrigin {
   y: number;
 }
 
+/** Dimensões de um tabuleiro não quadrado (editor de mapas). */
+export interface GridBounds {
+  cols: number;
+  rows: number;
+}
+
 export function gridToIso(
   col: number,
   row: number,
@@ -27,6 +33,7 @@ export function isoToGrid(
   screenX: number,
   screenY: number,
   origin: IsoOrigin,
+  bounds?: GridBounds,
 ): GridPos | null {
   const dx = screenX - origin.x;
   const dy = screenY - origin.y;
@@ -36,7 +43,10 @@ export function isoToGrid(
   const col = Math.round((dx / halfW + dy / halfH) / 2);
   const row = Math.round((dy / halfH - dx / halfW) / 2);
 
-  if (!isInsideGrid(col, row)) return null;
+  const inside = bounds
+    ? col >= 0 && col < bounds.cols && row >= 0 && row < bounds.rows
+    : isInsideGrid(col, row);
+  if (!inside) return null;
   return { col, row };
 }
 

@@ -1,4 +1,4 @@
-import { isInsideGrid } from '@/game/isoMath';
+import { isInsideGrid, type GridBounds } from '@/game/isoMath';
 import type {
   GridPos,
   MapFeature,
@@ -153,6 +153,7 @@ export function hasLineOfSight(
 export function windowCrossing(
   feature: MapFeature,
   from: GridPos,
+  bounds?: GridBounds,
 ): GridPos | null {
   if (feature.kind !== 'window' || feature.destroyed || !feature.open) return null;
   const deltaCol = feature.col - from.col;
@@ -162,5 +163,14 @@ export function windowCrossing(
     col: feature.col + Math.sign(deltaCol),
     row: feature.row + Math.sign(deltaRow),
   };
-  return isInsideGrid(destination.col, destination.row) ? destination : null;
+  if (!bounds) return isInsideGrid(destination.col, destination.row) ? destination : null;
+  if (
+    destination.col < 0 ||
+    destination.col >= bounds.cols ||
+    destination.row < 0 ||
+    destination.row >= bounds.rows
+  ) {
+    return null;
+  }
+  return destination;
 }

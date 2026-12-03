@@ -41,6 +41,9 @@ export interface SpellShapeParams {
   size?: number | null;
   /** Quando informado, descarta tiles fora do tabuleiro. */
   gridSize?: number;
+  /** Tabuleiro não quadrado do editor de mapas; tem prioridade sobre `gridSize`. */
+  gridCols?: number;
+  gridRows?: number;
 }
 
 function spellReach(size: number | null | undefined): number {
@@ -130,6 +133,8 @@ export function getSpellShapeTiles({
   target = null,
   size = null,
   gridSize,
+  gridCols,
+  gridRows,
 }: SpellShapeParams): SpellGridPoint[] {
   const reach = spellReach(size);
   let tiles: SpellGridPoint[];
@@ -148,13 +153,16 @@ export function getSpellShapeTiles({
     tiles = tilesInCone(origin, target, reach);
   }
 
-  if (typeof gridSize !== 'number' || !Number.isFinite(gridSize)) return tiles;
+  const maxCols = gridCols ?? gridSize;
+  const maxRows = gridRows ?? gridSize;
+  if (typeof maxCols !== 'number' || !Number.isFinite(maxCols)) return tiles;
+  if (typeof maxRows !== 'number' || !Number.isFinite(maxRows)) return tiles;
   return tiles.filter(
     (tile) =>
       tile.col >= 0 &&
-      tile.col < gridSize &&
+      tile.col < maxCols &&
       tile.row >= 0 &&
-      tile.row < gridSize,
+      tile.row < maxRows,
   );
 }
 

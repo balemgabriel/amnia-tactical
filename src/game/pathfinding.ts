@@ -1,4 +1,4 @@
-import { GRID_SIZE, isInsideGrid, posKey } from '@/game/isoMath';
+import { GRID_SIZE, posKey } from '@/game/isoMath';
 import type { GridPos } from '@/types/game';
 
 const DIRECTIONS: GridPos[] = [
@@ -11,6 +11,12 @@ const DIRECTIONS: GridPos[] = [
 export interface GridObstacles {
   blocked: boolean[][];
   occupiedKeys: Set<string>;
+}
+
+/** O próprio grid define os limites; tabuleiros customizados podem ser 4x4–20x20. */
+function isInsideObstacleGrid(pos: GridPos, obstacles: GridObstacles): boolean {
+  const row = obstacles.blocked[pos.row];
+  return Boolean(row) && pos.col >= 0 && pos.col < row.length;
 }
 
 /** Retorna a distância mínima em tiles; a cena converte para custo em PA. */
@@ -36,7 +42,7 @@ export function getReachableTiles(
       };
       const key = posKey(next);
 
-      if (!isInsideGrid(next.col, next.row)) continue;
+      if (!isInsideObstacleGrid(next, obstacles)) continue;
       if (visited.has(key)) continue;
       if (obstacles.blocked[next.row][next.col]) continue;
       if (obstacles.occupiedKeys.has(key)) continue;
@@ -60,7 +66,7 @@ export function findPath(
   const goalKey = posKey(goal);
 
   if (startKey === goalKey) return [];
-  if (!isInsideGrid(goal.col, goal.row)) return null;
+  if (!isInsideObstacleGrid(goal, obstacles)) return null;
   if (obstacles.blocked[goal.row][goal.col]) return null;
   if (obstacles.occupiedKeys.has(goalKey)) return null;
 
@@ -89,7 +95,7 @@ export function findPath(
       };
       const nextKey = posKey(next);
 
-      if (!isInsideGrid(next.col, next.row)) continue;
+      if (!isInsideObstacleGrid(next, obstacles)) continue;
       if (cameFrom.has(nextKey)) continue;
       if (obstacles.blocked[next.row][next.col]) continue;
       if (obstacles.occupiedKeys.has(nextKey)) continue;
@@ -112,7 +118,7 @@ export function getFreeAdjacentTiles(
       col: target.col + dir.col,
       row: target.row + dir.row,
     };
-    if (!isInsideGrid(next.col, next.row)) continue;
+    if (!isInsideObstacleGrid(next, obstacles)) continue;
     if (obstacles.blocked[next.row][next.col]) continue;
     if (obstacles.occupiedKeys.has(posKey(next))) continue;
     result.push(next);
@@ -120,8 +126,11 @@ export function getFreeAdjacentTiles(
   return result;
 }
 
-export function createEmptyGrid(): boolean[][] {
-  return Array.from({ length: GRID_SIZE }, () =>
-    Array.from({ length: GRID_SIZE }, () => false),
+export function createEmptyGrid(
+  cols = GRID_SIZE,
+  rows = GRID_SIZE,
+): boolean[][] {
+  return Array.from({ length: rows }, () =>
+    Array.from({ length: cols }, () => false),
   );
 }

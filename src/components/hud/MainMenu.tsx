@@ -19,6 +19,10 @@ interface MainMenuProps {
   onStartTraining: () => void;
   /** Entra na área isolada de stealth com o personagem em preparação. */
   onStartStealth: () => void;
+  /** Abre o editor de mapas (ferramenta exclusiva de desenvolvimento). */
+  onOpenMapEditor: () => void;
+  /** Exibe ferramentas de dev (editor de mapas) apenas em desenvolvimento. */
+  showDevTools?: boolean;
   /** A importação guarda a ficha-base e substitui carteira/itens da loja. */
   onImport: (loadout: ImportedCharacterLoadout) => void;
 }
@@ -52,6 +56,8 @@ export function MainMenu({
   onStartCombat,
   onStartTraining,
   onStartStealth,
+  onOpenMapEditor,
+  showDevTools = false,
   onImport,
 }: MainMenuProps) {
   const [view, setView] = useState<View>('menu');
@@ -141,6 +147,14 @@ export function MainMenu({
               <span className="text-amber-300">›</span>
             </button>
             <MenuOption icon="🎓" label="Tutorial" detail="Em breve" disabled />
+            {showDevTools && (
+              <MenuOption
+                icon="🛠"
+                label="Editor de Mapas"
+                detail="Dev: grid 4–20, obstáculos, paredes, portas e janelas"
+                onClick={onOpenMapEditor}
+              />
+            )}
           </div>
         ) : view === 'import' ? (
           <div className="mt-6 text-left">

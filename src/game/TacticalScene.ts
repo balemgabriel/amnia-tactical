@@ -86,6 +86,11 @@ import {
   planThrow,
   resolveGrappleContest,
 } from '@/game/grapple';
+import {
+  buildCustomMapBoard,
+  getEnemyDefinitionForTier,
+  type TerrainType,
+} from '@/game/customMap';
 import { getEnemyBoardIcons } from '@/game/statusIcons';
 import {
   appliesDebuff,
@@ -216,6 +221,7 @@ import type {
 } from '@/types/combat';
 import type { CompanionDefinition } from '@/types/shop';
 import { MAX_COMPANIONS } from '@/types/shop';
+import type { AmniaMapData } from '@/types/map';
 
 const ENEMY_CLOCK_MAX = 8;
 
@@ -404,6 +410,13 @@ export class TacticalScene extends Phaser.Scene {
   private obstacles = new Map<string, ObstacleTile>();
   /** Estruturas destrutíveis (só na Área de Treino); fora de `obstacles`. */
   private mapFeatures: MapFeature[] = [];
+  /** Mapa carregado pelo editor; null usa o layout de playtest. */
+  private customMap: AmniaMapData | null = null;
+  /** Dimensões efetivas do tabuleiro (10x10 no playtest, 4x4–20x20 no editor). */
+  private gridCols = GRID_SIZE;
+  private gridRows = GRID_SIZE;
+  /** Terreno visual do editor: difícil/perigoso tinge o piso. */
+  private terrain = new Map<string, TerrainType>();
 
   private tileSprites: Phaser.GameObjects.Image[] = [];
   /** Pilares do tabuleiro, separados do piso para aplicar o x-ray. */
@@ -594,7 +607,8 @@ export class TacticalScene extends Phaser.Scene {
       origin: this.player.pos,
       target,
       size: draft.size,
-      gridSize: GRID_SIZE,
+      gridCols: this.gridCols,
+      gridRows: this.gridRows,
     }).filter(
       (tile) =>
         !this.blocked[tile.row]?.[tile.col] &&
@@ -839,24 +853,41 @@ export class TacticalScene extends Phaser.Scene {
     this.pendingPlayerRoll = null;
     this.carMagicRerollAvailable = true;
 
-    const obstacleLayout = this.stealthMode
-      ? STEALTH_OBSTACLES
-      : this.trainingMode
-        ? TRAINING_OBSTACLES
-        : INITIAL_OBSTACLES;
-    this.blocked = createEmptyGrid();
+    const customBoard = this.customMap ? buildCustomMapBoard(this.customMap) : null;
+    this.gridCols = customBoard?.cols ?? GRID_SIZE;
+    this.gridRows = customBoard?.rows ?? GRID_SIZE;
+
+    const obstacleLayout = customBoard
+      ? customBoard.obstacles
+      : this.stealthMode
+        ? STEALTH_OBSTACLES
+        : this.trainingMode
+          ? TRAINING_OBSTACLES
+          : INITIAL_OBSTACLES;
+    this.blocked = createEmptyGrid(this.gridCols, this.gridRows);
     this.obstacles = new Map(
-      obstacleLayout.map((obstacle) => [posKey(obstacle), obstacle]),
+      obstacleLayout.map((obstacle) => [
+        posKey(obstacle),
+        {
+          col: obstacle.col,
+          row: obstacle.row,
+          height: obstacle.height,
+          climbable: obstacle.climbable,
+        },
+      ]),
     );
     for (const obs of obstacleLayout) {
       this.blocked[obs.row][obs.col] = true;
     }
     // Paredes não entram em `obstacles`: não podem ser escaladas como pilares.
-    this.mapFeatures = this.stealthMode
-      ? STEALTH_MAP_FEATURES.map((feature) => createMapFeature(feature))
-      : this.trainingMode
-        ? TRAINING_MAP_FEATURES.map((feature) => createMapFeature(feature))
-        : [];
+    this.mapFeatures = customBoard
+      ? customBoard.features
+      : this.stealthMode
+        ? STEALTH_MAP_FEATURES.map((feature) => createMapFeature(feature))
+        : this.trainingMode
+          ? TRAINING_MAP_FEATURES.map((feature) => createMapFeature(feature))
+          : [];
+    this.terrain = customBoard?.terrain ?? new Map();
 
     for (const tile of this.tileSprites) tile.destroy();
     this.tileSprites = [];
@@ -901,7 +932,18 @@ export class TacticalScene extends Phaser.Scene {
     this.logs = [];
 
     const baseStats = this.importedLoadout?.stats ?? DEFAULT_PLAYER_STATS;
-    this.player = this.createPlayerEntity({ col: 1, row: 8 }, {
+    const enemySpawnKeys = new Set(
+      (customBoard?.enemySpawns ?? []).map((spawn) => posKey(spawn.pos)),
+    );
+    const playerSpawn = this.findFreeSpawn(
+      [
+        customBoard?.playerSpawn ?? { col: 1, row: 8 },
+        { col: 1, row: this.gridRows - 2 },
+        { col: 0, row: this.gridRows - 1 },
+      ],
+      enemySpawnKeys,
+    );
+    this.player = this.createPlayerEntity(playerSpawn, {
       ...baseStats,
       pv: baseStats.maxPv,
       pm: baseStats.maxPm,
@@ -921,14 +963,29 @@ export class TacticalScene extends Phaser.Scene {
       ...this.freshClassBuffs(),
     });
 
+    // Mapas grandes (até 20x20) podem começar com o jogador fora da câmera.
+    if (customBoard) {
+      const playerIso = gridToIso(playerSpawn.col, playerSpawn.row, this.origin);
+      this.cameras.main.centerOn(playerIso.x, playerIso.y - 30);
+    }
+
     const companionDefs = (this.importedLoadout?.shop?.companions ?? []).slice(
       0,
       MAX_COMPANIONS,
     );
-    const companionSpawns = [
-      { col: 0, row: 8 },
-      { col: 2, row: 8 },
-    ];
+    const companionReserved = new Set<string>([
+      posKey(playerSpawn),
+      ...enemySpawnKeys,
+    ]);
+    const companionSpawns: GridPos[] = [];
+    for (let index = 0; index < MAX_COMPANIONS; index += 1) {
+      const spawn = this.findFreeSpawn(
+        [{ col: index * 2, row: this.gridRows - 2 }],
+        companionReserved,
+      );
+      companionReserved.add(posKey(spawn));
+      companionSpawns.push(spawn);
+    }
     this.companions = companionDefs
       .filter((definition) => definition && definition.id)
       .map((definition, index) =>
@@ -942,31 +999,49 @@ export class TacticalScene extends Phaser.Scene {
       );
     }
 
-    const enemySpawns: EnemySpawn[] = this.stealthMode
-      ? EXAMPLE_ENEMIES.map((definition, index) => ({
-          definition: {
-            ...definition,
-            id: `${definition.id}-sentinel`,
-            name: `Sentinela ${definition.name}`,
-          } satisfies EnemyDefinition,
-          pos: STEALTH_SENTINEL_SPAWNS[index],
-          facing: STEALTH_SENTINEL_SPAWNS[index].facing,
-        }))
-      : this.trainingMode
+    const partyOccupied = new Set<string>([
+      posKey(playerSpawn),
+      ...this.companions.map((companion) => posKey(companion.pos)),
+    ]);
+    const enemySpawns: EnemySpawn[] = customBoard
+      ? customBoard.enemySpawns
+          .filter((spawn) => !partyOccupied.has(posKey(spawn.pos)))
+          .map((spawn, index) => {
+            const base = getEnemyDefinitionForTier(spawn.tier);
+            return {
+              definition: {
+                ...base,
+                id: `${base.id}-custom-${index + 1}`,
+                name: `${base.name} ${index + 1}`,
+              } satisfies EnemyDefinition,
+              pos: spawn.pos,
+            };
+          })
+      : this.stealthMode
         ? EXAMPLE_ENEMIES.map((definition, index) => ({
             definition: {
               ...definition,
-              id: `${definition.id}-dummy`,
-              name: `Dummy ${definition.name}`,
+              id: `${definition.id}-sentinel`,
+              name: `Sentinela ${definition.name}`,
             } satisfies EnemyDefinition,
-            pos: TRAINING_DUMMY_SPAWNS[index],
+            pos: STEALTH_SENTINEL_SPAWNS[index],
+            facing: STEALTH_SENTINEL_SPAWNS[index].facing,
           }))
-        : [
-          { definition: EXAMPLE_ENEMIES[0], pos: { col: 4, row: 5 } },
-          { definition: EXAMPLE_ENEMIES[1], pos: { col: 6, row: 6 } },
-          { definition: EXAMPLE_ENEMIES[2], pos: { col: 8, row: 1 } },
-          { definition: EXAMPLE_ENEMIES[3], pos: { col: 1, row: 2 } },
-        ];
+        : this.trainingMode
+          ? EXAMPLE_ENEMIES.map((definition, index) => ({
+              definition: {
+                ...definition,
+                id: `${definition.id}-dummy`,
+                name: `Dummy ${definition.name}`,
+              } satisfies EnemyDefinition,
+              pos: TRAINING_DUMMY_SPAWNS[index],
+            }))
+          : [
+            { definition: EXAMPLE_ENEMIES[0], pos: { col: 4, row: 5 } },
+            { definition: EXAMPLE_ENEMIES[1], pos: { col: 6, row: 6 } },
+            { definition: EXAMPLE_ENEMIES[2], pos: { col: 8, row: 1 } },
+            { definition: EXAMPLE_ENEMIES[3], pos: { col: 1, row: 2 } },
+          ];
     this.enemies = enemySpawns.map(({ definition, pos }) => {
       const state = createEnemyState(definition);
       return this.createEnemyEntity(
@@ -988,13 +1063,15 @@ export class TacticalScene extends Phaser.Scene {
     this.dealInitiativeForRound();
 
     this.addLog(
-      this.stealthMode
-        ? `Área de Testes de Furtividade pronta: 4 sentinelas inertes com cones e 5 paredes/portas/janelas. Use o painel de stealth para testar ruído (0-3), cones e Furtividade + DES. O combate normal não é afetado.`
-        : this.trainingMode
-          ? `Área de Treino pronta: obstáculos escaláveis, paredes/portas/janelas e 4 dummies. Eles não atacam e revivem ao chegar a 0 PV. Clique direito na estrutura para abrir/fechar (ação menor), escalar janela ou atacar. Mover: 1 PA = até ${this.movementTilesPerPa} espaços.`
-        : this.importedLoadout
-          ? `Combate iniciado! Mover: 1 PA = até ${this.movementTilesPerPa} espaços (1 + DES). Repita Mover sem penalidade.`
-          : `Playtest iniciado! Mover: 1 PA = até ${this.movementTilesPerPa} espaços (1 + DES). Repita Mover sem penalidade.`,
+      customBoard
+        ? `Mapa personalizado "${this.customMap?.name ?? 'Sem nome'}" pronto: ${customBoard.cols}x${customBoard.rows}, ${customBoard.obstacles.length} obstáculo(s), ${customBoard.features.length} estrutura(s) e ${this.enemies.length} inimigo(s). Mover: 1 PA = até ${this.movementTilesPerPa} espaços.`
+        : this.stealthMode
+          ? `Área de Testes de Furtividade pronta: 4 sentinelas inertes com cones e 5 paredes/portas/janelas. Use o painel de stealth para testar ruído (0-3), cones e Furtividade + DES. O combate normal não é afetado.`
+          : this.trainingMode
+            ? `Área de Treino pronta: obstáculos escaláveis, paredes/portas/janelas e 4 dummies. Eles não atacam e revivem ao chegar a 0 PV. Clique direito na estrutura para abrir/fechar (ação menor), escalar janela ou atacar. Mover: 1 PA = até ${this.movementTilesPerPa} espaços.`
+            : this.importedLoadout
+              ? `Combate iniciado! Mover: 1 PA = até ${this.movementTilesPerPa} espaços (1 + DES). Repita Mover sem penalidade.`
+              : `Playtest iniciado! Mover: 1 PA = até ${this.movementTilesPerPa} espaços (1 + DES). Repita Mover sem penalidade.`,
       'info',
     );
     this.recomputeReachable();
@@ -1024,6 +1101,37 @@ export class TacticalScene extends Phaser.Scene {
     if (enabled) this.trainingMode = true;
   }
 
+  /** Mapa vindo do Editor de Mapas; chamado antes do create(). */
+  public setCustomMap(map: AmniaMapData | null) {
+    this.customMap = map;
+  }
+
+  /** Primeiro tile livre entre as posições preferidas, depois varre o grid. */
+  private findFreeSpawn(
+    preferred: GridPos[],
+    excluded: ReadonlySet<string> = new Set(),
+  ): GridPos {
+    const isFree = (pos: GridPos) =>
+      pos.col >= 0 &&
+      pos.col < this.gridCols &&
+      pos.row >= 0 &&
+      pos.row < this.gridRows &&
+      !this.blocked[pos.row]?.[pos.col] &&
+      !this.tileHasBlockingFeature(pos) &&
+      !excluded.has(posKey(pos));
+
+    for (const pos of preferred) {
+      if (isFree(pos)) return pos;
+    }
+    for (let row = this.gridRows - 1; row >= 0; row -= 1) {
+      for (let col = 0; col < this.gridCols; col += 1) {
+        const pos = { col, row };
+        if (isFree(pos)) return pos;
+      }
+    }
+    return { col: 0, row: 0 };
+  }
+
   private logImportedLoadout(loadout: ImportedCharacterLoadout) {
     this.addLog(
       `Ficha importada: ${loadout.stats.name} • ${loadout.runaIds.length} runa(s) • ` +
@@ -1047,17 +1155,25 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   private renderTileSprites() {
-    for (let row = 0; row < GRID_SIZE; row++) {
-      for (let col = 0; col < GRID_SIZE; col++) {
+    for (let row = 0; row < this.gridRows; row++) {
+      for (let col = 0; col < this.gridCols; col++) {
         const iso = gridToIso(col, row, this.origin);
         const floorKey =
           (col + row) % 2 === 0
             ? TEXTURE_KEYS.TILE_FLOOR
             : TEXTURE_KEYS.TILE_FLOOR_ALT;
+        const terrain = this.terrain.get(posKey({ col, row }));
+        const floorTint =
+          terrain === 'DIFFICULT'
+            ? 0xd6a15f
+            : terrain === 'HAZARD'
+              ? 0xe0703d
+              : 0xffffff;
 
         const floor = this.add
           .image(iso.x, iso.y, floorKey)
           .setOrigin(0.5, 0.4)
+          .setTint(floorTint)
           .setDepth(1);
         this.tileSprites.push(floor);
 
@@ -1322,7 +1438,7 @@ export class TacticalScene extends Phaser.Scene {
     pos: GridPos,
     definition: CompanionDefinition,
   ): CompanionEntity {
-    const safePos = this.blocked[pos.row]?.[pos.col] ? { col: 0, row: 9 } : pos;
+    const safePos = this.findFreeSpawn([pos]);
     const iso = gridToIso(safePos.col, safePos.row, this.origin);
     const sprite = this.add
       .image(iso.x, iso.y, TEXTURE_KEYS.ALLY)
@@ -3687,7 +3803,10 @@ export class TacticalScene extends Phaser.Scene {
         return;
       }
 
-      const tile = isoToGrid(pointer.worldX, pointer.worldY, this.origin);
+      const tile = isoToGrid(pointer.worldX, pointer.worldY, this.origin, {
+        cols: this.gridCols,
+        rows: this.gridRows,
+      });
       if (
         tile?.col !== this.hoveredTile?.col ||
         tile?.row !== this.hoveredTile?.row
@@ -3708,7 +3827,10 @@ export class TacticalScene extends Phaser.Scene {
 
       if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
       this.clearInformationalRoll();
-      const tile = isoToGrid(pointer.worldX, pointer.worldY, this.origin);
+      const tile = isoToGrid(pointer.worldX, pointer.worldY, this.origin, {
+        cols: this.gridCols,
+        rows: this.gridRows,
+      });
 
       if (pointer.rightButtonDown() || pointer.button === 2) {
         if (this.pendingThrow) {
@@ -4243,8 +4365,8 @@ export class TacticalScene extends Phaser.Scene {
     const thrower = this.findAliveEnemyById(pending.enemyId);
     if (!thrower) return;
 
-    for (let row = 0; row < GRID_SIZE; row += 1) {
-      for (let col = 0; col < GRID_SIZE; col += 1) {
+    for (let row = 0; row < this.gridRows; row += 1) {
+      for (let col = 0; col < this.gridCols; col += 1) {
         const tile = { col, row };
         if (posKey(tile) === posKey(thrower.pos)) continue;
         const occupant = this.findAliveEnemyAt(tile);
@@ -6163,8 +6285,8 @@ export class TacticalScene extends Phaser.Scene {
           : view.alert === 'SUSPICIOUS'
             ? 0xfacc15
             : 0x22d3ee;
-      for (let row = 0; row < GRID_SIZE; row += 1) {
-        for (let col = 0; col < GRID_SIZE; col += 1) {
+      for (let row = 0; row < this.gridRows; row += 1) {
+        for (let col = 0; col < this.gridCols; col += 1) {
           const tile = { col, row };
           if (col === enemy.pos.col && row === enemy.pos.row) continue;
           if (
@@ -6211,8 +6333,8 @@ export class TacticalScene extends Phaser.Scene {
         const isRanged =
           enemy.stats.tier === 'ELITE' && enemy.attacksThisTurn === 1;
         const range = isRanged ? 3 : 1;
-        for (let row = 0; row < GRID_SIZE; row++) {
-          for (let col = 0; col < GRID_SIZE; col++) {
+        for (let row = 0; row < this.gridRows; row++) {
+          for (let col = 0; col < this.gridCols; col++) {
             const d = chebyshevDistance(enemy.pos, { col, row });
             if (d === 0 || d > range) continue;
             if (
@@ -6258,8 +6380,8 @@ export class TacticalScene extends Phaser.Scene {
         }
       } else {
         const color = 0xef4444;
-        for (let row = 0; row < GRID_SIZE; row++) {
-          for (let col = 0; col < GRID_SIZE; col++) {
+        for (let row = 0; row < this.gridRows; row++) {
+          for (let col = 0; col < this.gridCols; col++) {
             if (
               isMeleeAdjacent(this.player.pos, { col, row }) &&
               !this.blocked[row][col] &&
@@ -6564,6 +6686,8 @@ export class TacticalScene extends Phaser.Scene {
       training: this.trainingMode,
       stealth: this.stealthMode,
       stealthArea: this.stealthMode ? this.getStealthAreaView() : undefined,
+      gridCols: this.gridCols,
+      gridRows: this.gridRows,
       phase: this.phase,
       turnNumber: this.turnNumber,
       actionMode: this.actionMode,
