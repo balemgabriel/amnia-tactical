@@ -25,7 +25,7 @@ const STORAGE_KEYS = {
 } as const;
 
 /** Saldo inicial provisório da loja enquanto não existe economia de campanha. */
-export const DEFAULT_SHOP_ZIGS = 500;
+export const DEFAULT_SHOP_ZIGS = 1000;
 
 export function createShopState(zigs = DEFAULT_SHOP_ZIGS): ShopState {
   return {

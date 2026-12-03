@@ -1,34 +1,54 @@
 import { isInsideGrid, type GridBounds } from '@/game/isoMath';
+import {
+  MATERIAL_LABELS,
+  STRUCTURE_KIND_LABELS,
+  damageStructure,
+  isStructureKind,
+  normalizeStructureMaterial,
+  structureStats,
+  WALL_MATERIAL_STATS,
+} from '@/game/structures';
 import type {
   GridPos,
   MapFeature,
   MapFeatureKind,
-  WallMaterial,
+  StructureItemStack,
 } from '@/types/game';
 
-/** PV e RD (redução subtrativa de dano) de cada material de parede. */
-export const WALL_MATERIAL_STATS: Record<WallMaterial, { pv: number; rd: number }> = {
-  madeira: { pv: 5, rd: 1 },
-  tijolos: { pv: 6, rd: 2 },
-  pedra: { pv: 7, rd: 3 },
-};
+export { WALL_MATERIAL_STATS };
 
-const MATERIAL_LABELS: Record<WallMaterial, string> = {
-  madeira: 'madeira',
-  tijolos: 'tijolos',
-  pedra: 'pedra',
-};
+const KIND_LABELS = STRUCTURE_KIND_LABELS;
 
-const KIND_LABELS: Record<MapFeatureKind, string> = {
-  wall: 'Parede de',
-  door: 'Porta de',
-  window: 'Janela de',
-};
+function cloneItems(items: readonly StructureItemStack[] | undefined): StructureItemStack[] {
+  return (items ?? []).map((item) => ({ ...item }));
+}
 
 export function createMapFeature(
   seed: Pick<MapFeature, 'id' | 'kind' | 'material' | 'col' | 'row'> &
-    Partial<Pick<MapFeature, 'open'>>,
+    Partial<
+      Pick<MapFeature, 'open' | 'height' | 'resilience' | 'capacity' | 'items'>
+    >,
 ): MapFeature {
+  if (isStructureKind(seed.kind)) {
+    const stats = structureStats(seed.kind, seed.material);
+    return {
+      id: seed.id,
+      kind: seed.kind,
+      material: normalizeStructureMaterial(seed.kind, seed.material),
+      col: seed.col,
+      row: seed.row,
+      hp: stats.hp,
+      maxHp: stats.hp,
+      rd: stats.rd,
+      open: false,
+      destroyed: false,
+      height: seed.height ?? stats.height,
+      resilience: seed.resilience ?? stats.resilience,
+      capacity: seed.capacity ?? stats.capacity,
+      items: cloneItems(seed.items),
+    };
+  }
+
   const stats = WALL_MATERIAL_STATS[seed.material];
   return {
     id: seed.id,
@@ -45,46 +65,57 @@ export function createMapFeature(
 }
 
 export function describeMapFeature(feature: MapFeature): string {
+  if (isStructureKind(feature.kind)) {
+    const label = `${KIND_LABELS[feature.kind]} ${MATERIAL_LABELS[feature.material]}`;
+    if (feature.capacity && feature.capacity > 0) {
+      return `${label} (${feature.items?.length ?? 0}/${feature.capacity})`;
+    }
+    return label;
+  }
   return `${KIND_LABELS[feature.kind]} ${MATERIAL_LABELS[feature.material]}`;
 }
 
-/** Uma parede nunca bloqueia o movimento "normal" de outra forma além de existir. */
+/** Estruturas novas seguem suas próprias regras; paredes/portas/janelas mantêm as antigas. */
 export function blocksMovement(feature: MapFeature): boolean {
   if (feature.destroyed) return false;
+  if (isStructureKind(feature.kind)) {
+    return structureStats(feature.kind, feature.material).blocksMovement;
+  }
   if (feature.kind === 'wall' || feature.kind === 'window') return true;
   return !feature.open;
 }
 
 export function blocksSight(feature: MapFeature): boolean {
   if (feature.destroyed) return false;
+  if (isStructureKind(feature.kind)) {
+    return structureStats(feature.kind, feature.material).blocksSight;
+  }
   return feature.kind === 'wall' || !feature.open;
 }
 
-/** Portas e janelas alternam entre aberta/fechada com ação menor; paredes não. */
+/** Portas e janelas alternam entre aberta/fechada com ação menor; o resto não. */
 export function toggleMapFeature(feature: MapFeature): MapFeature {
-  if (feature.destroyed || feature.kind === 'wall') return feature;
+  if (feature.destroyed || feature.kind !== 'door' && feature.kind !== 'window') {
+    return feature;
+  }
   return { ...feature, open: !feature.open };
 }
 
 /**
- * RD é subtrativa: o dano que sobra depois da redução é descontado dos PV.
- * Nunca devolve PV negativo nem "cura" uma parede já destruída.
+ * RD é subtrativa e resiliência divide o dano restante pela metade (mínimo 1).
+ * Nunca devolve PV negativo nem "cura" uma estrutura já destruída. Ao chegar a
+ * 0 PV, os itens guardados são devolvidos para serem dropados no tile.
  */
 export function damageMapFeature(
   feature: MapFeature,
   rawDamage: number,
-): { feature: MapFeature; damageApplied: number; destroyed: boolean } {
-  if (feature.destroyed) {
-    return { feature, damageApplied: 0, destroyed: true };
-  }
-  const damageApplied = Math.max(0, Math.floor(rawDamage) - feature.rd);
-  const hp = Math.max(0, feature.hp - damageApplied);
-  const destroyed = hp === 0;
-  return {
-    feature: { ...feature, hp, destroyed },
-    damageApplied,
-    destroyed,
-  };
+): {
+  feature: MapFeature;
+  damageApplied: number;
+  destroyed: boolean;
+  droppedItems: StructureItemStack[];
+} {
+  return damageStructure(feature, rawDamage);
 }
 
 /**

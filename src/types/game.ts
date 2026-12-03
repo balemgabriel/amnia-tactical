@@ -56,13 +56,27 @@ export interface GridPos {
   row: number;
 }
 
-/** Material de uma parede destrutível; define PV e RD subtrativa. */
-export type WallMaterial = 'madeira' | 'tijolos' | 'pedra';
+/** Material de uma estrutura destrutível; define PV e RD subtrativa. */
+export type WallMaterial = 'madeira' | 'tijolos' | 'pedra' | 'ferro';
 
-/** Estrutura do mapa: parede cega, porta ou janela. */
-export type MapFeatureKind = 'wall' | 'door' | 'window';
+/** Estrutura do mapa: parede/porta/janela e estruturas interativas. */
+export type MapFeatureKind =
+  | 'wall'
+  | 'door'
+  | 'window'
+  | 'counter'
+  | 'chest'
+  | 'barrel'
+  | 'crate'
+  | 'staircase';
 
-/** Obstáculo destrutível do mapa, com portas/janelas opcionais. */
+/** Item guardado em um contêiner de cenário (baú, barril ou inventário). */
+export interface StructureItemStack {
+  itemId: string;
+  quantity: number;
+}
+
+/** Obstáculo destrutível do mapa, com portas/janelas e contêineres. */
 export interface MapFeature extends GridPos {
   id: string;
   kind: MapFeatureKind;
@@ -73,6 +87,14 @@ export interface MapFeature extends GridPos {
   /** Portas/janelas começam fechadas e são abertas com ação menor. */
   open: boolean;
   destroyed: boolean;
+  /** Altura efetiva em unidades do grid (janela = 2, balcão/baú = 1). */
+  height?: number;
+  /** > 0 ativa a mecânica de resiliência (dano final ÷2, mínimo 1). */
+  resilience?: number;
+  /** Slots de contêiner (baú/barril); 0 nas demais estruturas. */
+  capacity?: number;
+  /** Itens guardados no contêiner; soltos no chão ao destruir. */
+  items?: StructureItemStack[];
 }
 
 /** Estado de percepção de uma sentinela na área de testes de furtividade. */

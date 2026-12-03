@@ -55,9 +55,9 @@ const BASE_STATS: PlayerStats = {
 };
 
 describe('catálogo da loja (wiki)', () => {
-  it('começa com 500 zigs por padrão', () => {
-    expect(DEFAULT_SHOP_ZIGS).toBe(500);
-    expect(createShopState().zigs).toBe(500);
+  it('começa com 1000 zigs por padrão', () => {
+    expect(DEFAULT_SHOP_ZIGS).toBe(1000);
+    expect(createShopState().zigs).toBe(1000);
   });
 
   it('contém equipamentos, consumíveis e aliados com preços em zigs', () => {

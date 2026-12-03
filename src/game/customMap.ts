@@ -1,7 +1,13 @@
 import { EXAMPLE_ENEMIES } from '@/data/enemies';
 import { createMapFeature } from '@/game/mapFeatures';
 import type { EnemyDefinition, EnemyTier } from '@/types/combat';
-import type { GridPos, MapFeature, MapFeatureKind, WallMaterial } from '@/types/game';
+import type {
+  GridPos,
+  MapFeature,
+  MapFeatureKind,
+  StructureItemStack,
+  WallMaterial,
+} from '@/types/game';
 import type {
   AmniaMapData,
   CellType,
@@ -24,8 +30,22 @@ const CELL_TYPES: readonly CellType[] = [
 ];
 
 const ENEMY_TIERS: readonly EnemyTier[] = ['MOOK', 'ROOK', 'ELITE', 'LENDARIO'];
-const FEATURE_KINDS: readonly MapFeatureKind[] = ['wall', 'door', 'window'];
-const WALL_MATERIALS: readonly WallMaterial[] = ['madeira', 'tijolos', 'pedra'];
+const FEATURE_KINDS: readonly MapFeatureKind[] = [
+  'wall',
+  'door',
+  'window',
+  'counter',
+  'chest',
+  'barrel',
+  'crate',
+  'staircase',
+];
+const WALL_MATERIALS: readonly WallMaterial[] = [
+  'madeira',
+  'tijolos',
+  'pedra',
+  'ferro',
+];
 
 /** Mantém o grid dentro do intervalo que o tabuleiro e o editor suportam. */
 export function clampMapSize(value: number): number {
@@ -74,6 +94,18 @@ function asInt(value: unknown): number | null {
 function clampHeight(value: unknown): number {
   const height = asInt(value) ?? 1;
   return Math.min(3, Math.max(1, height));
+}
+
+function parseItems(value: unknown): StructureItemStack[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const items: StructureItemStack[] = [];
+  for (const raw of value) {
+    if (!isRecord(raw) || typeof raw.itemId !== 'string' || !raw.itemId) continue;
+    const quantity = asInt(raw.quantity);
+    if (quantity === null || quantity <= 0) continue;
+    items.push({ itemId: raw.itemId, quantity });
+  }
+  return items;
 }
 
 /**
@@ -146,6 +178,7 @@ export function normalizeAmniaMap(input: unknown): AmniaMapData | null {
       if (col < 0 || col >= cols || row < 0 || row >= rows) continue;
       if (!isFeatureKind(raw.kind) || !isWallMaterial(raw.material)) continue;
       const key = `${col},${row}`;
+      const items = parseItems(raw.items);
       featuresByKey.set(key, {
         id:
           typeof raw.id === 'string' && raw.id.length > 0
@@ -156,6 +189,14 @@ export function normalizeAmniaMap(input: unknown): AmniaMapData | null {
         kind: raw.kind,
         material: raw.material,
         open: raw.kind !== 'wall' && raw.open === true,
+        ...(raw.height !== undefined ? { height: clampHeight(raw.height) } : {}),
+        ...(raw.resilience !== undefined
+          ? { resilience: Math.max(0, asInt(raw.resilience) ?? 0) }
+          : {}),
+        ...(raw.capacity !== undefined
+          ? { capacity: Math.max(0, asInt(raw.capacity) ?? 0) }
+          : {}),
+        ...(items ? { items } : {}),
       });
     }
   }
