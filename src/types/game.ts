@@ -34,6 +34,7 @@ export type ReactionType =
   | 'RAISE_SHIELD'
   | 'PROTECT'
   | 'DUEL_MAGIC'
+  | 'HUMAN_SHIELD'
   | 'OPPORTUNITY_ATTACK';
 
 export type ReactionTrigger = 'ATTACK' | 'PROJECTILE_SPELL' | 'ENEMY_MOVE';

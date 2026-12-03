@@ -1,6 +1,10 @@
 'use client';
 
 import { describeEnemySecret } from '@/game/combat/analysis';
+import {
+  getEnemyConditionTags,
+  type EnemyConditionTone,
+} from '@/game/statusIcons';
 import { useGameCommands, useGameState } from '@/state/gameStore';
 import type { EnemyTier, WeakPoint } from '@/types/combat';
 
@@ -12,6 +16,14 @@ const TIER_LABELS: Record<EnemyTier, string> = {
   ROOK: 'Padrão',
   ELITE: 'Elite',
   LENDARIO: 'Lendário',
+};
+
+const CONDITION_TONE_CLASSES: Record<EnemyConditionTone, string> = {
+  amber: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
+  rose: 'border-rose-500/40 bg-rose-500/10 text-rose-300',
+  sky: 'border-sky-500/40 bg-sky-500/10 text-sky-300',
+  violet: 'border-violet-500/40 bg-violet-500/10 text-violet-300',
+  orange: 'border-orange-500/40 bg-orange-500/10 text-orange-300',
 };
 
 const WEAK_POINT_LABELS: Record<WeakPoint, string> = {
@@ -145,6 +157,16 @@ export function HudEnemiesPanel() {
                     ❄️ -{enemy.numbedPA} PA
                   </span>
                 )}
+                {!enemy.defeated &&
+                  getEnemyConditionTags(enemy).map((condition) => (
+                    <span
+                      key={condition.id}
+                      title={condition.hint}
+                      className={`rounded border px-1 py-0.5 text-[length:var(--hud-xs)] font-semibold ${CONDITION_TONE_CLASSES[condition.tone]}`}
+                    >
+                      {condition.icon} {condition.label}
+                    </span>
+                  ))}
               </div>
 
               {revealed.has('WEAKNESS') && weakPoints.length > 0 && (

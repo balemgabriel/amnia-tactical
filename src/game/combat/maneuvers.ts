@@ -67,6 +67,8 @@ export interface ManeuverRule {
   paCost: number;
   /** Exige uma criatura apontada (botão direito) ou a criatura mais próxima. */
   needsEnemy?: boolean;
+  /** Só pode ser usada quando o alvo já está sob a condição Agarrado. */
+  requiresGrappled?: boolean;
   /** Versão ampliada, oferecida pelo botão "+" do HUD (custo +1 PA). */
   maxVersionId?: string;
   /** Quando presente, os efeitos só são aplicados se o teste passar. */
@@ -340,18 +342,21 @@ const RULES: ManeuverRule[] = [
     id: 'escudo-humano',
     paCost: 2,
     needsEnemy: true,
+    requiresGrappled: true,
     effects: [{ kind: 'humanShield' }],
   },
   {
     id: 'restringir',
     paCost: 2,
     needsEnemy: true,
+    requiresGrappled: true,
     effects: [{ kind: 'restrain' }],
   },
   {
     id: 'colidir',
     paCost: 1,
     needsEnemy: true,
+    requiresGrappled: true,
     test: { label: 'Colidir', dice: 'physical', difficulty: 'enemy' },
     effects: [{ kind: 'collide' }],
   },
@@ -359,6 +364,7 @@ const RULES: ManeuverRule[] = [
     id: 'arremessar',
     paCost: 1,
     needsEnemy: true,
+    requiresGrappled: true,
     test: { label: 'Arremessar', dice: 'physical', difficulty: 'enemy' },
     effects: [{ kind: 'throw' }],
   },

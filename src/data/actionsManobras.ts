@@ -211,10 +211,10 @@ export const ACOES_MANOBRAS: AcaoManobra[] = [
   { ...codex('derrubar', 'Derrubar', 'Manobras de save', '1 PA', 'Alvo cai e fica prostrado.'), implementada: true },
 
   // Agarrão (exige estar agarrando).
-  { ...codex('escudo-humano', 'Escudo humano', 'Agarrão', '2 PA + reação', 'O alvo agarrado recebe o ataque no seu lugar.'), implementada: true },
+  { ...codex('escudo-humano', 'Escudo humano', 'Agarrão', '2 PA + reação', 'O alvo agarrado recebe o ataque no seu lugar quando outro inimigo ataca.'), implementada: true },
   { ...codex('restringir', 'Restringir', 'Agarrão', '2 PA', 'Alvo sofre -1d6 em ataques e ataques contra ele ganham +1d6.'), implementada: true },
   { ...codex('colidir', 'Colidir', 'Agarrão', '1 PA', 'Dano = FOR + 2, ignorando RD.', 'FOR + Atletismo vs. ataque do alvo'), implementada: true },
-  { ...codex('arremessar', 'Arremessar', 'Agarrão', '1 PA', 'Joga o alvo longe conforme a diferença de sucessos.', 'FOR + Atletismo vs. ataque do alvo'), implementada: true },
+  { ...codex('arremessar', 'Arremessar', 'Agarrão', '1 PA', 'Escolha um destino a até 1 + FOR espaços; o impacto fere o alvo e pode derrubar quem estiver lá.', 'FOR + Atletismo vs. ataque do alvo'), implementada: true },
 
   // Descanso (fora de combate; PD em vez de PA).
   { ...codex('descanso-estudar', 'Estudar', 'Descanso', '1 PD', '+1 em uma perícia até o próximo descanso.'), implementada: true },

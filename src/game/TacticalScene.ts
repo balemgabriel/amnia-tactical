@@ -81,6 +81,13 @@ import {
   type JumpPlan,
 } from '@/game/jump';
 import {
+  getGrappleEnemyDice,
+  getThrowDistance,
+  planThrow,
+  resolveGrappleContest,
+} from '@/game/grapple';
+import { getEnemyBoardIcons } from '@/game/statusIcons';
+import {
   appliesDebuff,
   isOverloaded,
   isProjectileSpell,
@@ -310,6 +317,8 @@ interface EnemyEntity {
   stats: EnemyStats;
   sprite: Phaser.GameObjects.Image;
   hpBar: Phaser.GameObjects.Graphics;
+  /** Ícones de condição (mão fechada, corrente, caído) sob o sprite. */
+  statusText: Phaser.GameObjects.Text;
   attacksThisTurn: number;
   flankedThisTurn: boolean;
 }
@@ -483,6 +492,8 @@ export class TacticalScene extends Phaser.Scene {
     scrollY: number;
   } | null = null;
   private reachableTiles = new Map<string, number>();
+  /** Arremessar pendente: o jogador escolhe o tile de destino no tabuleiro. */
+  private pendingThrow: { enemyId: string; maxDistance: number } | null = null;
   /** Card do botão direito; posição em proporção do canvas para o HUD. */
   private contextTarget: BoardContextTarget | null = null;
   /** Informações secretas já reveladas por "Analisar criatura". */
@@ -857,6 +868,7 @@ export class TacticalScene extends Phaser.Scene {
     for (const e of this.enemies) {
       e.sprite.destroy();
       e.hpBar.destroy();
+      e.statusText.destroy();
     }
     this.enemies = [];
     for (const companion of this.companions) {
@@ -880,6 +892,7 @@ export class TacticalScene extends Phaser.Scene {
     this.activeInitiativeId = null;
     this.calledShot = null;
     this.pendingReactionCtx = null;
+    this.pendingThrow = null;
     this.reactionAvailable = true;
     this.reactionSeq = 0;
     this.hoveredTile = null;
@@ -1284,11 +1297,22 @@ export class TacticalScene extends Phaser.Scene {
     const hpBar = this.add.graphics().setDepth(50);
     this.updateHpBar(hpBar, iso.x, iso.y, stats.pv, stats.maxPv);
 
+    const statusText = this.add
+      .text(iso.x, iso.y + 6, '', {
+        fontFamily: 'sans-serif',
+        fontSize: '18px',
+        color: '#f8fafc',
+      })
+      .setOrigin(0.5)
+      .setDepth(56)
+      .setVisible(false);
+
     return {
       pos: { ...pos },
       stats,
       sprite,
       hpBar,
+      statusText,
       attacksThisTurn: 0,
       flankedThisTurn: false,
     };
@@ -1346,6 +1370,7 @@ export class TacticalScene extends Phaser.Scene {
 
   public setActionMode(mode: ActionMode) {
     if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    this.pendingThrow = null;
     this.actionMode = mode;
     if (mode !== 'RUNA') {
       this.activeAbilityId = null;
@@ -1363,6 +1388,7 @@ export class TacticalScene extends Phaser.Scene {
   /** Seleciona `rune:<id>`, `spell:<id>` ou `mode:<ActionMode>`. */
   public selectAbility(abilityId: string) {
     if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    this.pendingThrow = null;
 
     if (abilityId.startsWith('mode:')) {
       const mode = abilityId.slice(5) as ActionMode;
@@ -2421,6 +2447,9 @@ export class TacticalScene extends Phaser.Scene {
     const rule = getManeuverRule(maneuverId);
     if (!rule || this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
 
+    // Outra manobra cancela a escolha de destino de um Arremessar pendente.
+    this.pendingThrow = null;
+
     if (rule.maxUsesPerTurn) {
       const used = getManeuverUsesThisTurn(this.player.stats, maneuverId);
       if (used >= rule.maxUsesPerTurn) {
@@ -2442,6 +2471,15 @@ export class TacticalScene extends Phaser.Scene {
     const target = this.resolveManeuverTarget(targetEnemyId, Boolean(rule.needsEnemy));
     if (rule.needsEnemy && !target) {
       this.addLog(`${this.maneuverName(maneuverId)} precisa de uma criatura viva.`, 'error');
+      this.emitUIState();
+      return;
+    }
+
+    if (rule.requiresGrappled && (!target || target.stats.grappledBy !== 'player')) {
+      this.addLog(
+        `${this.maneuverName(maneuverId)} precisa de um alvo já agarrado (use Agarrar primeiro).`,
+        'error',
+      );
       this.emitUIState();
       return;
     }
@@ -2586,6 +2624,23 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   private finishManeuver() {
+    // Manobras como Colidir, Restringir e Arremessar podem derrubar o último
+    // inimigo; a vitória precisa ser resolvida junto com o efeito.
+    if (
+      !this.trainingMode &&
+      this.phase !== 'VICTORY' &&
+      this.phase !== 'DEFEAT' &&
+      this.getAliveEnemies().length === 0
+    ) {
+      this.phase = 'VICTORY';
+      this.player.stats.impetus = 0;
+      this.pendingThrow = null;
+      this.highlightGraphics.clear();
+      this.pathGraphics.clear();
+      this.addLog('Vitória! Todos os inimigos foram derrotados.', 'info');
+      this.emitUIState();
+      return;
+    }
     this.recomputeReachable();
     this.redrawOverlays();
     this.emitUIState();
@@ -2742,10 +2797,15 @@ export class TacticalScene extends Phaser.Scene {
         }
         case 'throw': {
           if (!target) break;
-          const distance = Math.max(1, Math.min(4, 1 + Math.floor((roll?.mos ?? 0) / 2)));
-          const moved = this.pushEnemyAway(target, distance);
-          this.applySegmentsToEnemy(target, Math.max(1, moved), 'Arremessar (impacto)');
-          applied.push(`${target.stats.name} arremessado ${moved} espaço(s) e ferido no impacto`);
+          // O destino é escolhido no tabuleiro; a distância máxima é 1 + FOR.
+          const maxDistance = getThrowDistance(this.getPlayerAttribute('forca'));
+          this.pendingThrow = {
+            enemyId: target.stats.id,
+            maxDistance,
+          };
+          applied.push(
+            `escolha onde arremessar ${target.stats.name} (até ${maxDistance} espaço(s))`,
+          );
           break;
         }
         case 'collide': {
@@ -2768,7 +2828,9 @@ export class TacticalScene extends Phaser.Scene {
             break;
           }
           stats.humanShieldEnemyId = target.stats.id;
-          applied.push(`${target.stats.name} receberá o próximo ataque no seu lugar`);
+          applied.push(
+            `${target.stats.name} preparado como escudo (use a reação Escudo humano quando outro inimigo atacar)`,
+          );
           break;
         }
       }
@@ -3170,6 +3232,29 @@ export class TacticalScene extends Phaser.Scene {
       });
     }
 
+    const shieldId = this.player.stats.humanShieldEnemyId;
+    const shieldEnemy = shieldId
+      ? this.findAliveEnemyById(shieldId)
+      : undefined;
+    const shieldIsAttacker = Boolean(
+      shieldEnemy && shieldEnemy.stats.id === ctx.attacker.stats.id,
+    );
+    options.push({
+      type: 'HUMAN_SHIELD',
+      label: 'Escudo humano',
+      detail: shieldEnemy
+        ? `Usa ${shieldEnemy.stats.name} como escudo: ele recebe todo o dano deste ataque.`
+        : 'Prepara um alvo agarrado para receber o ataque no seu lugar.',
+      enabled: Boolean(shieldEnemy) && !shieldIsAttacker,
+      ...(shieldEnemy && !shieldIsAttacker
+        ? {}
+        : {
+            reason: shieldEnemy
+              ? 'o atacante é o próprio escudo'
+              : 'sem escudo humano preparado',
+          }),
+    });
+
     return options;
   }
 
@@ -3417,6 +3502,30 @@ export class TacticalScene extends Phaser.Scene {
         );
         break;
       }
+      case 'HUMAN_SHIELD': {
+        const shieldId = this.player.stats.humanShieldEnemyId;
+        const shield = shieldId ? this.findAliveEnemyById(shieldId) : undefined;
+        label = 'Escudo humano';
+        this.player.stats.humanShieldEnemyId = null;
+        if (shield) {
+          this.applySegmentsToEnemy(shield, ctx.potentialDamage, 'Escudo humano');
+          this.spawnFloatingText(
+            shield.pos,
+            `Escudo: ${ctx.potentialDamage}`,
+            0xfacc15,
+          );
+          finalDamage = 0;
+          result = `${shield.stats.name} recebeu ${ctx.potentialDamage} dano no seu lugar`;
+          this.addLog(
+            `${shield.stats.name} absorveu o ataque de ${ctx.attacker.stats.name} como escudo humano (${ctx.potentialDamage} dano).`,
+            'reaction',
+          );
+        } else {
+          finalDamage = 0;
+          result = 'Escudo humano indisponível; ataque bloqueado';
+        }
+        break;
+      }
       case 'NONE':
         label = 'Sem reação';
         tone = 'enemy';
@@ -3450,17 +3559,6 @@ export class TacticalScene extends Phaser.Scene {
     const attackerRoll =
       ctx.attackerRoll ??
       rollDicePool({ baseDice: ctx.attacker.stats.attackDice, difficulty: 0 });
-    const shieldId = this.player.stats.humanShieldEnemyId;
-    if (shieldId) {
-      const shield = this.findAliveEnemyById(shieldId);
-      this.player.stats.humanShieldEnemyId = null;
-      if (shield) {
-        this.applySegmentsToEnemy(shield, finalDamage, 'Escudo humano');
-        this.spawnFloatingText(shield.pos, `Escudo: ${finalDamage}`, 0xfacc15);
-        result = `${shield.stats.name} recebeu ${finalDamage} dano no seu lugar`;
-        finalDamage = 0;
-      }
-    }
     const resistance = Object.values(this.player.stats.runeResistance ?? {}).reduce(
       (sum, value) => sum + value,
       0,
@@ -3611,6 +3709,12 @@ export class TacticalScene extends Phaser.Scene {
       const tile = isoToGrid(pointer.worldX, pointer.worldY, this.origin);
 
       if (pointer.rightButtonDown() || pointer.button === 2) {
+        if (this.pendingThrow) {
+          this.pendingThrow = null;
+          this.addLog('Arremesso cancelado.', 'info');
+          this.finishManeuver();
+          return;
+        }
         if (!tile) {
           this.closeContextMenu();
           return;
@@ -3703,6 +3807,11 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   private handleTileClick(tile: GridPos) {
+    if (this.pendingThrow) {
+      this.tryResolveThrow(tile);
+      return;
+    }
+
     if (this.actionMode === 'MOVE') {
       this.tryPlayerMove(tile);
       return;
@@ -3730,6 +3839,8 @@ export class TacticalScene extends Phaser.Scene {
   }
 
   private tryPlayerMove(tile: GridPos) {
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+
     // `reachableTiles` já converteu a distância em tiles para custo em PA.
     const cost = this.reachableTiles.get(posKey(tile)) ?? 0;
     if (cost <= 0 || cost > this.player.stats.pa) return;
@@ -3741,6 +3852,69 @@ export class TacticalScene extends Phaser.Scene {
     );
     if (!path || path.length === 0) return;
 
+    const grappled = this.getGrappledEnemy();
+    if (!grappled) {
+      this.commitPlayerMove(path, cost, null);
+      return;
+    }
+
+    // Mover carregando um agarrão exige FOR+Atletismo vs FOR+Atletismo do alvo.
+    const playerParams = {
+      baseDice: getAthleticsDice(
+        this.player.stats,
+        this.importedLoadout?.skills ?? {},
+      ),
+      difficulty: 0,
+      exhaustedPenalty: this.player.stats.exhausted ? 1 : 0,
+    };
+    const enemyParams = {
+      baseDice: getGrappleEnemyDice(grappled.stats.attackDice),
+      difficulty: 0,
+    };
+    const playerRoll = rollDicePool(playerParams);
+    const enemyRoll = rollDicePool(enemyParams);
+
+    this.presentPlayerRoll({
+      label: `Arrastar ${grappled.stats.name} · FOR + Atletismo`,
+      tone: 'player',
+      attackerName: this.player.stats.name,
+      defenderName: grappled.stats.name,
+      rollParams: playerParams,
+      roll: playerRoll,
+      defenderRoll: enemyRoll,
+      defenderDifficulty: 0,
+      describe: (final) => {
+        const contest = resolveGrappleContest(final, enemyRoll);
+        return {
+          result: contest.dragged
+            ? `${contest.playerSuccesses} vs ${contest.enemySuccesses} • ${grappled.stats.name} é arrastado`
+            : `${contest.playerSuccesses} vs ${contest.enemySuccesses} • ${grappled.stats.name} resiste e escapa`,
+          tone: contest.dragged ? 'player' : 'error',
+        };
+      },
+      commit: (final) => {
+        const contest = resolveGrappleContest(final, enemyRoll);
+        if (!contest.dragged) {
+          grappled.stats.grappledBy = null;
+          grappled.stats.restrained = false;
+          this.addLog(
+            `${grappled.stats.name} venceu a disputa e rompeu o agarrão ao resistir ao arrasto.`,
+            'error',
+            final,
+          );
+          this.updateEnemyStatusIcon(grappled);
+        }
+        this.commitPlayerMove(path, cost, contest.dragged ? grappled : null);
+      },
+    });
+  }
+
+  /** Executa o movimento já validado e, ao final, arrasta o alvo agarrado. */
+  private commitPlayerMove(
+    path: GridPos[],
+    cost: number,
+    dragged: EnemyEntity | null,
+  ) {
     // O caminho é medido em espaços; cada PA cobre até `movementTilesPerPa` espaços.
     // Mover não sofre penalidade por repetição: o custo é apenas 1 PA por ação.
     this.player.stats.pa -= cost;
@@ -3762,12 +3936,344 @@ export class TacticalScene extends Phaser.Scene {
       () => {
         if (this.isDestroyed) return;
         this.phase = 'PLAYER_TURN';
+        // O arrasto do alvo tem animação própria; não libere o tabuleiro antes.
+        if (dragged && this.dragEnemyAlongside(dragged)) return;
         this.recomputeReachable();
         this.redrawOverlays();
         this.emitUIState();
       },
       (step) => this.obstacles.get(posKey(step))?.height ?? 0,
     );
+  }
+
+  /** Primeiro inimigo vivo que o jogador mantém agarrado. */
+  private getGrappledEnemy(): EnemyEntity | undefined {
+    return this.getAliveEnemies()
+      .filter((enemy) => enemy.stats.grappledBy === 'player')
+      .sort(
+        (a, b) =>
+          chebyshevDistance(this.player.pos, a.pos) -
+          chebyshevDistance(this.player.pos, b.pos),
+      )[0];
+  }
+
+  /**
+   * Move o alvo agarrado para um tile livre adjacente, nunca o mesmo do
+   * jogador. Retorna `true` quando uma animação de arrasto começou.
+   */
+  private dragEnemyAlongside(enemy: EnemyEntity): boolean {
+    const obstacles = this.getObstaclesFor(enemy.pos);
+    const destination = getFreeAdjacentTiles(this.player.pos, obstacles)
+      .filter((tile) => posKey(tile) !== posKey(this.player.pos))
+      .sort(
+        (a, b) =>
+          chebyshevDistance(enemy.pos, a) - chebyshevDistance(enemy.pos, b),
+      )[0];
+
+    if (!destination) {
+      this.addLog(
+        `Sem espaço livre ao seu lado: ${enemy.stats.name} ficou para trás (agarrão mantido).`,
+        'error',
+      );
+      return false;
+    }
+
+    this.phase = 'ANIMATING';
+    this.emitUIState();
+    this.moveEntityAlongPath(enemy, [destination], () => {
+      if (this.isDestroyed) return;
+      this.phase = 'PLAYER_TURN';
+      this.recomputeReachable();
+      this.redrawOverlays();
+      this.emitUIState();
+    });
+    return true;
+  }
+
+  /**
+   * Segundo passo do Arremessar: o jogador escolhe o tile. Sem inimigo no
+   * destino, o alvo cai e sofre impacto; com inimigo, resolve uma colisão no
+   * mesmo formato da disputa de pulo.
+   */
+  private tryResolveThrow(tile: GridPos) {
+    const pending = this.pendingThrow;
+    if (!pending || this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+
+    const thrower = this.findAliveEnemyById(pending.enemyId);
+    if (!thrower) {
+      this.pendingThrow = null;
+      this.finishManeuver();
+      return;
+    }
+
+    // Clicar no próprio alvo cancela a escolha; o agarrão permanece.
+    if (posKey(tile) === posKey(thrower.pos)) {
+      this.pendingThrow = null;
+      this.addLog('Arremesso cancelado.', 'info');
+      this.finishManeuver();
+      return;
+    }
+
+    const occupant = this.findAliveEnemyAt(tile);
+    const companionThere = this.companions.some(
+      (companion) =>
+        companion.stats.pv > 0 &&
+        companion.pos.col === tile.col &&
+        companion.pos.row === tile.row,
+    );
+    const plan = planThrow({
+      from: this.player.pos,
+      to: tile,
+      maxDistance: pending.maxDistance,
+      blocked:
+        (this.blocked[tile.row]?.[tile.col] ?? true) ||
+        this.tileHasBlockingFeature(tile),
+      occupiedByPlayer: posKey(tile) === posKey(this.player.pos),
+      occupiedByAlly: companionThere,
+      hasLineOfSight: this.sceneHasLineOfSight(this.player.pos, tile),
+      hasEnemy: Boolean(occupant) && occupant?.stats.id !== thrower.stats.id,
+    });
+
+    if (!plan.valid) {
+      this.addLog(plan.reason ?? 'Destino inválido para o arremesso.', 'error');
+      this.emitUIState();
+      return;
+    }
+
+    this.pendingThrow = null;
+
+    if (occupant && occupant.stats.id !== thrower.stats.id) {
+      const thrownParams = {
+        baseDice: getGrappleEnemyDice(thrower.stats.attackDice),
+        difficulty: 0,
+      };
+      const targetParams = {
+        baseDice: getGrappleEnemyDice(occupant.stats.attackDice),
+        difficulty: 0,
+      };
+      const thrownRoll = rollDicePool(thrownParams);
+      const targetRoll = rollDicePool(targetParams);
+
+      this.presentPlayerRoll({
+        label: `Arremessar ${thrower.stats.name} em ${occupant.stats.name}`,
+        tone: 'player',
+        attackerName: thrower.stats.name,
+        defenderName: occupant.stats.name,
+        rollParams: thrownParams,
+        roll: thrownRoll,
+        defenderRoll: targetRoll,
+        defenderDifficulty: 0,
+        describe: (final) => {
+          const contest = resolveJumpContest(final, targetRoll);
+          if (contest.outcome === 'player') {
+            return {
+              result: `${contest.playerSuccesses} vs ${contest.enemySuccesses} • ${occupant.stats.name} cai`,
+              tone: 'player',
+            };
+          }
+          if (contest.outcome === 'enemy') {
+            return {
+              result: `${contest.playerSuccesses} vs ${contest.enemySuccesses} • ${thrower.stats.name} cai`,
+              tone: 'error',
+            };
+          }
+          return {
+            result: `${contest.playerSuccesses} vs ${contest.enemySuccesses} • colisão empatada`,
+            tone: 'player',
+          };
+        },
+        commit: (final) =>
+          this.commitThrownCollision(
+            thrower,
+            occupant,
+            tile,
+            resolveJumpContest(final, targetRoll),
+            plan.distance,
+          ),
+      });
+      return;
+    }
+
+    this.throwEnemyTo(thrower, tile, plan.distance);
+  }
+
+  /** Arremesso para um tile livre: limpa o agarrão e aplica dano de impacto. */
+  private throwEnemyTo(enemy: EnemyEntity, tile: GridPos, distance: number) {
+    enemy.stats.grappledBy = null;
+    enemy.stats.restrained = false;
+    this.updateEnemyStatusIcon(enemy);
+    this.phase = 'ANIMATING';
+    this.emitUIState();
+
+    const damage = Math.max(1, distance);
+    this.animateEnemyThrow(enemy, tile, () => {
+      if (this.isDestroyed) return;
+      this.applySegmentsToEnemy(enemy, damage, 'Arremessar (impacto)');
+      this.addLog(
+        `${enemy.stats.name} foi arremessado ${distance} espaço(s) e sofreu ${damage} de impacto${
+          enemy.stats.defeated ? ' — derrotado' : ''
+        }.`,
+        'player',
+      );
+      this.phase = 'PLAYER_TURN';
+      this.finishManeuver();
+    });
+  }
+
+  /** Colisão do alvo arremessado contra outro inimigo (mesma disputa do pulo). */
+  private commitThrownCollision(
+    thrower: EnemyEntity,
+    occupant: EnemyEntity,
+    tile: GridPos,
+    contest: ReturnType<typeof resolveJumpContest>,
+    distance: number,
+  ) {
+    thrower.stats.grappledBy = null;
+    thrower.stats.restrained = false;
+    const obstacles = this.getObstaclesFor(thrower.pos);
+    const landing =
+      getFreeAdjacentTiles(tile, obstacles)
+        .filter(
+          (candidate) =>
+            posKey(candidate) !== posKey(this.player.pos) &&
+            posKey(candidate) !== posKey(occupant.pos) &&
+            !this.findAliveEnemyAt(candidate) &&
+            !this.companions.some(
+              (companion) =>
+                companion.stats.pv > 0 &&
+                companion.pos.col === candidate.col &&
+                companion.pos.row === candidate.row,
+            ),
+        )
+        .sort(
+          (a, b) =>
+            chebyshevDistance(thrower.pos, a) - chebyshevDistance(thrower.pos, b),
+        )[0] ?? { ...thrower.pos };
+
+    this.phase = 'ANIMATING';
+    this.emitUIState();
+
+    const impact = Math.max(1, distance);
+    this.animateEnemyThrow(thrower, landing, () => {
+      if (this.isDestroyed) return;
+      this.applySegmentsToEnemy(thrower, impact, 'Arremessar (colisão)');
+      if (contest.outcome === 'player') {
+        occupant.stats.prone = true;
+        this.applySegmentsToEnemy(occupant, 2, 'Arremessar (colisão)');
+        this.addLog(
+          `${thrower.stats.name} caiu sobre ${occupant.stats.name}: ${occupant.stats.name} ficou caído.`,
+          'player',
+        );
+      } else if (contest.outcome === 'enemy') {
+        thrower.stats.prone = true;
+        this.addLog(
+          `${occupant.stats.name} resistiu à colisão; ${thrower.stats.name} ficou caído.`,
+          'enemy',
+        );
+      } else {
+        this.addLog(
+          `Colisão empatada entre ${thrower.stats.name} e ${occupant.stats.name}; ninguém caiu.`,
+          'reaction',
+        );
+      }
+      this.phase = 'PLAYER_TURN';
+      this.finishManeuver();
+    });
+  }
+
+  /** Arco visual do inimigo arremessado, sem passar por cima do jogador. */
+  private animateEnemyThrow(
+    enemy: EnemyEntity,
+    tile: GridPos,
+    onComplete: () => void,
+  ) {
+    const startIso = gridToIso(enemy.pos.col, enemy.pos.row, this.origin);
+    const endIso = gridToIso(tile.col, tile.row, this.origin);
+    const distance = chebyshevDistance(enemy.pos, tile);
+    const arc = calculateParabolicArc(
+      { x: startIso.x, y: startIso.y },
+      { x: endIso.x, y: endIso.y },
+      distance,
+      0,
+      { steps: 14 },
+    );
+    const progress = { t: 0 };
+
+    this.tweens.add({
+      targets: progress,
+      t: 1,
+      duration: 220 + distance * 70,
+      ease: 'Sine.easeInOut',
+      onUpdate: () => {
+        if (this.isDestroyed) return;
+        const step = progress.t * (arc.length - 1);
+        const index = Math.min(arc.length - 2, Math.floor(step));
+        const fraction = step - index;
+        const current = arc[index];
+        const next = arc[index + 1];
+        const x = current.x + (next.x - current.x) * fraction;
+        const y = current.y + (next.y - current.y) * fraction;
+        enemy.sprite.setPosition(x, y);
+        this.updateHpBar(enemy.hpBar, x, y, enemy.stats.pv, enemy.stats.maxPv);
+      },
+      onComplete: () => {
+        if (this.isDestroyed) return;
+        enemy.pos = { ...tile };
+        enemy.sprite
+          .setPosition(endIso.x, endIso.y)
+          .setDepth(10 + tile.col + tile.row);
+        this.updateHpBar(
+          enemy.hpBar,
+          endIso.x,
+          endIso.y,
+          enemy.stats.pv,
+          enemy.stats.maxPv,
+        );
+        onComplete();
+      },
+    });
+  }
+
+  /** Prévia verde/laranja dos destinos válidos enquanto o Arremessar está pendente. */
+  private drawThrowOverlay() {
+    const pending = this.pendingThrow;
+    if (!pending) return;
+    const thrower = this.findAliveEnemyById(pending.enemyId);
+    if (!thrower) return;
+
+    for (let row = 0; row < GRID_SIZE; row += 1) {
+      for (let col = 0; col < GRID_SIZE; col += 1) {
+        const tile = { col, row };
+        if (posKey(tile) === posKey(thrower.pos)) continue;
+        const occupant = this.findAliveEnemyAt(tile);
+        const plan = planThrow({
+          from: this.player.pos,
+          to: tile,
+          maxDistance: pending.maxDistance,
+          blocked: this.blocked[row][col] || this.tileHasBlockingFeature(tile),
+          occupiedByPlayer: posKey(tile) === posKey(this.player.pos),
+          occupiedByAlly: this.companions.some(
+            (companion) =>
+              companion.stats.pv > 0 &&
+              companion.pos.col === col &&
+              companion.pos.row === row,
+          ),
+          hasLineOfSight: this.sceneHasLineOfSight(this.player.pos, tile),
+          hasEnemy: Boolean(occupant) && occupant?.stats.id !== thrower.stats.id,
+        });
+        if (!plan.valid) continue;
+        const color = plan.collision ? 0xf97316 : 0x22c55e;
+        this.drawIsoDiamond(
+          this.highlightGraphics,
+          col,
+          row,
+          color,
+          0.28,
+          color,
+          0.9,
+        );
+      }
+    }
   }
 
   // =========================================================================
@@ -4275,6 +4781,23 @@ export class TacticalScene extends Phaser.Scene {
 
     for (const sprite of this.obstacleSprites) fadeSprite(sprite);
     for (const { body } of this.featureSprites.values()) fadeSprite(body);
+
+    // Ícone de condição acompanha o sprite (inclusive durante tweens de
+    // movimento, empurrão, arremesso e agarrão).
+    for (const enemy of this.enemies) this.updateEnemyStatusIcon(enemy);
+  }
+
+  /** Desenha/atualiza a mão fechada, correntes e "caído" sob o inimigo. */
+  private updateEnemyStatusIcon(enemy: EnemyEntity) {
+    const icons = enemy.stats.defeated ? '' : getEnemyBoardIcons(enemy.stats);
+    if (!icons) {
+      if (enemy.statusText.visible) enemy.statusText.setVisible(false);
+      return;
+    }
+    enemy.statusText
+      .setText(icons)
+      .setPosition(enemy.sprite.x, enemy.sprite.y + 6)
+      .setVisible(true);
   }
 
   /** Sombra projetada no chão, menor e mais fraca quanto maior a altura. */
@@ -4432,6 +4955,9 @@ export class TacticalScene extends Phaser.Scene {
   /** Condições do alvo + Intimidar (só vale enquanto ele vê o jogador). */
   private getEnemyAttackPenalty(enemy: EnemyEntity): number {
     let penalty = enemy.stats.maneuverAttackPenalty ?? 0;
+    if (enemy.stats.restrained) {
+      penalty += 1;
+    }
     if (
       enemy.stats.intimidated &&
       this.sceneHasLineOfSight(enemy.pos, this.player.pos)
@@ -5133,6 +5659,7 @@ export class TacticalScene extends Phaser.Scene {
 
   private startEnemyTurn() {
     this.phase = 'ENEMY_TURN';
+    this.pendingThrow = null;
     this.activeAbilityId = null;
     this.runeLevels = {};
     this.hoveredTile = null;
@@ -5670,6 +6197,11 @@ export class TacticalScene extends Phaser.Scene {
     this.stealthGraphics.clear();
     if (this.stealthMode) this.drawStealthOverlay();
     if (this.phase === 'PLAYER_TURN') {
+      if (this.pendingThrow) {
+        this.drawThrowOverlay();
+        this.drawHoverAndPath();
+        return;
+      }
       // Ameaça inimiga: alcance imediato (corpo a corpo ou projétil), em vermelho fraco.
       for (const enemy of this.getAliveEnemies()) {
         const isRanged =

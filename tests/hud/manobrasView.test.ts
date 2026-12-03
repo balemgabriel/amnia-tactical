@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { MANOBRA_QUICK_GROUPS, getManobrasDoGrupo, maxVersionRule } from '@/components/hud/manobrasView';
+import {
+  MANOBRA_QUICK_GROUPS,
+  faltaAlvoAgarrado,
+  getManobrasDoGrupo,
+  maxVersionRule,
+  podeUsarRegraManobra,
+} from '@/components/hud/manobrasView';
 import { ACOES_MANOBRAS_COMBATE } from '@/data/actionsManobras';
+import { getManeuverRule } from '@/game/combat/maneuvers';
+import type { GameUIState } from '@/types/game';
 
 describe('manobras nas ações rápidas', () => {
   it('mantém Descanso fora do combate, mas disponível em grupo próprio', () => {
@@ -33,5 +41,24 @@ describe('manobras nas ações rápidas', () => {
     }
     expect(maxVersionRule(find('esconder'))).toBeNull();
     expect(maxVersionRule(find('finta'))).toBeNull();
+  });
+
+  it('bloqueia manobras de agarrão sem alvo já agarrado', () => {
+    const state = (grappled: boolean) =>
+      ({
+        phase: 'PLAYER_TURN',
+        player: { pa: 6 },
+        enemies: [{ defeated: false, grappledBy: grappled ? 'player' : null }],
+      }) as unknown as GameUIState;
+
+    const find = (id: string) =>
+      ACOES_MANOBRAS_COMBATE.find((entry) => entry.id === id)!;
+    const restringir = getManeuverRule('restringir')!;
+
+    expect(faltaAlvoAgarrado(find('restringir'), state(false))).toBe(true);
+    expect(podeUsarRegraManobra(restringir, state(false))).toBe(false);
+    expect(faltaAlvoAgarrado(find('restringir'), state(true))).toBe(false);
+    expect(podeUsarRegraManobra(restringir, state(true))).toBe(true);
+    expect(faltaAlvoAgarrado(find('agarrar'), state(false))).toBe(false);
   });
 });

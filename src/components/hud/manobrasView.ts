@@ -101,12 +101,30 @@ export function maxVersionRule(entry: AcaoManobra): ManeuverRule | null {
   return getManeuverRule(rule.maxVersionId);
 }
 
+/** Existe um inimigo vivo sob a condição Agarrado por você? */
+export function temAlvoAgarrado(state: GameUIState | null): boolean {
+  return Boolean(
+    state?.enemies.some(
+      (enemy) => !enemy.defeated && enemy.grappledBy === 'player',
+    ),
+  );
+}
+
+/** True quando a manobra existe, mas falta um alvo agarrado para usá-la. */
+export function faltaAlvoAgarrado(
+  entry: AcaoManobra,
+  state: GameUIState | null,
+): boolean {
+  return Boolean(getManeuverRule(entry.id)?.requiresGrappled) && !temAlvoAgarrado(state);
+}
+
 /** PA e limites de uma regra específica, usada também pela versão máxima. */
 export function podeUsarRegraManobra(
   rule: ManeuverRule,
   state: GameUIState | null,
 ): boolean {
   if (!state || state.phase !== 'PLAYER_TURN') return false;
+  if (rule.requiresGrappled && !temAlvoAgarrado(state)) return false;
   if (
     rule.maxUsesPerTurn &&
     getManeuverUsesThisTurn(state.player, rule.id) >= rule.maxUsesPerTurn

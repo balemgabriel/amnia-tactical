@@ -116,9 +116,9 @@ export function applyManeuverStatus(
       if (!target) return null;
       target.restrained = true;
       target.grappledBy = target.grappledBy ?? 'player';
-      target.maneuverAttackPenalty = (target.maneuverAttackPenalty ?? 0) + 1;
-      target.exposedDice = (target.exposedDice ?? 0) + 1;
-      return `${target.name} restringido (-1d6 para ele, +1d6 contra ele)`;
+      // -1d6 de ataque e +1d6 contra o alvo são derivados de `restrained` no
+      // cálculo de ataque; não duplicar em `maneuverAttackPenalty/exposedDice`.
+      return `${target.name} restringido (-1d6 para ele, exposto +1d6 contra ele)`;
     }
     case 'charm': {
       if (!target) return null;
@@ -257,8 +257,12 @@ export function clearTurnStatuses(
     enemy.slowedPA = 0;
     enemy.prone = false;
     enemy.staggered = false;
-    enemy.grappledBy = null;
-    enemy.restrained = false;
+    // O agarrão do jogador persiste até Escapar; congelamentos e outras
+    // fontes de `grappledBy` continuam expirando no início do turno.
+    if (enemy.grappledBy !== 'player') {
+      enemy.grappledBy = null;
+      enemy.restrained = false;
+    }
     enemy.charmed = false;
     enemy.disarmed = false;
     enemy.intimidated = false;

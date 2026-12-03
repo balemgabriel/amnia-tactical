@@ -7,6 +7,7 @@ import {
   applyAcaoManobra,
   applyMaxAcaoManobra,
   custoManobra,
+  faltaAlvoAgarrado,
   maxVersionRule,
   podeUsarManobra,
   podeUsarRegraManobra,
@@ -76,16 +77,18 @@ export function HudManeuverList({
                 <p className="text-[length:var(--hud-xs)] font-semibold uppercase text-slate-600">
                   {state?.phase !== 'PLAYER_TURN'
                     ? 'Só no seu turno'
-                    : cost !== null &&
-                        (entry.categoria === 'Descanso'
-                          ? (state?.player.pd ?? 0) < cost
-                          : (state?.player.pa ?? 0) < cost)
-                      ? entry.categoria === 'Descanso'
-                        ? 'PD insuficiente'
-                        : 'PA insuficiente'
-                      : entry.implementada
-                        ? 'Disponível no prompt de reação'
-                        : 'Possibilidade — regra não implementada'}
+                    : faltaAlvoAgarrado(entry, state)
+                      ? 'Precisa de alvo agarrado'
+                      : cost !== null &&
+                          (entry.categoria === 'Descanso'
+                            ? (state?.player.pd ?? 0) < cost
+                            : (state?.player.pa ?? 0) < cost)
+                        ? entry.categoria === 'Descanso'
+                          ? 'PD insuficiente'
+                          : 'PA insuficiente'
+                        : entry.implementada
+                          ? 'Disponível no prompt de reação'
+                          : 'Possibilidade — regra não implementada'}
                 </p>
               )}
               {maxRule && (

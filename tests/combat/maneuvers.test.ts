@@ -290,8 +290,9 @@ describe('efeitos de estado das manobras', () => {
 
     applyManeuverStatus({ kind: 'restrain' }, context);
     expect(alvo.restrained).toBe(true);
-    expect(alvo.exposedDice).toBe(1);
-    expect(alvo.maneuverAttackPenalty).toBe(1);
+    // -1d6 de ataque e exposto +1d6 são derivados de `restrained`, sem duplicar.
+    expect(alvo.exposedDice ?? 0).toBe(0);
+    expect(alvo.maneuverAttackPenalty ?? 0).toBe(0);
 
     applyManeuverStatus({ kind: 'charm' }, context);
     applyManeuverStatus({ kind: 'disarm' }, context);
@@ -449,8 +450,33 @@ describe('efeitos de estado das manobras', () => {
     expect(alvo.maneuverAttackPenalty).toBe(0);
   });
 
-  it('remove defesas no início do turno e reduz a duração de Provocar', () => {
+  it('mantém o agarrão do jogador entre turnos, mas expira congelamento', () => {
     const heroi = player();
+    const agarrado = enemy();
+    agarrado.grappledBy = 'player';
+    agarrado.restrained = true;
+    const congelado = enemy();
+    congelado.grappledBy = 'rune:gelo';
+
+    clearTurnStatuses(heroi, [
+      { stats: agarrado },
+      { stats: congelado },
+    ]);
+
+    expect(agarrado.grappledBy).toBe('player');
+    expect(agarrado.restrained).toBe(true);
+    expect(congelado.grappledBy).toBeNull();
+  });
+
+  it('exige alvo já agarrado nas manobras de agarrão', () => {
+    for (const id of ['restringir', 'colidir', 'arremessar', 'escudo-humano']) {
+      expect(getManeuverRule(id)?.requiresGrappled).toBe(true);
+    }
+    expect(getManeuverRule('agarrar')?.requiresGrappled).toBeUndefined();
+    expect(getManeuverRule('escapar')?.requiresGrappled).toBeUndefined();
+  });
+
+  it('remove defesas no início do turno e reduz a duração de Provocar', () => {    const heroi = player();
     heroi.opportunityDefenseDice = 1;
     heroi.opportunityImmune = true;
     heroi.dodgeNextAttackPenalty = 1;
