@@ -225,6 +225,13 @@ import type { AmniaMapData } from '@/types/map';
 
 const ENEMY_CLOCK_MAX = 8;
 
+/** Raio interno/sprite do halo de x-ray; o externo cresce um espaço do grid. */
+const XRAY_INNER_RADIUS = 16;
+const XRAY_OUTER_RADIUS = 52 + TILE_HEIGHT;
+const XRAY_TEXTURE_RADIUS = 62;
+/** Opacidade mínima no centro do halo (à frente/atrás na projeção). */
+const XRAY_MIN_ALPHA = { front: 0.18, back: 0.4 };
+
 /** Obstáculo do tabuleiro com altura (Z) e superfície escalável. */
 interface ObstacleTile extends GridPos {
   height: number;
@@ -1224,6 +1231,8 @@ export class TacticalScene extends Phaser.Scene {
     const ratio = Phaser.Math.Clamp(feature.hp / feature.maxHp, 0, 1);
     const width = 30;
     bar.clear();
+    // Estruturas intactas não poluem o tabuleiro; a barra só aparece após dano.
+    bar.setVisible(feature.hp < feature.maxHp);
     bar.fillStyle(0x020617, 0.9);
     bar.fillRect(x - width / 2 - 1, y - 58, width + 2, 6);
     bar.fillStyle(ratio > 0.35 ? 0x22c55e : 0xef4444, 1);
@@ -4886,10 +4895,13 @@ export class TacticalScene extends Phaser.Scene {
 
     const px = this.player.sprite.x;
     const py = this.player.sprite.y;
-    this.xraySprite.setPosition(px, py - 16).setVisible(true);
+    this.xraySprite
+      .setPosition(px, py - 16)
+      .setScale(XRAY_OUTER_RADIUS / XRAY_TEXTURE_RADIUS)
+      .setVisible(true);
 
-    const innerRadius = 16;
-    const outerRadius = 52;
+    const innerRadius = XRAY_INNER_RADIUS;
+    const outerRadius = XRAY_OUTER_RADIUS;
     const fadeSprite = (sprite: Phaser.GameObjects.Image) => {
       const distance = Phaser.Math.Distance.Between(px, py, sprite.x, sprite.y);
       const t = Phaser.Math.Clamp(
@@ -4901,7 +4913,7 @@ export class TacticalScene extends Phaser.Scene {
       // Quem está à frente na projeção isométrica (maior col + row) é o que
       // realmente esconde o jogador, então recebe a maior transparência.
       const inFront = sprite.x + sprite.y >= px + py - 4;
-      const minAlpha = inFront ? 0.22 : 0.5;
+      const minAlpha = inFront ? XRAY_MIN_ALPHA.front : XRAY_MIN_ALPHA.back;
       sprite.setAlpha(minAlpha + (1 - minAlpha) * smooth);
     };
 
