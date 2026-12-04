@@ -1,0 +1,3210 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-04T15:02:51.215Z",
+  "items": [
+    {
+      "id": "adaga",
+      "name": "Adaga",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "leve",
+        "ocultavel",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_adaga",
+      "description": "Arma leve de l?mina curta.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "lanca",
+      "name": "Lan?a",
+      "category": "weapon",
+      "slot": "two_hands",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "haste",
+        "alcance",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_lanca",
+      "description": "Arma de haste.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "machadinha",
+      "name": "Machadinha",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "leve",
+        "arremessavel",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_machadinha",
+      "description": "Arma de arremesso e combate pr?ximo.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "martelo",
+      "name": "Martelo",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "impacto",
+        "contundente",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_martelo",
+      "description": "Arma de impacto.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "chicote",
+      "name": "Chicote",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "alcance",
+        "chicote",
+        "ignora_coxa_armadura",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_chicote",
+      "description": "Alcance irregular; coxa de armadura n?o se aplica.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "garras",
+      "name": "Garras",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "desarmado",
+        "natural",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_garras",
+      "description": "Arma natural desarmada.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "espada-curta",
+      "name": "Espada Curta",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "leve",
+        "versatil",
+        "cortante",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_espada_curta",
+      "description": "L?mina vers?til.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "machado",
+      "name": "Machado",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "pesada",
+        "cortante",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_machado",
+      "description": "Arma pesada de dois gumes.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "espada-longa",
+      "name": "Espada Longa",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": 1,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "marcial",
+        "cortante",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_espada_longa",
+      "description": "Arma branca cl?ssica.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "alabarda",
+      "name": "Alabarda",
+      "category": "weapon",
+      "slot": "two_hands",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "haste",
+        "alcance",
+        "cortante",
+        "perfurante",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_alabarda",
+      "description": "Haste com l?mina e ponta.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "sabre",
+      "name": "Sabre",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": 1,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "cavalaria",
+        "cortante",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_sabre",
+      "description": "L?mina curva de cavalaria.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "adaga-aparagem",
+      "name": "Adaga de Aparagem",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "leve",
+        "mod_balanceada",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_adaga_aparagem",
+      "description": "Cont?m Mod Balanceada: +1 dado de Defesa.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "lanca-obsidiana-lirizatl",
+      "name": "Lan?a de Obsidiana Lirizatl",
+      "category": "weapon",
+      "slot": "two_hands",
+      "bonusDamage": 1,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "haste",
+        "mod_serrada",
+        "sangramento_margem_3",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_lanca_obsidiana",
+      "description": "Cont?m Mod Serrada: margem +3 causa sangramento.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "rapieira-corviana",
+      "name": "Rapieira Corviana",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": 0,
+      "diceBonus": 2,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "perfurante",
+        "mod_perfurante",
+        "ignora_rd",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_rapieira_corviana",
+      "description": "Cont?m Mod Perfurante: ignora RD do alvo.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "machado-guerra-hjal",
+      "name": "Machado de Guerra Hjal",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": 1,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "pesada",
+        "mod_perfurante",
+        "ignora_rd",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_machado_hjal",
+      "description": "Cont?m Mod Perfurante: ignora RD do alvo.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "estilingue",
+      "name": "Estilingue",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": -1,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "distancia",
+        "municao_pedra"
+      ],
+      "icon": "icon_estilingue",
+      "description": "Causa -1 de dano.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "zarabatana",
+      "name": "Zarabatana",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": -1,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "distancia",
+        "silenciosa"
+      ],
+      "icon": "icon_zarabatana",
+      "description": "Causa -1 de dano.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "arco-curto",
+      "name": "Arco Curto",
+      "category": "weapon",
+      "slot": "two_hands",
+      "bonusDamage": -1,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "distancia",
+        "arco"
+      ],
+      "icon": "icon_arco_curto",
+      "description": "Causa -1 de dano.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "besta-uma-mao",
+      "name": "Besta de uma M?o",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": -1,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "distancia",
+        "besta"
+      ],
+      "icon": "icon_besta_mao",
+      "description": "Causa -1 de dano.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "arco-longo",
+      "name": "Arco Longo",
+      "category": "weapon",
+      "slot": "two_hands",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "distancia",
+        "arco",
+        "guerra"
+      ],
+      "icon": "icon_arco_longo",
+      "description": "Arco de guerra.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "besta",
+      "name": "Besta",
+      "category": "weapon",
+      "slot": "two_hands",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "distancia",
+        "besta"
+      ],
+      "icon": "icon_besta",
+      "description": "Mecanismo de disparo.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "arco-cavalaria",
+      "name": "Arco de Cavalaria",
+      "category": "weapon",
+      "slot": "two_hands",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "distancia",
+        "arco",
+        "montaria_bonus"
+      ],
+      "icon": "icon_arco_cavalaria",
+      "description": "+1 dado ao atacar montado (requer montaria).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "zarabatana-lirizatl",
+      "name": "Zarabatana Lirizatl",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": -1,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "distancia",
+        "silenciosa",
+        "envenenado"
+      ],
+      "icon": "icon_zarabatana_lirizatl",
+      "description": "Causa -1 de dano mas todo tiro ? Envenenado.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "arco-elfico",
+      "name": "Arco ?lfico",
+      "category": "weapon",
+      "slot": "two_hands",
+      "bonusDamage": 0,
+      "diceBonus": 2,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "distancia",
+        "arco",
+        "mod_marcial",
+        "save_dc_bonus_1"
+      ],
+      "icon": "icon_arco_elfico",
+      "description": "Cont?m Mod Marcial: +1 SAVE DC para ataques desta arma.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pistola-pederneira",
+      "name": "Pistola Pederneira",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "distancia",
+        "polvora"
+      ],
+      "icon": "icon_pistola_pederneira",
+      "description": "Necessita de P?lvora.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "besta-colviana-uma-mao",
+      "name": "Besta Corviana de Uma M?o",
+      "category": "weapon",
+      "slot": "main_hand",
+      "bonusDamage": 0,
+      "diceBonus": 2,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "distancia",
+        "besta",
+        "mod_leve",
+        "reacao_bonus"
+      ],
+      "icon": "icon_besta_colviana",
+      "description": "Cont?m Mod Leve: +1 dado em rea??es.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mosquete",
+      "name": "Mosquete",
+      "category": "weapon",
+      "slot": "two_hands",
+      "bonusDamage": 1,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "distancia",
+        "polvora",
+        "mod_perfurante",
+        "ignora_rd"
+      ],
+      "icon": "icon_mosquete",
+      "description": "Necessita de P?lvora, Cont?m Mod Perfurante.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "bafo-dragao",
+      "name": "Bafo de Drag?o",
+      "category": "weapon",
+      "slot": "two_hands",
+      "bonusDamage": 2,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "distancia",
+        "polvora",
+        "flamejante",
+        "area"
+      ],
+      "icon": "icon_bafo_dragao",
+      "description": "Necessita de P?lvora, toda muni??o ? flamejante.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "besta-repeticao",
+      "name": "Besta de Repeti??o",
+      "category": "weapon",
+      "slot": "two_hands",
+      "bonusDamage": 0,
+      "diceBonus": 2,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "distancia",
+        "besta",
+        "ignora_primeira_desvantagem"
+      ],
+      "icon": "icon_besta_repeticao",
+      "description": "Ignora a primeira desvantagem de ataque repetido.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "balista-gigante",
+      "name": "Balista de Gigante",
+      "category": "weapon",
+      "slot": "two_hands",
+      "bonusDamage": 1,
+      "diceBonus": 1,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "distancia",
+        "mod_perfurante",
+        "ignora_rd",
+        "pesada",
+        "mirar_dano_bonus"
+      ],
+      "icon": "icon_balista_gigante",
+      "description": "Mod Perfurante; -1 deslocamento; Mirar aumenta dano em +1.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "municao-lacerante",
+      "name": "Muni??o Lacerante",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "municao",
+        "sangramento",
+        "save_dc"
+      ],
+      "icon": "icon_municao_lacerante",
+      "description": "Ao acertar for?a SAVE DC que causa sangramento em falha. 5zgs = 3 unidades.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "municao-envenenada",
+      "name": "Muni??o Envenenada",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "municao",
+        "veneno",
+        "save_dc"
+      ],
+      "icon": "icon_municao_envenenada",
+      "description": "Ao acertar for?a SAVE DC que causa envenenamento em falha. 5zgs = 3 unidades.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "municao-incendiaria",
+      "name": "Muni??o Incendi?ria",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "municao",
+        "fogo",
+        "queimadura",
+        "save_dc"
+      ],
+      "icon": "icon_municao_incendiaria",
+      "description": "Ao acertar for?a SAVE DC que deixa o alvo queimando em falha. 5zgs = 3 unidades.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "municao-prata",
+      "name": "Muni??o de Prata",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "municao",
+        "prata",
+        "criaturas_da_noite"
+      ],
+      "icon": "icon_municao_prata",
+      "description": "+1 de dano contra Criaturas da Noite. 5zgs = 3 unidades.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "municao-explosiva",
+      "name": "Muni??o Explosiva",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 2,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "municao",
+        "area",
+        "explosivo"
+      ],
+      "icon": "icon_municao_explosiva",
+      "description": "Causa dano em ?rea de 1 metro. 5zgs = 3 unidades.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "municao-arcanita",
+      "name": "Muni??o de Arcanita",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "municao",
+        "arcana",
+        "limiar",
+        "save_dc"
+      ],
+      "icon": "icon_municao_arcanita",
+      "description": "Ao acertar for?a SAVE DC e aumenta limiar do alvo igual ? margem de falha. 5zgs = 3 unidades.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "traje-escuro",
+      "name": "Traje de Escuro",
+      "category": "armor",
+      "slot": "body",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "furtividade",
+      "tags": [
+        "roupa",
+        "rd_max_0"
+      ],
+      "icon": "icon_traje_escuro",
+      "description": "+1d6 em testes de Furtividade. (RD M?x 0).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "gibao-aventureiro",
+      "name": "Gib?o de Aventureiro",
+      "category": "armor",
+      "slot": "body",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "atletismo|sobrevivencia",
+      "tags": [
+        "roupa",
+        "rd_max_0"
+      ],
+      "icon": "icon_gibao_aventureiro",
+      "description": "+1d6 em Atletismo ou Sobreviv?ncia (escolha na cria??o). (RD M?x 0).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "traje-nobre",
+      "name": "Traje de Nobre",
+      "category": "armor",
+      "slot": "body",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "etiqueta",
+      "tags": [
+        "roupa",
+        "social",
+        "rd_max_0"
+      ],
+      "icon": "icon_traje_nobre",
+      "description": "+1d6 em testes de Etiqueta. (RD M?x 0).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "couro-batido-reforcado",
+      "name": "Couro Batido Refor?ado",
+      "category": "armor",
+      "slot": "body",
+      "bonusDamage": 0,
+      "diceBonus": -1,
+      "diceBonusTarget": "furtividade",
+      "tags": [
+        "armadura_leve",
+        "rd_fisica_1"
+      ],
+      "icon": "icon_couro_batido",
+      "description": "RDF 1; -1d6 em Furtividade.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "cota-malha",
+      "name": "Cota de Malha",
+      "category": "armor",
+      "slot": "body",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "intimidacao",
+      "tags": [
+        "armadura_media",
+        "rd_fisica_1",
+        "penalidade_furtividade"
+      ],
+      "icon": "icon_cota_malha",
+      "description": "RDF 1 (vs Dano F?sico). +1d6 em Intimida??o, -1d6 em Furtividade.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "colete-couro-negro-colviano",
+      "name": "Colete de Couro Negro Corviano",
+      "category": "armor",
+      "slot": "body",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "furtividade",
+      "tags": [
+        "armadura_leve",
+        "rd_fisica_1"
+      ],
+      "icon": "icon_colete_colviano",
+      "description": "RDF 1. Adiciona +1d6 em testes de Furtividade.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "cota-malha-elfica",
+      "name": "Cota de Malha ?lfica",
+      "category": "armor",
+      "slot": "body",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "armadura_media",
+        "rd_1",
+        "mod_ajustada"
+      ],
+      "icon": "icon_cota_malha_elfica",
+      "description": "RD 1. Cont?m o Mod Ajustada.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "armadura-placas",
+      "name": "Armadura de Placas",
+      "category": "armor",
+      "slot": "body",
+      "bonusDamage": 0,
+      "diceBonus": -2,
+      "diceBonusTarget": "destreza|atletismo|furtividade",
+      "tags": [
+        "armadura_pesada",
+        "rd_fisica_2"
+      ],
+      "icon": "icon_armadura_placas",
+      "description": "RDF 2. -2d6 em Destreza, Atletismo, Furtividade.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "armadura-escamas-tratadas",
+      "name": "Armadura de Escamas Tratadas",
+      "category": "armor",
+      "slot": "body",
+      "bonusDamage": 0,
+      "diceBonus": -2,
+      "diceBonusTarget": "destreza|atletismo|furtividade",
+      "tags": [
+        "armadura_pesada",
+        "rd_fisica_2",
+        "resistencia_fogo"
+      ],
+      "icon": "icon_armadura_escamas",
+      "description": "RDF 2. Resist?ncia a Fogo (metade). -2d6 em Destreza, Atletismo, Furtividade.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "armadura-ferro-negro",
+      "name": "Armadura de Ferro Negro",
+      "category": "armor",
+      "slot": "body",
+      "bonusDamage": 0,
+      "diceBonus": -2,
+      "diceBonusTarget": "destreza|atletismo|furtividade",
+      "tags": [
+        "armadura_pesada",
+        "rd_fisica_2",
+        "ignora_1_dano"
+      ],
+      "icon": "icon_armadura_ferro_negro",
+      "description": "RDF 2. Ignora 1 ponto de dano de qualquer fonte. -2d6 em Destreza, Atletismo, Furtividade.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "manto-chumbo-runico",
+      "name": "Manto de Chumbo R?nico",
+      "category": "armor",
+      "slot": "body",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "manto",
+        "rd_magica_1",
+        "resfria_limiar"
+      ],
+      "icon": "icon_manto_chumbo_runico",
+      "description": "RDM 1. Resfria o Limiar equivalente ao dano negado pela RD.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "armadura-placas-cerimoniais-redianas",
+      "name": "Armadura de Placas Cerimoniais Redianas",
+      "category": "armor",
+      "slot": "body",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "armadura_pesada",
+        "rd_1",
+        "recupera_impeto"
+      ],
+      "icon": "icon_armadura_cerimonial_rediana",
+      "description": "RD 1. Quando usa todos os PA em um turno recupera 1 ?mpeto.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "capuz-viajante",
+      "name": "Capuz de Viajante",
+      "category": "tool",
+      "slot": "head",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "sobrevivencia",
+      "tags": [
+        "equipamento",
+        "clima"
+      ],
+      "icon": "icon_capuz_viajante",
+      "description": "+1d6 em Sobreviv?ncia contra clima severo.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "escudo-madeira",
+      "name": "Escudo de Madeira",
+      "category": "tool",
+      "slot": "off_hand",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "defesa",
+      "tags": [
+        "escudo",
+        "rd_1"
+      ],
+      "icon": "icon_escudo_madeira",
+      "description": "+1d6 em testes de Defesa.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "botas-escalada",
+      "name": "Botas de Escalada (com ganchos)",
+      "category": "tool",
+      "slot": "feet",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "atletismo",
+      "tags": [
+        "equipamento",
+        "escalada",
+        "sucesso_automatico_escalar"
+      ],
+      "icon": "icon_botas_escalada",
+      "description": "+1 Sucesso Autom?tico em Atletismo para escalar; ignora penalidade de terreno rochoso/escorregadio.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "escudo-aparagem",
+      "name": "Escudo de Aparagem",
+      "category": "tool",
+      "slot": "off_hand",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "defesa",
+      "tags": [
+        "escudo",
+        "rd_1_aparar"
+      ],
+      "icon": "icon_escudo_aparagem",
+      "description": "+1 RD ao usar a A??o de Aparar.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "cinto-bolsos-ocultos",
+      "name": "Cinto de Bolsos Ocultos",
+      "category": "tool",
+      "slot": "waist",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "ladroagem",
+      "tags": [
+        "equipamento",
+        "ocultacao"
+      ],
+      "icon": "icon_cinto_bolsos",
+      "description": "+1d6 em Ladroagem para ocultar objetos pequenos no corpo.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "chapeu-escoteiro",
+      "name": "Chap?u do Escoteiro",
+      "category": "tool",
+      "slot": "head",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "percepcao",
+      "tags": [
+        "equipamento",
+        "emboscada"
+      ],
+      "icon": "icon_chapeu_escoteiro",
+      "description": "+1d6 em Percep??o para notar emboscadas ou detalhes ocultos.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "manoplas-agarrar",
+      "name": "Manoplas de Agarrar",
+      "category": "tool",
+      "slot": "hands",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "briga|atletismo",
+      "tags": [
+        "equipamento",
+        "agarrar",
+        "escalada"
+      ],
+      "icon": "icon_manoplas_agarrar",
+      "description": "+1d6 em Luta Agarrada e Atletismo (escalar).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "varinha-simples",
+      "name": "Varinha Simples",
+      "category": "tool",
+      "slot": "main_hand",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "supressao",
+      "tags": [
+        "foco_magico",
+        "supressao_bonus_1"
+      ],
+      "icon": "icon_varinha_simples",
+      "description": "Ao usar supress?o, reduz seu Limiar em 1 ponto adicional. (M?x 1).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "escudo-espinhado",
+      "name": "Escudo Espinhado",
+      "category": "tool",
+      "slot": "off_hand",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "defesa",
+      "tags": [
+        "escudo",
+        "mod_espinhada"
+      ],
+      "icon": "icon_escudo_espinhado",
+      "description": "+1d6 em Defesa. Cont?m Mod Espinhada.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "paves",
+      "name": "Pav?s (Escudo de Torre)",
+      "category": "tool",
+      "slot": "off_hand",
+      "bonusDamage": 0,
+      "diceBonus": 2,
+      "diceBonusTarget": "defesa",
+      "tags": [
+        "escudo",
+        "rd_1_frontal",
+        "pesado",
+        "deslocamento_-1"
+      ],
+      "icon": "icon_paves",
+      "description": "+2d6 em Defesa e RD 1 contra ataques ? dist?ncia vindos da frente. -1 Deslocamento.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "cajado-carvalho-arcano",
+      "name": "Cajado de Carvalho Arcano",
+      "category": "tool",
+      "slot": "two_hands",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "magia",
+      "tags": [
+        "foco_magico",
+        "limiar_arcano_+2"
+      ],
+      "icon": "icon_cajado_carvalho",
+      "description": "Enquanto empunhado, seu Limiar Arcano m?ximo aumenta temporariamente em +2.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "manopla-guerra",
+      "name": "Manopla de Guerra",
+      "category": "weapon",
+      "slot": "hands",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "desarmado",
+        "corpo_a_corpo"
+      ],
+      "icon": "icon_manopla_guerra",
+      "description": "Aumenta em +1 o dano desarmado.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "manopla-pesada",
+      "name": "Manopla Pesada",
+      "category": "weapon",
+      "slot": "hands",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "desarmado",
+        "corpo_a_corpo",
+        "aceita_mod_armadura"
+      ],
+      "icon": "icon_manopla_pesada",
+      "description": "Aumenta em +1 o dano desarmado. Pode receber modificadores de armadura.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "elmo-guerra",
+      "name": "Elmo de Guerra",
+      "category": "armor",
+      "slot": "head",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "lideranca|intimidacao",
+      "tags": [
+        "armadura",
+        "aceita_mod_armadura"
+      ],
+      "icon": "icon_elmo_guerra",
+      "description": "Adiciona +1d6 em Lideran?a e Intimida??o. Pode receber modificadores de armadura.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "varinha-elfica",
+      "name": "Varinha ?lfica",
+      "category": "tool",
+      "slot": "main_hand",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "supressao",
+      "tags": [
+        "foco_magico",
+        "supressao_bonus_1"
+      ],
+      "icon": "icon_varinha_elfica",
+      "description": "Ao usar supress?o, reduz seu Limiar em 1 ponto adicional.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "escudo-canhao-gorvnon",
+      "name": "Escudo Canh?o Gorvnon",
+      "category": "tool",
+      "slot": "off_hand",
+      "bonusDamage": 0,
+      "diceBonus": 2,
+      "diceBonusTarget": "defesa",
+      "tags": [
+        "escudo",
+        "polvora",
+        "rd_1_frontal",
+        "cone",
+        "deslocamento_-1"
+      ],
+      "icon": "icon_escudo_canhao",
+      "description": "P?lvora; atira chumbo em cone. +2d6 Defesa e RD 1 contra disparos frontais. -1 Deslocamento.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "cajado-lua",
+      "name": "Cajado da Lua",
+      "category": "tool",
+      "slot": "two_hands",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "magia",
+      "tags": [
+        "foco_magico",
+        "limiar_+4",
+        "complexidade_-1"
+      ],
+      "icon": "icon_cajado_lua",
+      "description": "Enquanto empunhado aumenta seu Limiar em +4 e reduz a Complexidade de suas magias em -1.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "tiara-cristal",
+      "name": "Tiara de Cristal (Rara)",
+      "category": "tool",
+      "slot": "head",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "magia",
+      "tags": [
+        "acessorio_magico",
+        "pm_max_+1"
+      ],
+      "icon": "icon_tiara_cristal",
+      "description": "Concede +1 PM ao seu m?ximo total enquanto equipada.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "orbe-vidro-negro",
+      "name": "Orbe de Vidro Negro",
+      "category": "tool",
+      "slot": "off_hand",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "magia",
+      "tags": [
+        "foco_magico",
+        "runa_nivel_+1"
+      ],
+      "icon": "icon_orbe_vidro_negro",
+      "description": "Aumenta o N?vel de 1 Runa em +1 por 1 PA.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "amuleto-mente-focada",
+      "name": "Amuleto de Mente Focada",
+      "category": "tool",
+      "slot": "accessory",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "save_vontade",
+      "tags": [
+        "acessorio",
+        "vontade",
+        "anti_medo"
+      ],
+      "icon": "icon_amuleto_mente_focada",
+      "description": "+1d6 em Saves de Vontade contra medo, p?nico ou encantamento.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pingente-prata-runica",
+      "name": "Pingente de Prata R?nica",
+      "category": "tool",
+      "slot": "accessory",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "resistencia",
+      "tags": [
+        "acessorio",
+        "uso_por_cena"
+      ],
+      "icon": "icon_pingente_prata",
+      "description": "Uma vez por cena pode conceder 1 dado extra para resistir a um efeito.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "anel-prata-elemental",
+      "name": "Anel de Prata com Pedra Elemental",
+      "category": "tool",
+      "slot": "accessory",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "magia",
+      "tags": [
+        "acessorio",
+        "runa_elemental_+1"
+      ],
+      "icon": "icon_anel_elemental",
+      "description": "Concede +1 n?vel a uma Runa elemental (n?o acessa n?veis lend?rios).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pulseira-contas-osso",
+      "name": "Pulseira de Contas de Osso",
+      "category": "tool",
+      "slot": "accessory",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "magia",
+      "tags": [
+        "acessorio",
+        "canalizacao_ritual"
+      ],
+      "icon": "icon_pulseira_osso",
+      "description": "+1 dado para Magias de Canaliza??o Ritual.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "amuleto-protecao-simples",
+      "name": "Amuleto de Prote??o Simples",
+      "category": "tool",
+      "slot": "accessory",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "defesa",
+      "tags": [
+        "acessorio",
+        "rd_1_tipo"
+      ],
+      "icon": "icon_amuleto_protecao",
+      "description": "+1 RD a um tipo de dano.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "colar-pedras-coloridas",
+      "name": "Colar de Pedras Coloridas",
+      "category": "tool",
+      "slot": "accessory",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "persuasao|empatia_animal",
+      "tags": [
+        "acessorio",
+        "social"
+      ],
+      "icon": "icon_colar_pedras",
+      "description": "+1d6 para Persuas?o e Empatia Animal.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pingente-olho-gato",
+      "name": "Pingente de Olho de Gato",
+      "category": "tool",
+      "slot": "accessory",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "acessorio",
+        "queda"
+      ],
+      "icon": "icon_pingente_olho_gato",
+      "description": "Reduz dano de queda pela metade.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "corrente-supressora",
+      "name": "Corrente Supressora",
+      "category": "tool",
+      "slot": "accessory",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "acessorio",
+        "supressao",
+        "risco"
+      ],
+      "icon": "icon_corrente_supressora",
+      "description": "For?a supress?o constante caso falhe SAVE DC de Vontade+Fortitude DIF3.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "cinto-fivelas",
+      "name": "Cinto com Fivelas",
+      "category": "tool",
+      "slot": "waist",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "acessorio",
+        "arremesso"
+      ],
+      "icon": "icon_cinto_fivelas",
+      "description": "+1 dano para armas de arremesso.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "brincos-prata",
+      "name": "Brincos de Prata",
+      "category": "tool",
+      "slot": "accessory",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "pericia_escolhida",
+      "tags": [
+        "acessorio",
+        "pericia"
+      ],
+      "icon": "icon_brincos_prata",
+      "description": "+1 em uma Per?cia (escolhida).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "cordao-medalhao-lirizatl",
+      "name": "Cord?o com Medalh?o Lirizatl",
+      "category": "tool",
+      "slot": "accessory",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "carisma",
+      "tags": [
+        "acessorio",
+        "social"
+      ],
+      "icon": "icon_medalhao_lirizatl",
+      "description": "+1 em testes de Carisma.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "kit-sobrevivencia",
+      "name": "Kit de Sobreviv?ncia",
+      "category": "tool",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "sobrevivencia",
+      "tags": [
+        "kit",
+        "viagem"
+      ],
+      "icon": "icon_kit_sobrevivencia",
+      "description": "Mochila, cantil, corda, 2 tochas, isqueiro, ra??o para 3 dias.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "kit-ladrao",
+      "name": "Kit de Ladr?o",
+      "category": "tool",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "ladroagem",
+      "tags": [
+        "kit",
+        "ladino",
+        "ferramentas"
+      ],
+      "icon": "icon_kit_ladrao",
+      "description": "Kit de Sobreviv?ncia + gazuas, lima, corda de seda, ?leo. (+1d6 em Ladroagem).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "kit-curandeiro",
+      "name": "Kit de Curandeiro",
+      "category": "tool",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "medicina",
+      "tags": [
+        "kit",
+        "cura",
+        "ferramentas"
+      ],
+      "icon": "icon_kit_curandeiro",
+      "description": "Kit de Sobreviv?ncia + ataduras, talas, 2 Po??es de Cura B?sicas. (+1d6 em Medicina).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "kit-arcano",
+      "name": "Kit Arcano",
+      "category": "tool",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "arcanismo",
+      "tags": [
+        "kit",
+        "magia",
+        "ferramentas"
+      ],
+      "icon": "icon_kit_arcano",
+      "description": "Kit de Sobreviv?ncia + foco m?gico, pergaminhos em branco, tinta r?nica. (+1d6 em Arcanismo).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "kit-escalada",
+      "name": "Kit de Escalada",
+      "category": "tool",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "atletismo",
+      "tags": [
+        "kit",
+        "escalada"
+      ],
+      "icon": "icon_kit_escalada",
+      "description": "Ganchos, corda refor?ada, pitons. +1d6 em Atletismo para escalar.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "kit-disfarce",
+      "name": "Kit de Disfarce",
+      "category": "tool",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "disfarce|labia",
+      "tags": [
+        "kit",
+        "disfarce"
+      ],
+      "icon": "icon_kit_disfarce",
+      "description": "Maquiagem, perucas, roupas gen?ricas. +1d6 em Disfarce/L?bia.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "kit-veneno-basico",
+      "name": "Kit de Veneno (B?sico)",
+      "category": "tool",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "kit",
+        "veneno",
+        "consumivel_uso"
+      ],
+      "icon": "icon_kit_veneno",
+      "description": "3 doses de veneno fraco (DC 2 para notar, 2 de dano se falhar no Save).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "racao-viagem",
+      "name": "Ra??o de Viagem (1 semana)",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "viagem",
+        "comida"
+      ],
+      "icon": "icon_racao",
+      "description": "P?o duro, carne seca, queijo. Sustento b?sico.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "corda-canhamo",
+      "name": "Corda de C?nhamo (10m)",
+      "category": "tool",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "utilidade",
+        "corda"
+      ],
+      "icon": "icon_corda_canhamo",
+      "description": "Suporta at? 150kg.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "corda-seda",
+      "name": "Corda de Seda (10m)",
+      "category": "tool",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "utilidade",
+        "corda",
+        "silenciosa"
+      ],
+      "icon": "icon_corda_seda",
+      "description": "Suporta at? 100kg, silenciosa e leve.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "tocha",
+      "name": "Tocha",
+      "category": "tool",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "utilidade",
+        "luz",
+        "consumivel_uso"
+      ],
+      "icon": "icon_tocha",
+      "description": "Ilumina 6 espa?os por 1 hora.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "lanterna-oleo",
+      "name": "Lanterna e ?leo (1 hora)",
+      "category": "tool",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "utilidade",
+        "luz"
+      ],
+      "icon": "icon_lanterna",
+      "description": "Ilumina 12 espa?os em cone.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "algemas-ferro",
+      "name": "Algemas de Ferro",
+      "category": "tool",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "utilidade",
+        "restricao"
+      ],
+      "icon": "icon_algemas",
+      "description": "Imobiliza as m?os do alvo. Teste de Ladroagem DC 3 para escapar.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mapa-em-branco",
+      "name": "Mapa em Branco",
+      "category": "tool",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "utilidade",
+        "mapa"
+      ],
+      "icon": "icon_mapa",
+      "description": "Pode ser preenchido com informa??es geogr?ficas.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "tenda-campanha",
+      "name": "Tenda de Campanha (4 pessoas)",
+      "category": "tool",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "utilidade",
+        "acampamento"
+      ],
+      "icon": "icon_tenda",
+      "description": "Prote??o contra clima severo e descanso confort?vel.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pocao-cura-basica",
+      "name": "Po??o de Cura B?sica",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "pocao",
+        "cura",
+        "heal_pv_3"
+      ],
+      "icon": "icon_pocao_cura_basica",
+      "description": "Recupera 3 PV.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "pocao-cura-superior",
+      "name": "Po??o de Cura Superior",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "pocao",
+        "cura",
+        "heal_pv_5"
+      ],
+      "icon": "icon_pocao_cura_superior",
+      "description": "Recupera 5 PV.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "pocao-cura-maior",
+      "name": "Po??o de Cura Maior",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "pocao",
+        "cura",
+        "heal_pv_10"
+      ],
+      "icon": "icon_pocao_cura_maior",
+      "description": "Recupera 10 PV.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "elixir-mana",
+      "name": "Elixir de Mana",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "elixir",
+        "mana",
+        "temp_pm_2"
+      ],
+      "icon": "icon_elixir_mana",
+      "description": "+2 PM tempor?rios por 1 rodada.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "elixir-mana-superior",
+      "name": "Elixir de Mana Superior",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "elixir",
+        "mana",
+        "temp_pm_2",
+        "cena"
+      ],
+      "icon": "icon_elixir_mana_sup",
+      "description": "+2 PM tempor?rios por 1 cena.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "tonico-impeto",
+      "name": "T?nico de ?mpeto",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "tonico",
+        "impeto_2"
+      ],
+      "icon": "icon_tonico_impeto",
+      "description": "Recupera 2 pontos de ?mpeto imediatamente.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "pocao-dedo-gigante",
+      "name": "Po??o Dedo de Gigante",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 1,
+      "diceBonus": 1,
+      "diceBonusTarget": "forca|atletismo",
+      "tags": [
+        "pocao",
+        "buff",
+        "tamanho_+1"
+      ],
+      "icon": "icon_pocao_gigante",
+      "description": "Por 1 cena: +1d6 em For?a/Atletismo, +1 dano base corpo a corpo, -2 deslocamento.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "pocao-reducao",
+      "name": "Po??o de Redu??o",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 2,
+      "diceBonusTarget": "furtividade",
+      "tags": [
+        "pocao",
+        "buff",
+        "tamanho_-1",
+        "penalidade_forca"
+      ],
+      "icon": "icon_pocao_reducao",
+      "description": "Por 1 cena: +2d6 em Furtividade, -1d6 em For?a.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "elixir-invisibilidade",
+      "name": "Elixir de Invisibilidade",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 2,
+      "diceBonusTarget": "furtividade",
+      "tags": [
+        "elixir",
+        "invisibilidade",
+        "duracao_3_turnos"
+      ],
+      "icon": "icon_elixir_invisibilidade",
+      "description": "Invis?vel por 1 minuto/3 turnos ou at? atacar.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "pocao-velocidade",
+      "name": "Po??o de Velocidade",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "destreza",
+      "tags": [
+        "pocao",
+        "buff",
+        "deslocamento_+1"
+      ],
+      "icon": "icon_pocao_velocidade",
+      "description": "Por 1 cena: +1d6 em Destreza e +1 espa?o de deslocamento.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "tonico-resistencia",
+      "name": "T?nico de Resist?ncia",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "defesa",
+      "tags": [
+        "tonico",
+        "rd_fisica_1",
+        "cena"
+      ],
+      "icon": "icon_tonico_resistencia",
+      "description": "Por 1 cena: +1 RD contra dano f?sico.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "elixir-protecao-magica",
+      "name": "Elixir de Prote??o M?gica",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "save_vontade",
+      "tags": [
+        "elixir",
+        "anti_magia",
+        "cena"
+      ],
+      "icon": "icon_elixir_protecao_magica",
+      "description": "Por 1 cena: +1d6 em Saves de Vontade contra magia.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "pocao-forca-touro",
+      "name": "Po??o de For?a do Touro",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 2,
+      "diceBonus": 2,
+      "diceBonusTarget": "forca",
+      "tags": [
+        "pocao",
+        "buff",
+        "cena"
+      ],
+      "icon": "icon_pocao_touro",
+      "description": "Por 1 cena: +2d6 em For?a e +2 de dano base corpo a corpo.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "elixir-visao-noturna",
+      "name": "Elixir de Vis?o Noturna",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "percepcao",
+      "tags": [
+        "elixir",
+        "visao",
+        "duracao_1_hora"
+      ],
+      "icon": "icon_elixir_visao_noturna",
+      "description": "Por 1 hora: enxerga em escurid?o total como se fosse luz fraca.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "antidoto-universal",
+      "name": "Ant?doto Universal",
+      "category": "consumable",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "antidoto",
+        "remove_veneno"
+      ],
+      "icon": "icon_antidoto",
+      "description": "Neutraliza venenos naturais ou fracos e remove a condi??o Envenenado.",
+      "stackable": true,
+      "maxStack": 99
+    },
+    {
+      "id": "aliado-escudeiro",
+      "name": "Escudeiro / Carregador",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "aliado",
+        "ajudante",
+        "carga"
+      ],
+      "icon": "icon_aliado_escudeiro",
+      "description": "Carrega 50kg extra, prepara acampamentos. Sal?rio 2zgs/dia. (PV 4 | 2d6 | Dano +0).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "aliado-batedor",
+      "name": "Batedor Local",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "sobrevivencia|percepcao",
+      "tags": [
+        "aliado",
+        "batedor"
+      ],
+      "icon": "icon_aliado_batedor",
+      "description": "Conhece a regi?o e armadilhas naturais. Sal?rio 5zgs/dia. (PV 6 | 4d6 Sobreviv?ncia/Percep??o).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "aliado-mercenario-rook",
+      "name": "Mercen?rio Guarda-Costas (Rook)",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "aliado",
+        "mercenario",
+        "combate"
+      ],
+      "icon": "icon_aliado_rook",
+      "description": "Soldado de infantaria b?sico. Sal?rio 10zgs/dia. (PV 8 | 4d6 | Dano +1).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "aliado-arqueiro",
+      "name": "Arqueiro Mercen?rio",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 2,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "aliado",
+        "mercenario",
+        "distancia"
+      ],
+      "icon": "icon_aliado_arqueiro",
+      "description": "Especialista em combate ? dist?ncia. Sal?rio 12zgs/dia. (PV 8 | 5d6 Arco | Dano +2).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "aliado-duelista",
+      "name": "Duelista Especialista (Elite)",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 2,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "aliado",
+        "mercenario",
+        "elite"
+      ],
+      "icon": "icon_aliado_duelista",
+      "description": "Espadachim experiente. Sal?rio 25zgs/dia. (PV 12 | 6d6 | Dano +2).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "aliado-mago-batalha",
+      "name": "Mago de Batalha Contratado",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 2,
+      "diceBonus": 0,
+      "diceBonusTarget": "magia",
+      "tags": [
+        "aliado",
+        "mago",
+        "combate"
+      ],
+      "icon": "icon_aliado_mago",
+      "description": "Conjura magias de n?vel 1-2. Sal?rio 30zgs/dia. (PV 8 | 5d6 Magia | Dano +2).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "aliado-curandeiro",
+      "name": "Curandeiro / M?dico",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "medicina",
+      "tags": [
+        "aliado",
+        "cura",
+        "suporte"
+      ],
+      "icon": "icon_aliado_curandeiro",
+      "description": "Estabiliza feridos e cura fora de combate. Sal?rio 15zgs/dia. (PV 6 | 4d6 Medicina).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "aliado-nobre",
+      "name": "Aristocrata / Nobre",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "influencia|diplomacia",
+      "tags": [
+        "aliado",
+        "social"
+      ],
+      "icon": "icon_aliado_nobre",
+      "description": "Acesso a eventos sociais e informa??es da alta sociedade. Sal?rio 20zgs/dia. (PV 4 | 3d6).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "aliado-mercador",
+      "name": "Mercador / Comerciante",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "labia|negociacao",
+      "tags": [
+        "aliado",
+        "comercio"
+      ],
+      "icon": "icon_aliado_mercador",
+      "description": "Descontos em compras e mercado negro. Sal?rio 10zgs/dia. (PV 5 | 3d6).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "aliado-alquimista",
+      "name": "Cientista / Alquimista",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "arcanismo|investigacao",
+      "tags": [
+        "aliado",
+        "alquimia"
+      ],
+      "icon": "icon_aliado_alquimista",
+      "description": "Identifica subst?ncias e cria po??es simples. Sal?rio 18zgs/dia. (PV 5 | 4d6).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "aliado-bardo",
+      "name": "Bardo / Entretenedor",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "performance|labia",
+      "tags": [
+        "aliado",
+        "social",
+        "moral"
+      ],
+      "icon": "icon_aliado_bardo",
+      "description": "Coleta rumores e melhora o moral. Sal?rio 8zgs/dia. (PV 5 | 3d6).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "aliado-ladrao-informante",
+      "name": "Ladr?o / Informante",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "ladroagem|furtividade",
+      "tags": [
+        "aliado",
+        "informante"
+      ],
+      "icon": "icon_aliado_informante",
+      "description": "Informa??es ilegais, fechaduras e rotas de fuga. Sal?rio 12zgs/dia. (PV 6 | 4d6).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "aliado-clerigo",
+      "name": "Sacerdote / Cl?rigo",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "save_vontade",
+      "tags": [
+        "aliado",
+        "religiao",
+        "suporte"
+      ],
+      "icon": "icon_aliado_clerigo",
+      "description": "B?n??os e rituais; +1d6 em Saves de Vontade para o grupo. Sal?rio 15zgs/dia. (PV 6 | 3d6).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "aliado-engenheiro",
+      "name": "Engenheiro / Construtor",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "engenharia|oficios",
+      "tags": [
+        "aliado",
+        "construcao"
+      ],
+      "icon": "icon_aliado_engenheiro",
+      "description": "Avalia estruturas, cria armadilhas e repara equipamentos. Sal?rio 20zgs/dia. (PV 5 | 4d6).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "aliado-guia-caravana",
+      "name": "Guia de Caravana",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "sobrevivencia",
+      "tags": [
+        "aliado",
+        "viagem",
+        "suporte"
+      ],
+      "icon": "icon_aliado_guia",
+      "description": "Rotas seguras; +1d6 em Sobreviv?ncia para o grupo. Sal?rio 8zgs/dia. (PV 7 | 4d6).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-gato-corvo",
+      "name": "Gato ou Corvo de Estima??o",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "percepcao",
+      "tags": [
+        "companheiro",
+        "pet"
+      ],
+      "icon": "icon_pet_gato_corvo",
+      "description": "Concede +1d6 em Percep??o passiva (avisos de perigo). (PV 3).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-cao-caca",
+      "name": "C?o de Ca?a Pequeno",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 1,
+      "diceBonus": 1,
+      "diceBonusTarget": "rastreamento|sobrevivencia",
+      "tags": [
+        "companheiro",
+        "pet",
+        "combate"
+      ],
+      "icon": "icon_pet_cao_caca",
+      "description": "+1d6 em Rastreamento/Sobreviv?ncia. (PV 4 | 3d6 | Dano +1).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-mula-cavalo-carga",
+      "name": "Mula ou Cavalo de Carga",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "companheiro",
+        "montaria",
+        "carga"
+      ],
+      "icon": "icon_pet_mula",
+      "description": "Carrega at? 150kg. Deslocamento 8. (PV 6).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-cao-guerra",
+      "name": "C?o de Guerra (Mastim)",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 1,
+      "diceBonus": 1,
+      "diceBonusTarget": "intimidacao",
+      "tags": [
+        "companheiro",
+        "pet",
+        "combate"
+      ],
+      "icon": "icon_pet_mastim",
+      "description": "+1d6 em Intimida??o. Pode atacar. (PV 8 | 4d6 | Dano +1).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-cavalo-montaria",
+      "name": "Cavalo de Montaria (Comum)",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "companheiro",
+        "montaria"
+      ],
+      "icon": "icon_pet_cavalo",
+      "description": "Deslocamento 12 espa?os. (PV 10).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-cavalo-guerra",
+      "name": "Cavalo de Guerra (Treinado)",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "companheiro",
+        "montaria",
+        "guerra"
+      ],
+      "icon": "icon_pet_cavalo_guerra",
+      "description": "N?o entra em p?nico; pode Investir com o cavaleiro. (PV 12).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-libelula-gigante",
+      "name": "Lib?lula Gigante",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "furtividade",
+      "tags": [
+        "companheiro",
+        "montaria",
+        "voo"
+      ],
+      "icon": "icon_pet_libelula",
+      "description": "Deslocamento 16 (voo baixo). +2d6 em Furtividade em vegeta??o densa/p?ntanos. (PV 8 | 3d6 | Dano +1).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-salamandra-magma",
+      "name": "Salamandra de Magma",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "companheiro",
+        "montaria",
+        "fogo",
+        "imune_fogo"
+      ],
+      "icon": "icon_pet_salamandra",
+      "description": "Deslocamento 10. Imune a fogo; rastro causa 1 dano de fogo. (PV 8 | 4d6 | Dano +1 Fogo).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-lobo-estepes",
+      "name": "Lobo das Estepes",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "furtividade",
+      "tags": [
+        "companheiro",
+        "montaria",
+        "visao_escuro"
+      ],
+      "icon": "icon_pet_lobo",
+      "description": "Deslocamento 12. Vis?o no escuro 12m. +1d6 Furtividade ? noite. (PV 8 | 4d6 | Dano +1).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-besouro-rinoceronte",
+      "name": "Besouro-Rinoceronte Gigante",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 2,
+      "diceBonus": 1,
+      "diceBonusTarget": "forca|atletismo",
+      "tags": [
+        "companheiro",
+        "montaria",
+        "empurrar"
+      ],
+      "icon": "icon_pet_besouro",
+      "description": "Deslocamento 8. +1d6 em For?a/Atletismo para empurrar/arrietes. (PV 12 | 5d6 | Dano +2).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-serpente-constritora",
+      "name": "Serpente Constritora Gigante",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "furtividade",
+      "tags": [
+        "companheiro",
+        "montaria",
+        "escalada",
+        "agarrar"
+      ],
+      "icon": "icon_pet_serpente",
+      "description": "Deslocamento 10 (inclui escalada). +1d6 Furtividade em selvas. Agarrar como rea??o. (PV 10 | 5d6 | Dano +1).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-urso-pardo-guerra",
+      "name": "Urso Pardo de Guerra",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 2,
+      "diceBonus": 1,
+      "diceBonusTarget": "intimidacao",
+      "tags": [
+        "companheiro",
+        "montaria",
+        "derrubar"
+      ],
+      "icon": "icon_pet_urso",
+      "description": "Deslocamento 10. +1d6 Intimida??o. Derrubar com Vantagem. (PV 12 | 6d6 | Dano +2).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-lagarto-monitor",
+      "name": "Lagarto Monitor Gigante",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "companheiro",
+        "montaria",
+        "escalada"
+      ],
+      "icon": "icon_pet_lagarto",
+      "description": "Deslocamento 10 (inclui escalada). Move em paredes/tetos. (PV 10 | 4d6 | Dano +1).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-escorpiao-colossal",
+      "name": "Escorpi?o Colossal",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 2,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "companheiro",
+        "montaria",
+        "rd_1",
+        "veneno"
+      ],
+      "icon": "icon_pet_escorpiao",
+      "description": "Deslocamento 10. RD 1 natural. Cauda aplica Envenenado (Save DC 3). (PV 14 | 6d6 | Dano 2).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-javali-guerra",
+      "name": "Javali de Guerra das Estepes",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 2,
+      "diceBonus": 1,
+      "diceBonusTarget": "atletismo",
+      "tags": [
+        "companheiro",
+        "montaria",
+        "investida"
+      ],
+      "icon": "icon_pet_javali",
+      "description": "Deslocamento 10. +1d6 Atletismo para Investidas. Ignora terreno dif?cil. (PV 14 | 6d6 | Dano +2).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-tigre-camelo",
+      "name": "Tigre de Montaria / Camelo",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 2,
+      "diceBonus": 0,
+      "diceBonusTarget": "furtividade",
+      "tags": [
+        "companheiro",
+        "montaria"
+      ],
+      "icon": "icon_pet_tigre_camelo",
+      "description": "Deslocamento 12. Camelo: resist?ncia ?rida. Tigre: +1d6 Furtividade na selva. (PV 10 | 5d6 | Dano +2).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-mamute-carga",
+      "name": "Mamute de Carga",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "companheiro",
+        "montaria",
+        "carga"
+      ],
+      "icon": "icon_pet_mamute",
+      "description": "Carrega at? 500kg ou puxa carro?a. Deslocamento 10. (PV 16).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-toupeira-gigante",
+      "name": "Toupeira Gigante (Treinada)",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "companheiro",
+        "montaria",
+        "escavar"
+      ],
+      "icon": "icon_pet_toupeira",
+      "description": "Cava t?neis (1 espa?o/turno). Deslocamento 8 (terra). (PV 14).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-grifo-wyvern",
+      "name": "Grifo ou Wyvern Dom?stico",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 3,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "companheiro",
+        "montaria",
+        "voo",
+        "exotico"
+      ],
+      "icon": "icon_pet_grifo",
+      "description": "Deslocamento 12 terrestre / 18 voo. Requer Adestramento ex?tico. (PV 18 | 7d6 | Dano +3).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pet-alhajar",
+      "name": "Alhajar (O?sis Ambulante)",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 3,
+      "diceBonus": 1,
+      "diceBonusTarget": "sobrevivencia",
+      "tags": [
+        "companheiro",
+        "montaria",
+        "suporte",
+        "lendario"
+      ],
+      "icon": "icon_pet_alhajar",
+      "description": "Deslocamento 8. Fornece ?gua/frutas para 10 pessoas/dia. +1d6 Sobreviv?ncia ao grupo. (PV 20 | 8d6 | Dano +3 | RD 2).",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mod-arma-perfurante",
+      "name": "Mod Arma: Perfurante",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "modificador",
+        "arma",
+        "ignora_rd"
+      ],
+      "icon": "icon_mod_perfurante",
+      "description": "Ignora RD de um alvo. Custo 20zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mod-arma-balanceada",
+      "name": "Mod Arma: Balanceada",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "defesa",
+      "tags": [
+        "modificador",
+        "arma",
+        "defesa"
+      ],
+      "icon": "icon_mod_balanceada",
+      "description": "+1 dado de Defesa. Custo 20zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mod-arma-marcial",
+      "name": "Mod Arma: Marcial",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "modificador",
+        "arma",
+        "save_dc_+1"
+      ],
+      "icon": "icon_mod_marcial",
+      "description": "+1 SAVE DC para ataques dessa arma. Custo 20zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mod-arma-serrada",
+      "name": "Mod Arma: Serrada",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "modificador",
+        "arma",
+        "sangramento_margem_3"
+      ],
+      "icon": "icon_mod_serrada",
+      "description": "Acertar ataque com margem +3 causa sangramento se alvo falhar SAVE DC. Custo 20zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mod-arma-leve",
+      "name": "Mod Arma: Leve",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "reacao",
+      "tags": [
+        "modificador",
+        "arma",
+        "reacao"
+      ],
+      "icon": "icon_mod_leve",
+      "description": "+1 dado para rea??es com essa arma. Custo 20zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mod-armadura-ajustada",
+      "name": "Mod Armadura: Ajustada",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "destreza|atletismo",
+      "tags": [
+        "modificador",
+        "armadura",
+        "reduz_penalidade"
+      ],
+      "icon": "icon_mod_ajustada",
+      "description": "Reduz em -1 dado a desvantagem a Destreza e Atletismo da armadura. Custo 18zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mod-armadura-revestimento",
+      "name": "Mod Armadura: Revestimento",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "defesa",
+      "tags": [
+        "modificador",
+        "armadura",
+        "rd_elemental_1"
+      ],
+      "icon": "icon_mod_revestimento",
+      "description": "+1 RD contra um tipo de dano n?o-f?sico. Custo 18zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mod-armadura-espinhada",
+      "name": "Mod Armadura: Espinhada",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "defesa",
+      "tags": [
+        "modificador",
+        "armadura",
+        "espinhos",
+        "agarrar"
+      ],
+      "icon": "icon_mod_espinhada",
+      "description": "Causa dano equivalente a RD durante agarrar e investidas diretas. Custo 18zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mod-armadura-pesada",
+      "name": "Mod Armadura: Pesada",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": -1,
+      "diceBonusTarget": "destreza|atletismo",
+      "tags": [
+        "modificador",
+        "armadura",
+        "rd_fisica_+1"
+      ],
+      "icon": "icon_mod_pesada",
+      "description": "+1 RD F?sico mas -1 em testes de DES e Atletismo. Custo 18zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mod-armadura-bolsos-extras",
+      "name": "Mod Armadura: Bolsos Extras",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "none",
+      "tags": [
+        "modificador",
+        "armadura",
+        "utilidade"
+      ],
+      "icon": "icon_mod_bolsos",
+      "description": "Bolsos extras para itens pequenos us?veis com a??o menor. Custo 18zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mod-equip-confiavel",
+      "name": "Mod Equipamento: Confi?vel",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "pericia",
+      "tags": [
+        "modificador",
+        "equipamento",
+        "reroll_1"
+      ],
+      "icon": "icon_mod_confiavel",
+      "description": "Permite re-rolar 1 dado falho da per?cia. Custo 15zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mod-equip-lubrificado",
+      "name": "Mod Equipamento: Lubrificado",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "pericia",
+      "tags": [
+        "modificador",
+        "equipamento",
+        "primeira_rolagem"
+      ],
+      "icon": "icon_mod_lubrificado",
+      "description": "A primeira rolagem de uma cena com esse item recebe +1 dado. Custo 15zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mod-equip-engenhado",
+      "name": "Mod Equipamento: Engenhado",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "oficios",
+      "tags": [
+        "modificador",
+        "equipamento",
+        "sucesso_automatico"
+      ],
+      "icon": "icon_mod_engenhado",
+      "description": "Se usado em teste de of?cios recebe 1 sucesso autom?tico. Custo 15zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mod-equip-especializado",
+      "name": "Mod Equipamento: Especializado",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "pericia_especializada",
+      "tags": [
+        "modificador",
+        "equipamento",
+        "especializacao"
+      ],
+      "icon": "icon_mod_especializado",
+      "description": "Se voc? ? especializado recebe +1 dado na rolagem. Custo 15zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "mod-equip-amigavel",
+      "name": "Mod Equipamento: Amig?vel",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "ajuda",
+      "tags": [
+        "modificador",
+        "equipamento",
+        "suporte"
+      ],
+      "icon": "icon_mod_amigavel",
+      "description": "Quando usa esse item para ajudar um aliado recebe +1 dado. Custo 15zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-afiamento",
+      "name": "Encantamento: Afiamento",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "encantamento",
+        "arma",
+        "sucesso_automatico_1"
+      ],
+      "icon": "icon_enc_afiamento",
+      "description": "Concede 1 Sucesso Autom?tico ao atacar com esse item. Arma/armadura 125zgs.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-leveza",
+      "name": "Encantamento: Leveza",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": -2,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "encantamento",
+        "arma",
+        "acao_menor"
+      ],
+      "icon": "icon_enc_leveza",
+      "description": "Permite realizar um ataque com -2 dados usando uma a??o menor.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-impactante",
+      "name": "Encantamento: Impactante",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "encantamento",
+        "arma",
+        "prejudicado_margem_4"
+      ],
+      "icon": "icon_enc_impactante",
+      "description": "Ao acertar por margem +4, deixa o alvo Prejudicado.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-durabilidade-aumentada",
+      "name": "Encantamento: Durabilidade Aumentada",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "defesa",
+      "tags": [
+        "encantamento",
+        "runa_resistencia"
+      ],
+      "icon": "icon_enc_durabilidade",
+      "description": "O item recebe a Runa de Resist?ncia equivalente ? qualidade do item.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-claridade-visao",
+      "name": "Encantamento: Claridade de Vis?o",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "mirar",
+      "tags": [
+        "encantamento",
+        "mirar"
+      ],
+      "icon": "icon_enc_claridade",
+      "description": "A A??o de Mirar concede +1 dado extra.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-resistencia-elementos",
+      "name": "Encantamento: Resist?ncia a Elementos",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "defesa",
+      "tags": [
+        "encantamento",
+        "resistencia_elemental"
+      ],
+      "icon": "icon_enc_res_elementos",
+      "description": "Reduz o dano de 2 elementos pela metade.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-equilibrio-perfeito",
+      "name": "Encantamento: Equil?brio Perfeito",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "defesa",
+      "tags": [
+        "encantamento",
+        "desvio"
+      ],
+      "icon": "icon_enc_equilibrio",
+      "description": "-1 dado adicional para o inimigo ao usar a A??o de Desvio.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-eco-sutil",
+      "name": "Encantamento: Eco Sutil",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "percepcao",
+      "tags": [
+        "encantamento",
+        "percepcao_+2"
+      ],
+      "icon": "icon_enc_eco_sutil",
+      "description": "Aumenta sua percep??o em +2.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-espinhado",
+      "name": "Encantamento: Espinhado",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "defesa",
+      "tags": [
+        "encantamento",
+        "reflete_rd"
+      ],
+      "icon": "icon_enc_espinhado",
+      "description": "Ao negar completamente um dano por meio de RD, causa o dano negado de volta ao atacante.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-gravura-arcana",
+      "name": "Encantamento: Gravura Arcana",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "magia",
+      "tags": [
+        "encantamento",
+        "limiar_+2_qualidade"
+      ],
+      "icon": "icon_enc_gravura_arcana",
+      "description": "Aumenta seu Limiar em 2 + Qualidade do Item.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-lamina-do-veu",
+      "name": "Encantamento: L?mina do V?u",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 1,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "encantamento",
+        "arma",
+        "dano_por_condicao"
+      ],
+      "icon": "icon_enc_lamina_veu",
+      "description": "Causa +1 de dano por condi??o sob um alvo.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-veneno-corrosivo",
+      "name": "Encantamento: Veneno Corrosivo",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "encantamento",
+        "arma",
+        "reduz_defesa_-2"
+      ],
+      "icon": "icon_enc_veneno_corrosivo",
+      "description": "Cada ataque que acerta o inimigo diminui seu dado de defesa em -2.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-leveza-sobrenatural",
+      "name": "Encantamento: Leveza Sobrenatural",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "destreza",
+      "tags": [
+        "encantamento",
+        "armadura",
+        "reduz_penalidade"
+      ],
+      "icon": "icon_enc_leveza_sobrenatural",
+      "description": "Diminui a desvantagem a Destreza de armadura em -1.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-elemento-natural",
+      "name": "Encantamento: Elemento Natural",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "encantamento",
+        "arma",
+        "runa_elemental"
+      ],
+      "icon": "icon_enc_elemento_natural",
+      "description": "Sua arma ganha uma runa elemental equivalente ? Qualidade.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-gargalhada",
+      "name": "Encantamento: Gargalhada",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "encantamento",
+        "controle",
+        "margem_4"
+      ],
+      "icon": "icon_enc_gargalhada",
+      "description": "Acertar margem +4 faz inimigo cair na risada por 1 turno ao falhar SAVE DC Carisma+Vontade.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-runa-mortal",
+      "name": "Encantamento: Runa Mortal",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "encantamento",
+        "magia",
+        "margem_5"
+      ],
+      "icon": "icon_enc_runa_mortal",
+      "description": "Ao passar em teste de ataque por 5+ pode ativar uma magia ?nica sua sem usar PA.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-medo",
+      "name": "Encantamento: Medo",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "encantamento",
+        "controle",
+        "medo_margem_4"
+      ],
+      "icon": "icon_enc_medo",
+      "description": "Acertar por margem +4 causa Medo no inimigo ao falhar no SAVE DC.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-absorcao-vitalidade",
+      "name": "Encantamento: Absor??o de Vitalidade",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "encantamento",
+        "cura",
+        "margem_2"
+      ],
+      "icon": "icon_enc_absorcao",
+      "description": "Cada vez que acerta ataque de margem +2 recupera 1 de vida.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-roubo-mana",
+      "name": "Encantamento: Roubo de Mana",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "ataque",
+      "tags": [
+        "encantamento",
+        "mana",
+        "limiar"
+      ],
+      "icon": "icon_enc_roubo_mana",
+      "description": "Cada ataque ao inimigo resfria 1 de seu Limiar e aumenta +1 para a carga arcana no inimigo.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-aura-sombra",
+      "name": "Encantamento: Aura de Sombra",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "furtividade",
+      "tags": [
+        "encantamento",
+        "ocultar_nivel_5"
+      ],
+      "icon": "icon_enc_aura_sombra",
+      "description": "Se n?o est? sendo visto, ativa runa de Ocultar N?vel 5. Usos di?rios equivalentes ? qualidade.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-luz-purificadora",
+      "name": "Encantamento: Luz Purificadora",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 0,
+      "diceBonusTarget": "resistencia",
+      "tags": [
+        "encantamento",
+        "vontade"
+      ],
+      "icon": "icon_enc_luz",
+      "description": "Adiciona sua Vontade para um teste de resist?ncia.",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "enc-eco-outrora",
+      "name": "Encantamento: Eco de Outrora",
+      "category": "misc",
+      "slot": "none",
+      "bonusDamage": 0,
+      "diceBonus": 1,
+      "diceBonusTarget": "pericia_contextual",
+      "tags": [
+        "encantamento",
+        "memoria",
+        "bonus_contextual"
+      ],
+      "icon": "icon_enc_eco_outrora",
+      "description": "O equipamento lembra combates/situa??es passadas, recebendo +1 b?nus contextual.",
+      "stackable": false,
+      "maxStack": 1
+    }
+  ]
+}

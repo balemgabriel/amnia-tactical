@@ -252,16 +252,38 @@ async function main() {
     incoming = await loadSource(source);
     if (incoming.length === 0) console.warn('Aviso: nenhuma entrada interpretada da fonte.');
   } else {
-    console.log('Sem --source. Regravando/validando CSV existente.');
+    console.log('Sem --source. Validando CSV existente e gerando JSON.');
     console.log('Ex.: npx tsx scripts/sync-wiki-items.ts --source ./export/wiki-items.txt');
   }
   const { merged, created, updated, preservedManual } = mergeRows(existing, incoming.map(toRow));
   merged.sort((a, b) => (a.category.localeCompare(b.category) || a.name.localeCompare(b.name, 'pt-BR')));
-  if (!dryRun) { fs.mkdirSync(path.dirname(outPath), { recursive: true }); fs.writeFileSync(outPath, toCsv(merged), 'utf8'); }
+  const jsonPath = outPath.replace(/\.csv$/i, '.catalog.json');
+  const shouldWriteCsv = !dryRun && (incoming.length > 0 || !fs.existsSync(outPath));
+  if (!dryRun) {
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    if (shouldWriteCsv) fs.writeFileSync(outPath, toCsv(merged), 'utf8');
+    const sourceRows = shouldWriteCsv ? merged : existing;
+    const jsonItems = sourceRows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      category: r.category,
+      slot: r.slot,
+      bonusDamage: Number(r.bonusDamage || 0),
+      diceBonus: Number(r.diceBonus || 0),
+      diceBonusTarget: r.diceBonusTarget || 'none',
+      tags: (r.tags || '').split('|').map((t) => t.trim()).filter(Boolean),
+      icon: r.icon,
+      description: r.description,
+      stackable: r.stackable === 'true',
+      maxStack: Number(r.maxStack || 1),
+    }));
+    fs.writeFileSync(jsonPath, JSON.stringify({ version: 1, generatedAt: new Date().toISOString(), items: jsonItems }, null, 2) + '\n', 'utf8');
+  }
   console.log(`Itens no CSV: ${merged.length}`);
   console.log(`Novos: ${created.length}`);
   console.log(`Atualizados: ${updated.length}`);
   console.log(`Campos manuais preservados: ${[...new Set(preservedManual)].length}`);
+  if (!dryRun) console.log(`JSON: ${jsonPath}`);
   if (dryRun) console.log('(dry-run)');
 }
 

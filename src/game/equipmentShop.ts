@@ -16,6 +16,7 @@ import type {
   ShopState,
 } from '@/types/shop';
 import { MAX_COMPANIONS, QUALITY_LEVEL } from '@/types/shop';
+import type { CatalogItem } from '@/systems/items/ItemCatalogLoader';
 
 const STORAGE_KEYS = {
   zigs: 'amnia:shop:zigs',
@@ -73,19 +74,53 @@ function addEffect(target: ShopBonuses, effect: ShopEffect | undefined) {
   }
 }
 
+export function applyCatalogItemBonus(target: ShopBonuses, catalogItem: CatalogItem) {
+  if (catalogItem.bonusDamage !== 0) target.damageBonus += catalogItem.bonusDamage;
+
+  // Mapeia diceBonusTarget para os campos reais do sistema.
+  const targets = catalogItem.diceBonusTarget
+    .split(/[|,]/)
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean);
+  const dice = catalogItem.diceBonus;
+  if (dice === 0 || targets.length === 0 || targets.includes('none')) return;
+
+  for (const t of targets) {
+    if (t === 'ataque' || t === 'ataque_fisico' || t === 'attack') {
+      target.attackDice += dice;
+    } else if (t === 'defesa' || t === 'defense') {
+      target.defenseDice += dice;
+    } else if (t === 'save_vontade' || t === 'vontade') {
+      target.willSaveDice += dice;
+    } else {
+      // Perícias/atributos contextuais (furtividade, ladroagem, atletismo, etc.)
+      target.skillDice[t] = (target.skillDice[t] ?? 0) + dice;
+    }
+  }
+}
+
 /** Bônus somados apenas dos itens equipados e dos aliados contratados. */
-export function getShopBonuses(state: ShopState): ShopBonuses {
+export function getShopBonuses(
+  state: ShopState,
+  catalogById?: ReadonlyMap<string, CatalogItem>,
+): ShopBonuses {
   const bonuses = emptyBonuses();
   for (const itemId of state.equipped) {
     const purchase = state.purchases[itemId];
     const item = getShopItem(itemId);
     if (!purchase || !item || purchase.quantity < 1) continue;
     addEffect(bonuses, scaleEffectForQuality(item.effect, purchase.quality));
+
+    // Ponte opcional com data/items.csv: só aplica quando há vínculo explícito
+    // (catalogItemId) para evitar dupla contagem com itens da loja legada.
+    if (item.catalogItemId) {
+      const catalogItem = catalogById?.get(item.catalogItemId);
+      if (catalogItem) applyCatalogItemBonus(bonuses, catalogItem);
+    }
   }
   for (const companionId of state.companions) {
-    const item = getShopItem(`ally-${companionId}`);
-    if (!item) continue;
-    // Bênçãos de grupo listadas na wiki como bônus para o próprio grupo.
+    getShopItem(`ally-${companionId}`);
+    // Bônus de grupo listadas na wiki como bônus para o próprio grupo.
     if (companionId === 'clérigo') bonuses.willSaveDice += 1;
     if (companionId === 'guia-caravana') {
       bonuses.skillDice.sobrevivencia = (bonuses.skillDice.sobrevivencia ?? 0) + 1;
@@ -95,10 +130,7 @@ export function getShopBonuses(state: ShopState): ShopBonuses {
     }
   }
   return bonuses;
-}
-
-/** Preço pago na compra, já com o acréscimo de qualidade. */
-export function getPurchasePrice(item: ShopItem, quality: ShopQuality): number {
+}export function getPurchasePrice(item: ShopItem, quality: ShopQuality): number {
   const base = item.priceZigs;
   if (item.category === 'ally' || item.category === 'pet' || item.stackable) return base;
   return base + QUALITY_LEVEL[quality] * 25;
@@ -219,8 +251,11 @@ export function getConsumables(state: ShopState): { itemId: string; quantity: nu
 }
 
 /** Loadout puro entregue à cena; nenhum objeto do estado é compartilhado. */
-export function getShopLoadout(state: ShopState): ShopLoadout {
-  const bonuses = getShopBonuses(state);
+export function getShopLoadout(
+  state: ShopState,
+  catalogById?: ReadonlyMap<string, CatalogItem>,
+): ShopLoadout {
+  const bonuses = getShopBonuses(state, catalogById);
   return {
     zigs: state.zigs,
     purchases: Object.values(state.purchases).map((purchase) => ({ ...purchase })),

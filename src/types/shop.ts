@@ -61,6 +61,8 @@ export interface ShopItem {
   companion?: CompanionDefinition;
   /** `false` marca conteúdo planejado (pets/montarias), ainda não comprável. */
   available?: boolean;
+  /** ID correspondente em data/items.csv (catálogo da wiki). */
+  catalogItemId?: string;
 }
 
 /** Estatísticas do NPC ajudante, extraídas da wiki (Aliados & Companheiros). */
