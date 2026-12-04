@@ -1,5 +1,9 @@
 import type { EnemyTier } from '@/types/combat';
-import type { MapFeatureKind, WallMaterial } from '@/types/game';
+import type {
+  MapFeatureKind,
+  StructureItemStack,
+  WallMaterial,
+} from '@/types/game';
 
 /** Terreno de uma célula. Obstáculos e estruturas ficam em listas próprias. */
 export type CellType =
@@ -25,7 +29,7 @@ export interface MapObstacle {
   climbable: boolean;
 }
 
-/** Parede, porta ou janela destrutível do mapa. */
+/** Parede, porta, janela ou estrutura interativa destrutível do mapa. */
 export interface MapStructure {
   id: string;
   col: number;
@@ -34,6 +38,14 @@ export interface MapStructure {
   material: WallMaterial;
   /** Portas/janelas podem começar abertas; paredes ignoram este campo. */
   open?: boolean;
+  /** Altura efetiva em unidades do grid (janela = 2, balcão/baú = 1). */
+  height?: number;
+  /** Ativa a mecânica de resiliência (dano final ÷2, mínimo 1). */
+  resilience?: number;
+  /** Slots de contêiner (baú/barril). */
+  capacity?: number;
+  /** Itens guardados no contêiner. */
+  items?: StructureItemStack[];
 }
 
 /**

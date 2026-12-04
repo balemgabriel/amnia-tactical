@@ -141,6 +141,11 @@ export interface BoardContextTarget {
   featureHp?: number;
   featureMaxHp?: number;
   featureRd?: number;
+  /** Contêiner: slots ocupados/total e itens guardados. */
+  featureCapacity?: number;
+  featureItems?: StructureItemStack[];
+  /** Caixote atualmente agarrado pelo jogador. */
+  carriedStructureId?: string | null;
 }
 
 /** Atributo-chave de conjuração segundo o Codex (INT, CAR ou VON). */
@@ -457,6 +462,14 @@ export interface GameCommands {
   climbWindow: (tile: GridPos) => void;
   /** Ataque básico contra uma parede/porta/janela destrutível (1 PA). */
   attackMapFeature: (featureId: string) => void;
+  /** Agarra um caixote adjacente sem causar dano (mesmo fluxo do agarrão). */
+  grabStructure: (featureId: string) => void;
+  /** Move o caixote agarrado para um tile livre. */
+  repositionStructure: (tile: GridPos) => void;
+  /** Arremessa o caixote agarrado; ele e o alvo sofrem dano de impacto. */
+  throwStructure: (tile: GridPos) => void;
+  /** Esvazia um baú/barril, deixando os itens no chão do tile. */
+  emptyStructure: (featureId: string) => void;
   /** Área de stealth: escolhe o nível de ruído (0-3) e propaga a percepção. */
   setStealthNoise: (level: number) => void;
   /** Área de stealth: rola Furtividade + DES contra cada sentinela em alcance. */
@@ -542,8 +555,10 @@ export interface GameUIState {
   /** Aliados NPCs contratados (0-2), com PV e papel atualizados. */
   companions?: CompanionSummary[];
   enemies: EnemyStats[];
-  /** Paredes/portas/janelas destrutíveis (presentes apenas no treino). */
+  /** Paredes/portas/janelas/estruturas destrutíveis (treino e mapas customizados). */
   mapFeatures: MapFeature[];
+  /** Caixote atualmente agarrado pelo jogador, se houver. */
+  carriedStructureId?: string | null;
   /** Ordem agrupada de iniciativa e grupo ativo. */
   initiative: InitiativeEntry[];
   activeInitiativeId: string | null;

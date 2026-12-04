@@ -29,6 +29,12 @@ export const TEXTURE_KEYS = {
   DOOR_OPEN: 'iso-map-door-open',
   WINDOW_CLOSED: 'iso-map-window-closed',
   WINDOW_OPEN: 'iso-map-window-open',
+  COUNTER: 'iso-map-counter',
+  CHEST_WOOD: 'iso-map-chest-wood',
+  CHEST_IRON: 'iso-map-chest-iron',
+  BARREL: 'iso-map-barrel',
+  CRATE: 'iso-map-crate',
+  STAIRCASE: 'iso-map-staircase',
   XRAY_REVEAL: 'iso-xray-reveal',
   HERO: 'unit-hero',
   ALLY: 'unit-ally',
@@ -76,6 +82,24 @@ export function ensurePlaytestTextures(scene: Phaser.Scene) {
   }
   if (!scene.textures.exists(TEXTURE_KEYS.WINDOW_OPEN)) {
     createIsoWallTexture(scene, TEXTURE_KEYS.WINDOW_OPEN, 'window', true);
+  }
+  if (!scene.textures.exists(TEXTURE_KEYS.COUNTER)) {
+    createIsoStructureTexture(scene, TEXTURE_KEYS.COUNTER, 'counter', 'madeira');
+  }
+  if (!scene.textures.exists(TEXTURE_KEYS.CHEST_WOOD)) {
+    createIsoStructureTexture(scene, TEXTURE_KEYS.CHEST_WOOD, 'chest', 'madeira');
+  }
+  if (!scene.textures.exists(TEXTURE_KEYS.CHEST_IRON)) {
+    createIsoStructureTexture(scene, TEXTURE_KEYS.CHEST_IRON, 'chest', 'ferro');
+  }
+  if (!scene.textures.exists(TEXTURE_KEYS.BARREL)) {
+    createIsoStructureTexture(scene, TEXTURE_KEYS.BARREL, 'barrel', 'madeira');
+  }
+  if (!scene.textures.exists(TEXTURE_KEYS.CRATE)) {
+    createIsoStructureTexture(scene, TEXTURE_KEYS.CRATE, 'crate', 'madeira');
+  }
+  if (!scene.textures.exists(TEXTURE_KEYS.STAIRCASE)) {
+    createIsoStructureTexture(scene, TEXTURE_KEYS.STAIRCASE, 'staircase', 'pedra');
   }
   if (!scene.textures.exists(TEXTURE_KEYS.XRAY_REVEAL)) {
     createXrayRevealTexture(scene, TEXTURE_KEYS.XRAY_REVEAL);
@@ -379,6 +403,178 @@ function createIsoWallTexture(
     ctx.moveTo(7, windowTop(7) + 10);
     ctx.lineTo(27, windowTop(27) + 10);
     ctx.stroke();
+  }
+
+  scene.textures.addCanvas(key, canvas);
+}
+
+/**
+ * Estruturas interativas (balcão, baú, barril, caixote e escadaria).
+ * Usa o mesmo assentamento isométrico das paredes; a tint da cena reforça o
+ * material. O topo das estruturas baixas fica na metade da altura da janela.
+ */
+function createIsoStructureTexture(
+  scene: Phaser.Scene,
+  key: string,
+  kind: 'counter' | 'chest' | 'barrel' | 'crate' | 'staircase',
+  material: 'madeira' | 'ferro' | 'pedra',
+) {
+  const [canvas, ctx] = createCanvas(
+    STRUCTURE_TEXTURE_SIZE.width,
+    STRUCTURE_TEXTURE_SIZE.height,
+  );
+
+  const base = STRUCTURE_BASE;
+  const isHalfHeight = kind === 'counter' || kind === 'chest';
+  const rise = isHalfHeight ? STRUCTURE_HEIGHT_PX / 2 : STRUCTURE_HEIGHT_PX;
+  const top = {
+    back: base.back - rise,
+    side: base.side - rise,
+    front: base.front - rise,
+  };
+
+  const palette =
+    material === 'ferro'
+      ? { left: '#94a3b8', right: '#64748b', top: '#cbd5e1', line: '#e2e8f0' }
+      : material === 'pedra'
+        ? { left: '#64748b', right: '#475569', top: '#cbd5e1', line: '#e2e8f0' }
+        : { left: '#b45309', right: '#92400e', top: '#d97706', line: '#fbbf24' };
+
+  const drawBlock = (
+    back: number,
+    side: number,
+    front: number,
+    bottomSide: number,
+    bottomFront: number,
+    fillLeft: string,
+    fillRight: string,
+    fillTop: string,
+  ) => {
+    ctx.fillStyle = fillLeft;
+    ctx.beginPath();
+    ctx.moveTo(0, side);
+    ctx.lineTo(32, front);
+    ctx.lineTo(32, bottomFront);
+    ctx.lineTo(0, bottomSide);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = fillRight;
+    ctx.beginPath();
+    ctx.moveTo(32, front);
+    ctx.lineTo(64, side);
+    ctx.lineTo(64, bottomSide);
+    ctx.lineTo(32, bottomFront);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = fillTop;
+    ctx.strokeStyle = palette.line;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(32, back);
+    ctx.lineTo(64, side);
+    ctx.lineTo(32, front);
+    ctx.lineTo(0, side);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  };
+
+  if (kind === 'staircase') {
+    // Três degraus subindo da esquerda para a direita do tile.
+    for (let step = 0; step < 3; step += 1) {
+      const fraction = (step + 1) / 3;
+      const stepRise = STRUCTURE_HEIGHT_PX * fraction;
+      const stepBase = base.side - step * 10;
+      drawBlock(
+        base.back - stepRise,
+        stepBase - stepRise,
+        base.front - stepRise - step * 4,
+        stepBase,
+        base.front - step * 4,
+        palette.left,
+        palette.right,
+        palette.top,
+      );
+    }
+  } else if (kind === 'barrel') {
+    const centerX = 32;
+    const topY = top.front - 20;
+    ctx.fillStyle = palette.left;
+    ctx.beginPath();
+    ctx.ellipse(centerX, topY, 22, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = palette.right;
+    ctx.fillRect(10, topY, 44, base.front - topY - 6);
+    ctx.beginPath();
+    ctx.ellipse(centerX, base.front - 6, 22, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = palette.line;
+    ctx.lineWidth = 2;
+    for (const offset of [10, 32]) {
+      ctx.beginPath();
+      ctx.ellipse(centerX, topY + offset, 22, 9, 0, 0, Math.PI);
+      ctx.stroke();
+    }
+  } else if (kind === 'crate') {
+    drawBlock(
+      top.back,
+      top.side,
+      top.front,
+      base.side,
+      base.front,
+      palette.left,
+      palette.right,
+      palette.top,
+    );
+    ctx.strokeStyle = palette.line;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(6, top.side + 4);
+    ctx.lineTo(32, top.front - 2);
+    ctx.lineTo(58, top.side + 4);
+    ctx.moveTo(6, base.side - 4);
+    ctx.lineTo(32, base.front - 2);
+    ctx.lineTo(58, base.side - 4);
+    ctx.moveTo(32, top.front + 2);
+    ctx.lineTo(32, base.front - 2);
+    ctx.stroke();
+  } else {
+    drawBlock(
+      top.back,
+      top.side,
+      top.front,
+      base.side,
+      base.front,
+      palette.left,
+      palette.right,
+      palette.top,
+    );
+    ctx.strokeStyle = palette.line;
+    ctx.lineWidth = 2;
+    if (kind === 'chest') {
+      ctx.beginPath();
+      ctx.moveTo(2, top.side + 8);
+      ctx.lineTo(30, top.front + 8);
+      ctx.moveTo(34, top.front + 8);
+      ctx.lineTo(62, top.side + 8);
+      ctx.stroke();
+      ctx.fillStyle = palette.line;
+      ctx.fillRect(29, top.front + 8, 6, 9);
+    } else {
+      // Balcão: tampo levemente saliente e painéis frontais.
+      ctx.beginPath();
+      ctx.moveTo(2, top.side + 6);
+      ctx.lineTo(30, top.front + 6);
+      ctx.moveTo(34, top.front + 6);
+      ctx.lineTo(62, top.side + 6);
+      ctx.moveTo(16, top.front + 8);
+      ctx.lineTo(16, base.front - 4);
+      ctx.moveTo(48, top.side + 8);
+      ctx.lineTo(48, base.side - 4);
+      ctx.stroke();
+    }
   }
 
   scene.textures.addCanvas(key, canvas);

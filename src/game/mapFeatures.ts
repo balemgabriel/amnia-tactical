@@ -11,7 +11,6 @@ import {
 import type {
   GridPos,
   MapFeature,
-  MapFeatureKind,
   StructureItemStack,
 } from '@/types/game';
 
@@ -115,7 +114,13 @@ export function damageMapFeature(
   destroyed: boolean;
   droppedItems: StructureItemStack[];
 } {
-  return damageStructure(feature, rawDamage);
+  const result = damageStructure(feature, rawDamage);
+  return {
+    feature: result.structure,
+    damageApplied: result.damageApplied,
+    destroyed: result.destroyed,
+    droppedItems: result.droppedItems,
+  };
 }
 
 /**

@@ -21,8 +21,9 @@ describe('paredes destrutíveis', () => {
       madeira: { pv: 5, rd: 1 },
       tijolos: { pv: 6, rd: 2 },
       pedra: { pv: 7, rd: 3 },
+      ferro: { pv: 12, rd: 4 },
     });
-    for (const material of ['madeira', 'tijolos', 'pedra'] as const) {
+    for (const material of ['madeira', 'tijolos', 'pedra', 'ferro'] as const) {
       const feature = createMapFeature({ id: material, kind: 'wall', material, col: 0, row: 0 });
       expect(feature.hp).toBe(WALL_MATERIAL_STATS[material].pv);
       expect(feature.rd).toBe(WALL_MATERIAL_STATS[material].rd);

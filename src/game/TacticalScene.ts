@@ -128,6 +128,14 @@ import {
   windowCrossing,
 } from '@/game/mapFeatures';
 import {
+  getStructureHeight,
+  grappleStructure as canGrappleStructure,
+  isStructureKind,
+  repositionStructure as canRepositionStructure,
+  structureStats,
+  throwStructure as planStructureThrow,
+} from '@/game/structures';
+import {
   facingLabel,
   getStealthDice,
   hearsNoise,
@@ -209,6 +217,7 @@ import type {
   ReactionOption,
   ReactionTrigger,
   ReactionType,
+  StructureItemStack,
   TurnPhase,
   WallMaterial,
 } from '@/types/game';
@@ -417,6 +426,12 @@ export class TacticalScene extends Phaser.Scene {
   private obstacles = new Map<string, ObstacleTile>();
   /** Estruturas destrutíveis (só na Área de Treino); fora de `obstacles`. */
   private mapFeatures: MapFeature[] = [];
+  /** Chaves das superfícies adicionadas por estruturas (balcão, baú, caixote, escadaria). */
+  private structureSurfaceKeys = new Set<string>();
+  /** Caixote agarrado pelo jogador; null quando as mãos estão livres. */
+  private carriedStructureId: string | null = null;
+  /** Itens dropados no chão por estruturas destruídas ou contêineres esvaziados. */
+  private groundItems = new Map<string, StructureItemStack[]>();
   /** Mapa carregado pelo editor; null usa o layout de playtest. */
   private customMap: AmniaMapData | null = null;
   /** Dimensões efetivas do tabuleiro (10x10 no playtest, 4x4–20x20 no editor). */
@@ -895,6 +910,9 @@ export class TacticalScene extends Phaser.Scene {
           ? TRAINING_MAP_FEATURES.map((feature) => createMapFeature(feature))
           : [];
     this.terrain = customBoard?.terrain ?? new Map();
+    this.carriedStructureId = null;
+    this.groundItems.clear();
+    this.syncStructureSurfaces();
 
     for (const tile of this.tileSprites) tile.destroy();
     this.tileSprites = [];
@@ -1213,12 +1231,22 @@ export class TacticalScene extends Phaser.Scene {
     if (feature.kind === 'door') {
       return feature.open ? TEXTURE_KEYS.DOOR_OPEN : TEXTURE_KEYS.DOOR_CLOSED;
     }
-    return feature.open ? TEXTURE_KEYS.WINDOW_OPEN : TEXTURE_KEYS.WINDOW_CLOSED;
+    if (feature.kind === 'window') {
+      return feature.open ? TEXTURE_KEYS.WINDOW_OPEN : TEXTURE_KEYS.WINDOW_CLOSED;
+    }
+    if (feature.kind === 'counter') return TEXTURE_KEYS.COUNTER;
+    if (feature.kind === 'chest') {
+      return feature.material === 'ferro' ? TEXTURE_KEYS.CHEST_IRON : TEXTURE_KEYS.CHEST_WOOD;
+    }
+    if (feature.kind === 'barrel') return TEXTURE_KEYS.BARREL;
+    if (feature.kind === 'crate') return TEXTURE_KEYS.CRATE;
+    return TEXTURE_KEYS.STAIRCASE;
   }
 
   private mapFeatureTint(material: WallMaterial): number {
     if (material === 'madeira') return 0xd97706;
     if (material === 'tijolos') return 0xf87171;
+    if (material === 'ferro') return 0xcbd5e1;
     return 0xa5b4fc;
   }
 
@@ -1239,7 +1267,35 @@ export class TacticalScene extends Phaser.Scene {
     bar.fillRect(x - width / 2, y - 57, width * ratio, 4);
   }
 
-  /** Redesenha paredes/portas/janelas após abrir, fechar ou destruir. */
+  /**
+   * Superfícies de estruturas entram no mapa de obstáculos com altura, mas não
+   * na grade `blocked`: balcão/baú/caixote continuam bloqueando o caminho via
+   * `blocksMovement`, enquanto a escadaria pode ser caminhada e eleva sozinha.
+   */
+  private syncStructureSurfaces() {
+    for (const key of this.structureSurfaceKeys) {
+      this.obstacles.delete(key);
+    }
+    this.structureSurfaceKeys.clear();
+
+    for (const feature of this.mapFeatures) {
+      if (feature.destroyed || !isStructureKind(feature.kind)) continue;
+      const spec = structureStats(feature.kind, feature.material);
+      if (!spec.standable) continue;
+      const key = posKey(feature);
+      // Um pilar desenhado no editor no mesmo tile tem prioridade.
+      if (this.obstacles.has(key)) continue;
+      this.obstacles.set(key, {
+        col: feature.col,
+        row: feature.row,
+        height: getStructureHeight(feature),
+        climbable: spec.climbable,
+      });
+      this.structureSurfaceKeys.add(key);
+    }
+  }
+
+  /** Redesenha paredes/portas/janelas/estruturas após abrir, fechar ou destruir. */
   private renderMapFeatures() {
     for (const sprite of this.featureSprites.values()) {
       sprite.body.destroy();
@@ -2258,6 +2314,10 @@ export class TacticalScene extends Phaser.Scene {
         this.mapFeatures = this.mapFeatures.map((entry) =>
           entry.id === outcome.feature.id ? outcome.feature : entry,
         );
+        if (outcome.destroyed) {
+          this.onStructureDestroyed(outcome.feature, outcome.droppedItems);
+        }
+        this.syncStructureSurfaces();
         const absorbed = outcome.damageApplied === 0 && rawDamage > 0;
         this.addLog(
           absorbed
@@ -2284,6 +2344,274 @@ export class TacticalScene extends Phaser.Scene {
         this.emitUIState();
       },
     });
+  }
+
+  // =========================================================================
+  // Estruturas interativas (balcão, baú, barril, caixote e escadaria)
+  // =========================================================================
+
+  private playerStructureActor() {
+    return {
+      col: this.player.pos.col,
+      row: this.player.pos.row,
+      elevation: this.getPlayerHeight(),
+      forca: this.player.stats.forca ?? this.player.stats.attribute,
+      carryingStructureId: this.carriedStructureId,
+    };
+  }
+
+  /** Agarra um caixote adjacente sem dano, usando o mesmo fluxo do agarrão. */
+  public grabStructure(featureId: string) {
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    const crate = this.findMapFeatureById(featureId);
+    if (!crate || crate.destroyed || crate.kind !== 'crate') {
+      this.addLog('Não há caixote para agarrar neste tile.', 'error');
+      this.emitUIState();
+      return;
+    }
+    if (this.carriedStructureId === crate.id) {
+      this.addLog('Você já está carregando este caixote.', 'info');
+      this.emitUIState();
+      return;
+    }
+    if (this.carriedStructureId) {
+      this.addLog('Suas mãos já estão ocupadas com outro caixote.', 'error');
+      this.emitUIState();
+      return;
+    }
+    if (!canGrappleStructure(this.playerStructureActor(), crate)) {
+      this.addLog('Fique adjacente ao caixote e com as mãos livres para agarrá-lo.', 'error');
+      this.emitUIState();
+      return;
+    }
+    if (this.player.stats.pa < 1) {
+      this.addLog('Agarrar custa 1 PA; você não tem PA suficiente.', 'error');
+      this.emitUIState();
+      return;
+    }
+
+    this.player.stats.pa -= 1;
+    this.carriedStructureId = crate.id;
+    this.addLog(
+      `Agarrou ${describeMapFeature(crate)} sem sofrer dano (-1 PA). Reposicione ou arremesse.`,
+      'player',
+    );
+    if (this.contextTarget) {
+      this.contextTarget = { ...this.contextTarget, carriedStructureId: crate.id };
+    }
+    this.emitUIState();
+  }
+
+  /** Move o caixote agarrado para um tile livre, sem dano. */
+  public repositionStructure(tile: GridPos) {
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    const crate = this.carriedStructureId
+      ? this.findMapFeatureById(this.carriedStructureId)
+      : undefined;
+    if (!crate || crate.destroyed) {
+      this.addLog('Agarrar um caixote antes de reposicioná-lo.', 'error');
+      this.emitUIState();
+      return;
+    }
+    const enemyThere = this.findAliveEnemyAt(tile);
+    const companionThere = this.companions.some(
+      (companion) =>
+        companion.stats.pv > 0 &&
+        companion.pos.col === tile.col &&
+        companion.pos.row === tile.row,
+    );
+    const featureThere = this.findMapFeatureAt(tile, { onlyActive: true });
+    const blocked =
+      (this.blocked[tile.row]?.[tile.col] ?? true) ||
+      Boolean(featureThere && featureThere.id !== crate.id);
+    const occupied =
+      posKey(tile) === posKey(this.player.pos) ||
+      Boolean(enemyThere) ||
+      companionThere;
+
+    if (
+      !canRepositionStructure(this.playerStructureActor(), crate, {
+        col: tile.col,
+        row: tile.row,
+        blocked,
+        occupied,
+      })
+    ) {
+      this.addLog('Escolha um tile livre e diferente do caixote para reposicionar.', 'error');
+      this.emitUIState();
+      return;
+    }
+
+    this.mapFeatures = this.mapFeatures.map((entry) =>
+      entry.id === crate.id ? { ...entry, col: tile.col, row: tile.row } : entry,
+    );
+    this.syncStructureSurfaces();
+    this.renderMapFeatures();
+    this.recomputeReachable();
+    this.redrawOverlays();
+    this.addLog(
+      `${describeMapFeature(crate)} reposicionado para ${tile.col},${tile.row} sem sofrer dano.`,
+      'player',
+    );
+    this.emitUIState();
+  }
+
+  /** Arremessa o caixote agarrado; ele e o alvo sofrem dano de impacto. */
+  public throwStructure(tile: GridPos) {
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    const crate = this.carriedStructureId
+      ? this.findMapFeatureById(this.carriedStructureId)
+      : undefined;
+    if (!crate || crate.destroyed) {
+      this.addLog('Agarrar um caixote antes de arremessá-lo.', 'error');
+      this.emitUIState();
+      return;
+    }
+    if (this.player.stats.pa < 1) {
+      this.addLog('Arremessar custa 1 PA; você não tem PA suficiente.', 'error');
+      this.emitUIState();
+      return;
+    }
+
+    const targetEnemy = this.findAliveEnemyAt(tile);
+    const companionThere = this.companions.some(
+      (companion) =>
+        companion.stats.pv > 0 &&
+        companion.pos.col === tile.col &&
+        companion.pos.row === tile.row,
+    );
+    const plan = planStructureThrow(this.playerStructureActor(), crate, {
+      col: tile.col,
+      row: tile.row,
+      blocked:
+        (this.blocked[tile.row]?.[tile.col] ?? true) ||
+        this.tileHasBlockingFeature(tile),
+      occupied: Boolean(targetEnemy),
+      occupiedByPlayer: posKey(tile) === posKey(this.player.pos),
+      occupiedByAlly: companionThere,
+      hasLineOfSight: this.sceneHasLineOfSight(this.player.pos, tile),
+      hasEnemy: Boolean(targetEnemy),
+    });
+    if (!plan.ok) {
+      this.addLog(plan.reason ?? 'Destino inválido para o arremesso.', 'error');
+      this.emitUIState();
+      return;
+    }
+
+    this.player.stats.pa -= 1;
+    this.actionCounts.BASIC_ATTACK += 1;
+    this.carriedStructureId = null;
+
+    const outcome = damageMapFeature(crate, plan.crateDamage);
+    this.mapFeatures = this.mapFeatures.map((entry) =>
+      entry.id === outcome.feature.id ? outcome.feature : entry,
+    );
+    if (outcome.destroyed) {
+      this.onStructureDestroyed(outcome.feature, outcome.droppedItems);
+    }
+
+    const landing =
+      targetEnemy || companionThere
+        ? getFreeAdjacentTiles(tile, this.getObstaclesFor(this.player.pos)).find(
+            (candidate) =>
+              !this.findAliveEnemyAt(candidate) &&
+              !this.companions.some(
+                (companion) =>
+                  companion.stats.pv > 0 &&
+                  companion.pos.col === candidate.col &&
+                  companion.pos.row === candidate.row,
+              ),
+          ) ?? tile
+        : tile;
+
+    if (!outcome.destroyed) {
+      this.mapFeatures = this.mapFeatures.map((entry) =>
+        entry.id === outcome.feature.id
+          ? { ...entry, col: landing.col, row: landing.row }
+          : entry,
+      );
+    }
+    if (targetEnemy && plan.targetDamage > 0) {
+      this.applySegmentsToEnemy(targetEnemy, plan.targetDamage, 'Arremessar caixote');
+    }
+    const currentCrate = this.findMapFeatureById(crate.id) ?? outcome.feature;
+    this.spawnFloatingText(
+      crate,
+      plan.targetDamage > 0 ? `-${plan.targetDamage}` : plan.crateDamage > 0 ? `-${plan.crateDamage}` : 'Impacto',
+      outcome.destroyed ? 0xfacc15 : 0xf87171,
+    );
+    this.addLog(
+      `${describeMapFeature(crate)} foi arremessado ${plan.distance} espaço(s): ${
+        outcome.destroyed ? 'quebrou no impacto' : `sofreu ${outcome.damageApplied} de dano`
+      }${targetEnemy ? ` e atingiu ${targetEnemy.stats.name} (${plan.targetDamage})` : ''}.`,
+      'player',
+    );
+    this.syncStructureSurfaces();
+    this.renderMapFeatures();
+    this.recomputeReachable();
+    this.redrawOverlays();
+    if (outcome.destroyed) {
+      this.addLog(`${describeMapFeature(currentCrate)} foi destruído.`, 'info');
+    }
+    this.emitUIState();
+  }
+
+  /** Esvazia baú/barril: os itens ficam no chão do tile. */
+  public emptyStructure(featureId: string) {
+    if (this.phase !== 'PLAYER_TURN' || this.isRollPending) return;
+    const feature = this.findMapFeatureById(featureId);
+    if (!feature || feature.destroyed || !feature.capacity) {
+      this.addLog('Este tile não guarda itens.', 'error');
+      this.emitUIState();
+      return;
+    }
+    const items = feature.items ?? [];
+    if (items.length === 0) {
+      this.addLog(`${describeMapFeature(feature)} já está vazio.`, 'info');
+      this.emitUIState();
+      return;
+    }
+
+    this.dropStructureItems(feature, items);
+    this.mapFeatures = this.mapFeatures.map((entry) =>
+      entry.id === feature.id ? { ...entry, items: [] } : entry,
+    );
+    if (this.contextTarget?.featureId === feature.id) {
+      this.contextTarget = { ...this.contextTarget, featureItems: [] };
+    }
+    this.addLog(
+      `${describeMapFeature(feature)} esvaziado: ${items.length} tipo(s) de item no chão.`,
+      'player',
+    );
+    this.renderMapFeatures();
+    this.emitUIState();
+  }
+
+  /** Dropa itens de contêiner no tile da estrutura, empilhando por `itemId`. */
+  private dropStructureItems(pos: GridPos, items: readonly StructureItemStack[]) {
+    const key = posKey(pos);
+    const merged = (this.groundItems.get(key) ?? []).map((item) => ({ ...item }));
+    for (const item of items) {
+      const existing = merged.find((entry) => entry.itemId === item.itemId);
+      if (existing) existing.quantity += item.quantity;
+      else merged.push({ ...item });
+    }
+    this.groundItems.set(key, merged);
+  }
+
+  /** Remove a superfície elevada, cai o caixote carregado e dropa contêineres. */
+  private onStructureDestroyed(
+    feature: MapFeature,
+    droppedItems: readonly StructureItemStack[],
+  ) {
+    if (this.carriedStructureId === feature.id) this.carriedStructureId = null;
+    if (droppedItems.length > 0) {
+      this.dropStructureItems(feature, droppedItems);
+      this.addLog(
+        `${describeMapFeature(feature)} foi destruído e dropou ${droppedItems.length} tipo(s) de item.`,
+        'info',
+      );
+    }
   }
 
   // =========================================================================
@@ -3869,6 +4197,9 @@ export class TacticalScene extends Phaser.Scene {
           featureHp: feature?.hp,
           featureMaxHp: feature?.maxHp,
           featureRd: feature?.rd,
+          featureCapacity: feature?.capacity,
+          featureItems: feature?.items?.map((item) => ({ ...item })),
+          carriedStructureId: this.carriedStructureId,
         };
         this.emitUIState();
         return;
@@ -6058,6 +6389,10 @@ export class TacticalScene extends Phaser.Scene {
     this.mapFeatures = this.mapFeatures.map((entry) =>
       entry.id === outcome.feature.id ? outcome.feature : entry,
     );
+    if (outcome.destroyed) {
+      this.onStructureDestroyed(outcome.feature, outcome.droppedItems);
+    }
+    this.syncStructureSurfaces();
     const rawDamage = Math.max(0, roll.mos);
     const absorbed = outcome.damageApplied === 0 && rawDamage > 0;
     this.addLog(
@@ -6728,7 +7063,11 @@ export class TacticalScene extends Phaser.Scene {
       party,
       companions,
       enemies: this.enemies.map((e) => ({ ...e.stats })),
-      mapFeatures: this.mapFeatures.map((feature) => ({ ...feature })),
+      mapFeatures: this.mapFeatures.map((feature) => ({
+        ...feature,
+        items: feature.items?.map((item) => ({ ...item })),
+      })),
+      carriedStructureId: this.carriedStructureId,
       initiative: this.initiativeEntries.map((entry) => ({
         ...entry,
         actor: { ...entry.actor, entityIds: [...entry.actor.entityIds] },

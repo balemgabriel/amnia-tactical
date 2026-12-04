@@ -69,6 +69,22 @@ export function HudContextMenu() {
     state.playerPos &&
       chebyshevDistance(state.playerPos, contextTarget.tile) === 1,
   );
+  const carriedCrateId = state.carriedStructureId ?? null;
+  const carriedCrate = carriedCrateId
+    ? state.mapFeatures.find((entry) => entry.id === carriedCrateId && !entry.destroyed) ?? null
+    : null;
+  const carryingThisCrate = Boolean(feature && carriedCrateId === feature.id);
+  const targetingCarriedCrate = Boolean(
+    carriedCrate &&
+      contextTarget.tile.col === carriedCrate.col &&
+      contextTarget.tile.row === carriedCrate.row,
+  );
+  const adjacentToFeature = Boolean(
+    feature &&
+      state.playerPos &&
+      chebyshevDistance(state.playerPos, feature) === 1,
+  );
+  const containerItems = feature?.items?.length ?? 0;
   const jumpPlan = state.playerPos
     ? planJump({
         from: state.playerPos,
@@ -177,10 +193,78 @@ export function HudContextMenu() {
                 <MenuButton
                   icon="⛏"
                   title="Atacar estrutura"
-                  detail={`1 PA • ${feature.hp}/${feature.maxHp} PV • RD ${feature.rd}`}
+                  detail={`1 PA • ${feature.hp}/${feature.maxHp} PV • RD ${feature.rd}${
+                    feature.resilience ? ` • resiliência ${feature.resilience}` : ''
+                  }`}
                   disabled={!canSpendPa}
                   onClick={() => {
                     commands?.attackMapFeature(feature.id);
+                    commands?.closeContextMenu();
+                  }}
+                />
+                {feature.kind === 'crate' && !carryingThisCrate && (
+                  <MenuButton
+                    icon="✋"
+                    title="Agarrar caixote"
+                    detail={
+                      adjacentToFeature
+                        ? '1 PA • sem dano enquanto carregado'
+                        : 'Fique adjacente ao caixote'
+                    }
+                    disabled={
+                      !adjacentToFeature || !canSpendPa || Boolean(carriedCrateId)
+                    }
+                    onClick={() => {
+                      commands?.grabStructure(feature.id);
+                      commands?.closeContextMenu();
+                    }}
+                  />
+                )}
+                {(feature.kind === 'chest' || feature.kind === 'barrel') && (
+                  <MenuButton
+                    icon="⌸"
+                    title="Esvaziar contêiner"
+                    detail={
+                      containerItems > 0
+                        ? `${containerItems}/${feature.capacity ?? 0} slot(s) • itens caem no chão`
+                        : 'Contêiner vazio'
+                    }
+                    disabled={containerItems === 0}
+                    onClick={() => {
+                      commands?.emptyStructure(feature.id);
+                      commands?.closeContextMenu();
+                    }}
+                  />
+                )}
+              </>
+            )}
+            {carriedCrateId && (
+              <>
+                <MenuButton
+                  icon="↔"
+                  title="Reposicionar caixote"
+                  detail={
+                    targetingCarriedCrate
+                      ? 'Escolha um tile de destino diferente do caixote'
+                      : 'Sem dano • move para o tile apontado'
+                  }
+                  disabled={targetingCarriedCrate}
+                  onClick={() => {
+                    commands?.repositionStructure(contextTarget.tile);
+                    commands?.closeContextMenu();
+                  }}
+                />
+                <MenuButton
+                  icon="➶"
+                  title="Arremessar caixote"
+                  detail={
+                    targetingCarriedCrate
+                      ? 'Escolha um tile de destino diferente do caixote'
+                      : '1 PA • caixote e alvo sofrem impacto'
+                  }
+                  disabled={!canSpendPa || targetingCarriedCrate}
+                  onClick={() => {
+                    commands?.throwStructure(contextTarget.tile);
                     commands?.closeContextMenu();
                   }}
                 />

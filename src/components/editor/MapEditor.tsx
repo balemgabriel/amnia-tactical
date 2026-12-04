@@ -9,6 +9,7 @@ import {
   MAP_MIN_SIZE,
   normalizeAmniaMap,
 } from '@/game/customMap';
+import { normalizeStructureMaterial } from '@/game/structures';
 import type { EnemyTier } from '@/types/combat';
 import type { MapFeatureKind, WallMaterial } from '@/types/game';
 import type {
@@ -25,6 +26,11 @@ type Brush =
   | 'WALL'
   | 'DOOR'
   | 'WINDOW'
+  | 'COUNTER'
+  | 'CHEST'
+  | 'BARREL'
+  | 'CRATE'
+  | 'STAIRCASE'
   | 'ERASE';
 
 const ENEMY_TIERS: EnemyTier[] = ['MOOK', 'ROOK', 'ELITE', 'LENDARIO'];
@@ -53,6 +59,12 @@ const MATERIALS: Array<{
     swatch: 'bg-indigo-400',
     cell: 'bg-indigo-900/90 border-indigo-400 text-indigo-100',
   },
+  {
+    id: 'ferro',
+    label: 'Ferro',
+    swatch: 'bg-slate-300',
+    cell: 'bg-slate-600/90 border-slate-300 text-slate-50',
+  },
 ];
 
 const CELL_STYLES: Record<CellType, string> = {
@@ -73,6 +85,11 @@ const BRUSH_INFO: Record<Brush, string> = {
   WALL: 'Parede destrutível do material escolhido.',
   DOOR: 'Porta destrutível; pode começar aberta ou fechada.',
   WINDOW: 'Janela destrutível; aberta permite atravessar com Escalar.',
+  COUNTER: 'Balcão com metade da altura de uma janela; pode ser escalado e ocupado.',
+  CHEST: 'Baú contêiner de madeira (6 slots) ou ferro (8 slots); pode ser escalado e ocupado.',
+  BARREL: 'Barril de madeira com 4 slots; ao ser destruído, dropa os itens guardados.',
+  CRATE: 'Caixote de madeira ocupável; pode ser agarrado, reposicionado e arremessado.',
+  STAIRCASE: 'Escadaria que eleva/desce a entidade naturalmente ao caminhar.',
   ERASE: 'Limpa o tile: remove spawn, obstáculo e estrutura.',
 };
 
@@ -84,8 +101,35 @@ function brushKind(brush: Brush): MapFeatureKind | null {
   if (brush === 'WALL') return 'wall';
   if (brush === 'DOOR') return 'door';
   if (brush === 'WINDOW') return 'window';
+  if (brush === 'COUNTER') return 'counter';
+  if (brush === 'CHEST') return 'chest';
+  if (brush === 'BARREL') return 'barrel';
+  if (brush === 'CRATE') return 'crate';
+  if (brush === 'STAIRCASE') return 'staircase';
   return null;
 }
+
+const FEATURE_LABELS: Record<MapFeatureKind, string> = {
+  wall: 'Parede',
+  door: 'Porta',
+  window: 'Janela',
+  counter: 'Balcão',
+  chest: 'Baú',
+  barrel: 'Barril',
+  crate: 'Caixote',
+  staircase: 'Escadaria',
+};
+
+const FEATURE_SYMBOLS: Record<MapFeatureKind, string> = {
+  wall: '▮',
+  door: '▯',
+  window: '▫',
+  counter: '▬',
+  chest: '▣',
+  barrel: '◉',
+  crate: '▦',
+  staircase: '≋',
+};
 
 function paintCells(
   cells: MapCell[],
@@ -128,14 +172,21 @@ function describeCell(
 
   if (feature) {
     const material = MATERIALS.find((entry) => entry.id === feature.material);
-    const kindLabel =
-      feature.kind === 'wall' ? 'Parede' : feature.kind === 'door' ? 'Porta' : 'Janela';
+    const kindLabel = FEATURE_LABELS[feature.kind];
     const openLabel =
-      feature.kind !== 'wall' ? (feature.open ? ' · aberta' : ' · fechada') : '';
+      feature.kind === 'door' || feature.kind === 'window'
+        ? feature.open
+          ? ' · aberta'
+          : ' · fechada'
+        : '';
+    const slotsLabel =
+      feature.kind === 'chest' || feature.kind === 'barrel'
+        ? ` · ${feature.items?.length ?? 0}/${feature.kind === 'chest' ? (feature.material === 'ferro' ? 8 : 6) : 4} slots`
+        : '';
     return {
       className: material?.cell ?? 'bg-slate-700 border-slate-400 text-slate-100',
-      label: feature.kind === 'wall' ? '▮' : feature.kind === 'door' ? '▯' : '▫',
-      title: `${coord} ${kindLabel} de ${material?.label ?? feature.material}${openLabel}`,
+      label: FEATURE_SYMBOLS[feature.kind],
+      title: `${coord} ${kindLabel} de ${material?.label ?? feature.material}${openLabel}${slotsLabel}`,
     };
   }
 
@@ -241,6 +292,9 @@ export function MapEditor({
       );
       const kind = brushKind(brush);
       if (!kind) return without;
+      const material = normalizeStructureMaterial(kind, wallMaterial);
+      const capacity =
+        kind === 'chest' ? (material === 'ferro' ? 8 : 6) : kind === 'barrel' ? 4 : 0;
       return [
         ...without,
         {
@@ -248,8 +302,9 @@ export function MapEditor({
           col,
           row,
           kind,
-          material: wallMaterial,
-          open: kind === 'wall' ? false : structureOpen,
+          material,
+          open: kind === 'door' || kind === 'window' ? structureOpen : false,
+          ...(capacity > 0 ? { capacity, items: [] } : {}),
         },
       ];
     });
@@ -514,6 +569,11 @@ export function MapEditor({
               ['WALL', 'Parede'],
               ['DOOR', 'Porta'],
               ['WINDOW', 'Janela'],
+              ['COUNTER', 'Balcão'],
+              ['CHEST', 'Baú'],
+              ['BARREL', 'Barril'],
+              ['CRATE', 'Caixote'],
+              ['STAIRCASE', 'Escadaria'],
             ] as [Brush, string][]
           ).map(([type, label]) => (
             <BrushButton
