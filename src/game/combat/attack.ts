@@ -104,13 +104,16 @@ export function resolveAttack(params: AttackParams): AttackResolution {
   );
 
   const blunt = params.damageType === 'CONTUNDENTE' && params.flags.bluntWeakness === true;
+  // Sem dano base isolado de arma: bonusDamage do item é somado ao MoS.
+  // `weaponDamage` é mantido como alias legado para compatibilidade.
+  const itemBonusDamage = Math.round(params.bonusDamage ?? params.weaponDamage ?? 0);
+  const otherBonus = Math.round(params.bonus ?? 0);
   const rawDamage = Math.max(
     0,
-    (Math.round(params.weaponDamage) + mos + Math.round(params.bonus ?? 0)) *
-      (blunt ? 2 : 1),
+    (mos + itemBonusDamage + otherBonus) * (blunt ? 2 : 1),
   );
   steps.push(
-    `4/9 Dano bruto = ${params.weaponDamage} + ${mos} + ${params.bonus ?? 0}${
+    `4/9 Dano bruto = ${mos} (MoS) + ${itemBonusDamage} (bônus item) + ${otherBonus}${
       blunt ? ' (contundente x2)' : ''
     } = ${rawDamage}.`,
   );

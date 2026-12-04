@@ -196,7 +196,11 @@ export interface AttackResolution {
 
 export interface AttackParams {
   mos: number;
+  /** Alias legado; preferir `bonusDamage` (bônus do item somado ao MoS). */
   weaponDamage: number;
+  /** Bônus de dano do item/arma somado ao MoS (sem dano base isolado). */
+  bonusDamage?: number;
+  /** Outros bônus aditivos (buffs, terreno, etc.). */
   bonus?: number;
   damageType: DamageType;
   tier: EnemyTier;

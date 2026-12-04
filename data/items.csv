@@ -1,0 +1,181 @@
+id;name;category;slot;bonusDamage;diceBonus;diceBonusTarget;tags;icon;description;stackable;maxStack
+adaga;Adaga;weapon;main_hand;0;1;ataque;leve|ocultavel|corpo_a_corpo;icon_adaga;Arma leve de l?mina curta.;false;1
+lanca;Lan?a;weapon;two_hands;0;1;ataque;haste|alcance|corpo_a_corpo;icon_lanca;Arma de haste.;false;1
+machadinha;Machadinha;weapon;main_hand;0;1;ataque;leve|arremessavel|corpo_a_corpo;icon_machadinha;Arma de arremesso e combate pr?ximo.;false;1
+martelo;Martelo;weapon;main_hand;1;0;ataque;impacto|contundente|corpo_a_corpo;icon_martelo;Arma de impacto.;false;1
+chicote;Chicote;weapon;main_hand;0;1;ataque;alcance|chicote|ignora_coxa_armadura|corpo_a_corpo;icon_chicote;"Alcance irregular; coxa de armadura n?o se aplica.";false;1
+garras;Garras;weapon;main_hand;0;1;ataque;desarmado|natural|corpo_a_corpo;icon_garras;Arma natural desarmada.;false;1
+espada-curta;Espada Curta;weapon;main_hand;0;1;ataque;leve|versatil|cortante|corpo_a_corpo;icon_espada_curta;L?mina vers?til.;false;1
+machado;Machado;weapon;main_hand;1;0;ataque;pesada|cortante|corpo_a_corpo;icon_machado;Arma pesada de dois gumes.;false;1
+espada-longa;Espada Longa;weapon;main_hand;1;1;ataque;marcial|cortante|corpo_a_corpo;icon_espada_longa;Arma branca cl?ssica.;false;1
+alabarda;Alabarda;weapon;two_hands;1;0;ataque;haste|alcance|cortante|perfurante|corpo_a_corpo;icon_alabarda;Haste com l?mina e ponta.;false;1
+sabre;Sabre;weapon;main_hand;1;1;ataque;cavalaria|cortante|corpo_a_corpo;icon_sabre;L?mina curva de cavalaria.;false;1
+adaga-aparagem;Adaga de Aparagem;weapon;main_hand;0;1;ataque;leve|mod_balanceada|corpo_a_corpo;icon_adaga_aparagem;Cont?m Mod Balanceada: +1 dado de Defesa.;false;1
+lanca-obsidiana-lirizatl;Lan?a de Obsidiana Lirizatl;weapon;two_hands;1;1;ataque;haste|mod_serrada|sangramento_margem_3|corpo_a_corpo;icon_lanca_obsidiana;Cont?m Mod Serrada: margem +3 causa sangramento.;false;1
+rapieira-corviana;Rapieira Corviana;weapon;main_hand;0;2;ataque;perfurante|mod_perfurante|ignora_rd|corpo_a_corpo;icon_rapieira_corviana;Cont?m Mod Perfurante: ignora RD do alvo.;false;1
+machado-guerra-hjal;Machado de Guerra Hjal;weapon;main_hand;1;1;ataque;pesada|mod_perfurante|ignora_rd|corpo_a_corpo;icon_machado_hjal;Cont?m Mod Perfurante: ignora RD do alvo.;false;1
+estilingue;Estilingue;weapon;main_hand;-1;1;ataque;distancia|municao_pedra;icon_estilingue;Causa -1 de dano.;false;1
+zarabatana;Zarabatana;weapon;main_hand;-1;1;ataque;distancia|silenciosa;icon_zarabatana;Causa -1 de dano.;false;1
+arco-curto;Arco Curto;weapon;two_hands;-1;1;ataque;distancia|arco;icon_arco_curto;Causa -1 de dano.;false;1
+besta-uma-mao;Besta de uma M?o;weapon;main_hand;-1;1;ataque;distancia|besta;icon_besta_mao;Causa -1 de dano.;false;1
+arco-longo;Arco Longo;weapon;two_hands;0;1;ataque;distancia|arco|guerra;icon_arco_longo;Arco de guerra.;false;1
+besta;Besta;weapon;two_hands;0;1;ataque;distancia|besta;icon_besta;Mecanismo de disparo.;false;1
+arco-cavalaria;Arco de Cavalaria;weapon;two_hands;0;1;ataque;distancia|arco|montaria_bonus;icon_arco_cavalaria;+1 dado ao atacar montado (requer montaria).;false;1
+zarabatana-lirizatl;Zarabatana Lirizatl;weapon;main_hand;-1;1;ataque;distancia|silenciosa|envenenado;icon_zarabatana_lirizatl;Causa -1 de dano mas todo tiro ? Envenenado.;false;1
+arco-elfico;Arco ?lfico;weapon;two_hands;0;2;ataque;distancia|arco|mod_marcial|save_dc_bonus_1;icon_arco_elfico;Cont?m Mod Marcial: +1 SAVE DC para ataques desta arma.;false;1
+pistola-pederneira;Pistola Pederneira;weapon;main_hand;0;1;ataque;distancia|polvora;icon_pistola_pederneira;Necessita de P?lvora.;false;1
+besta-colviana-uma-mao;Besta Corviana de Uma M?o;weapon;main_hand;0;2;ataque;distancia|besta|mod_leve|reacao_bonus;icon_besta_colviana;Cont?m Mod Leve: +1 dado em rea??es.;false;1
+mosquete;Mosquete;weapon;two_hands;1;1;ataque;distancia|polvora|mod_perfurante|ignora_rd;icon_mosquete;Necessita de P?lvora, Cont?m Mod Perfurante.;false;1
+bafo-dragao;Bafo de Drag?o;weapon;two_hands;2;0;ataque;distancia|polvora|flamejante|area;icon_bafo_dragao;Necessita de P?lvora, toda muni??o ? flamejante.;false;1
+besta-repeticao;Besta de Repeti??o;weapon;two_hands;0;2;ataque;distancia|besta|ignora_primeira_desvantagem;icon_besta_repeticao;Ignora a primeira desvantagem de ataque repetido.;false;1
+balista-gigante;Balista de Gigante;weapon;two_hands;1;1;ataque;distancia|mod_perfurante|ignora_rd|pesada|mirar_dano_bonus;icon_balista_gigante;"Mod Perfurante; -1 deslocamento; Mirar aumenta dano em +1.";false;1
+municao-lacerante;Muni??o Lacerante;consumable;none;1;0;ataque;municao|sangramento|save_dc;icon_municao_lacerante;Ao acertar for?a SAVE DC que causa sangramento em falha. 5zgs = 3 unidades.;true;99
+municao-envenenada;Muni??o Envenenada;consumable;none;1;0;ataque;municao|veneno|save_dc;icon_municao_envenenada;Ao acertar for?a SAVE DC que causa envenenamento em falha. 5zgs = 3 unidades.;true;99
+municao-incendiaria;Muni??o Incendi?ria;consumable;none;1;0;ataque;municao|fogo|queimadura|save_dc;icon_municao_incendiaria;Ao acertar for?a SAVE DC que deixa o alvo queimando em falha. 5zgs = 3 unidades.;true;99
+municao-prata;Muni??o de Prata;consumable;none;1;0;ataque;municao|prata|criaturas_da_noite;icon_municao_prata;+1 de dano contra Criaturas da Noite. 5zgs = 3 unidades.;true;99
+municao-explosiva;Muni??o Explosiva;consumable;none;2;0;ataque;municao|area|explosivo;icon_municao_explosiva;Causa dano em ?rea de 1 metro. 5zgs = 3 unidades.;true;99
+municao-arcanita;Muni??o de Arcanita;consumable;none;1;0;ataque;municao|arcana|limiar|save_dc;icon_municao_arcanita;Ao acertar for?a SAVE DC e aumenta limiar do alvo igual ? margem de falha. 5zgs = 3 unidades.;true;99
+traje-escuro;Traje de Escuro;armor;body;0;1;furtividade;roupa|rd_max_0;icon_traje_escuro;+1d6 em testes de Furtividade. (RD M?x 0).;false;1
+gibao-aventureiro;Gib?o de Aventureiro;armor;body;0;1;atletismo|sobrevivencia;roupa|rd_max_0;icon_gibao_aventureiro;+1d6 em Atletismo ou Sobreviv?ncia (escolha na cria??o). (RD M?x 0).;false;1
+traje-nobre;Traje de Nobre;armor;body;0;1;etiqueta;roupa|social|rd_max_0;icon_traje_nobre;+1d6 em testes de Etiqueta. (RD M?x 0).;false;1
+couro-batido-reforcado;Couro Batido Refor?ado;armor;body;0;-1;furtividade;armadura_leve|rd_fisica_1;icon_couro_batido;"RDF 1; -1d6 em Furtividade.";false;1
+cota-malha;Cota de Malha;armor;body;0;1;intimidacao;armadura_media|rd_fisica_1|penalidade_furtividade;icon_cota_malha;RDF 1 (vs Dano F?sico). +1d6 em Intimida??o, -1d6 em Furtividade.;false;1
+colete-couro-negro-colviano;Colete de Couro Negro Corviano;armor;body;0;1;furtividade;armadura_leve|rd_fisica_1;icon_colete_colviano;RDF 1. Adiciona +1d6 em testes de Furtividade.;false;1
+cota-malha-elfica;Cota de Malha ?lfica;armor;body;0;0;none;armadura_media|rd_1|mod_ajustada;icon_cota_malha_elfica;RD 1. Cont?m o Mod Ajustada.;false;1
+armadura-placas;Armadura de Placas;armor;body;0;-2;destreza|atletismo|furtividade;armadura_pesada|rd_fisica_2;icon_armadura_placas;RDF 2. -2d6 em Destreza, Atletismo, Furtividade.;false;1
+armadura-escamas-tratadas;Armadura de Escamas Tratadas;armor;body;0;-2;destreza|atletismo|furtividade;armadura_pesada|rd_fisica_2|resistencia_fogo;icon_armadura_escamas;RDF 2. Resist?ncia a Fogo (metade). -2d6 em Destreza, Atletismo, Furtividade.;false;1
+armadura-ferro-negro;Armadura de Ferro Negro;armor;body;0;-2;destreza|atletismo|furtividade;armadura_pesada|rd_fisica_2|ignora_1_dano;icon_armadura_ferro_negro;RDF 2. Ignora 1 ponto de dano de qualquer fonte. -2d6 em Destreza, Atletismo, Furtividade.;false;1
+manto-chumbo-runico;Manto de Chumbo R?nico;armor;body;0;0;none;manto|rd_magica_1|resfria_limiar;icon_manto_chumbo_runico;RDM 1. Resfria o Limiar equivalente ao dano negado pela RD.;false;1
+armadura-placas-cerimoniais-redianas;Armadura de Placas Cerimoniais Redianas;armor;body;0;0;none;armadura_pesada|rd_1|recupera_impeto;icon_armadura_cerimonial_rediana;RD 1. Quando usa todos os PA em um turno recupera 1 ?mpeto.;false;1
+capuz-viajante;Capuz de Viajante;tool;head;0;1;sobrevivencia;equipamento|clima;icon_capuz_viajante;+1d6 em Sobreviv?ncia contra clima severo.;false;1
+escudo-madeira;Escudo de Madeira;tool;off_hand;0;1;defesa;escudo|rd_1;icon_escudo_madeira;+1d6 em testes de Defesa.;false;1
+botas-escalada;Botas de Escalada (com ganchos);tool;feet;0;1;atletismo;equipamento|escalada|sucesso_automatico_escalar;icon_botas_escalada;"+1 Sucesso Autom?tico em Atletismo para escalar; ignora penalidade de terreno rochoso/escorregadio.";false;1
+escudo-aparagem;Escudo de Aparagem;tool;off_hand;0;0;defesa;escudo|rd_1_aparar;icon_escudo_aparagem;+1 RD ao usar a A??o de Aparar.;false;1
+cinto-bolsos-ocultos;Cinto de Bolsos Ocultos;tool;waist;0;1;ladroagem;equipamento|ocultacao;icon_cinto_bolsos;+1d6 em Ladroagem para ocultar objetos pequenos no corpo.;false;1
+chapeu-escoteiro;Chap?u do Escoteiro;tool;head;0;1;percepcao;equipamento|emboscada;icon_chapeu_escoteiro;+1d6 em Percep??o para notar emboscadas ou detalhes ocultos.;false;1
+manoplas-agarrar;Manoplas de Agarrar;tool;hands;0;1;briga|atletismo;equipamento|agarrar|escalada;icon_manoplas_agarrar;+1d6 em Luta Agarrada e Atletismo (escalar).;false;1
+varinha-simples;Varinha Simples;tool;main_hand;0;0;supressao;foco_magico|supressao_bonus_1;icon_varinha_simples;Ao usar supress?o, reduz seu Limiar em 1 ponto adicional. (M?x 1).;false;1
+escudo-espinhado;Escudo Espinhado;tool;off_hand;0;1;defesa;escudo|mod_espinhada;icon_escudo_espinhado;+1d6 em Defesa. Cont?m Mod Espinhada.;false;1
+paves;Pav?s (Escudo de Torre);tool;off_hand;0;2;defesa;escudo|rd_1_frontal|pesado|deslocamento_-1;icon_paves;+2d6 em Defesa e RD 1 contra ataques ? dist?ncia vindos da frente. -1 Deslocamento.;false;1
+cajado-carvalho-arcano;Cajado de Carvalho Arcano;tool;two_hands;0;0;magia;foco_magico|limiar_arcano_+2;icon_cajado_carvalho;Enquanto empunhado, seu Limiar Arcano m?ximo aumenta temporariamente em +2.;false;1
+manopla-guerra;Manopla de Guerra;weapon;hands;1;0;ataque;desarmado|corpo_a_corpo;icon_manopla_guerra;Aumenta em +1 o dano desarmado.;false;1
+manopla-pesada;Manopla Pesada;weapon;hands;1;0;ataque;desarmado|corpo_a_corpo|aceita_mod_armadura;icon_manopla_pesada;Aumenta em +1 o dano desarmado. Pode receber modificadores de armadura.;false;1
+elmo-guerra;Elmo de Guerra;armor;head;0;1;lideranca|intimidacao;armadura|aceita_mod_armadura;icon_elmo_guerra;Adiciona +1d6 em Lideran?a e Intimida??o. Pode receber modificadores de armadura.;false;1
+varinha-elfica;Varinha ?lfica;tool;main_hand;0;0;supressao;foco_magico|supressao_bonus_1;icon_varinha_elfica;Ao usar supress?o, reduz seu Limiar em 1 ponto adicional.;false;1
+escudo-canhao-gorvnon;Escudo Canh?o Gorvnon;tool;off_hand;0;2;defesa;escudo|polvora|rd_1_frontal|cone|deslocamento_-1;icon_escudo_canhao;"P?lvora; atira chumbo em cone. +2d6 Defesa e RD 1 contra disparos frontais. -1 Deslocamento.";false;1
+cajado-lua;Cajado da Lua;tool;two_hands;0;0;magia;foco_magico|limiar_+4|complexidade_-1;icon_cajado_lua;Enquanto empunhado aumenta seu Limiar em +4 e reduz a Complexidade de suas magias em -1.;false;1
+tiara-cristal;Tiara de Cristal (Rara);tool;head;0;0;magia;acessorio_magico|pm_max_+1;icon_tiara_cristal;Concede +1 PM ao seu m?ximo total enquanto equipada.;false;1
+orbe-vidro-negro;Orbe de Vidro Negro;tool;off_hand;0;0;magia;foco_magico|runa_nivel_+1;icon_orbe_vidro_negro;Aumenta o N?vel de 1 Runa em +1 por 1 PA.;false;1
+amuleto-mente-focada;Amuleto de Mente Focada;tool;accessory;0;1;save_vontade;acessorio|vontade|anti_medo;icon_amuleto_mente_focada;+1d6 em Saves de Vontade contra medo, p?nico ou encantamento.;false;1
+pingente-prata-runica;Pingente de Prata R?nica;tool;accessory;0;1;resistencia;acessorio|uso_por_cena;icon_pingente_prata;Uma vez por cena pode conceder 1 dado extra para resistir a um efeito.;false;1
+anel-prata-elemental;Anel de Prata com Pedra Elemental;tool;accessory;0;0;magia;acessorio|runa_elemental_+1;icon_anel_elemental;Concede +1 n?vel a uma Runa elemental (n?o acessa n?veis lend?rios).;false;1
+pulseira-contas-osso;Pulseira de Contas de Osso;tool;accessory;0;1;magia;acessorio|canalizacao_ritual;icon_pulseira_osso;+1 dado para Magias de Canaliza??o Ritual.;false;1
+amuleto-protecao-simples;Amuleto de Prote??o Simples;tool;accessory;0;0;defesa;acessorio|rd_1_tipo;icon_amuleto_protecao;+1 RD a um tipo de dano.;false;1
+colar-pedras-coloridas;Colar de Pedras Coloridas;tool;accessory;0;1;persuasao|empatia_animal;acessorio|social;icon_colar_pedras;+1d6 para Persuas?o e Empatia Animal.;false;1
+pingente-olho-gato;Pingente de Olho de Gato;tool;accessory;0;0;none;acessorio|queda;icon_pingente_olho_gato;Reduz dano de queda pela metade.;false;1
+corrente-supressora;Corrente Supressora;tool;accessory;0;0;none;acessorio|supressao|risco;icon_corrente_supressora;For?a supress?o constante caso falhe SAVE DC de Vontade+Fortitude DIF3.;false;1
+cinto-fivelas;Cinto com Fivelas;tool;waist;1;0;ataque;acessorio|arremesso;icon_cinto_fivelas;+1 dano para armas de arremesso.;false;1
+brincos-prata;Brincos de Prata;tool;accessory;0;1;pericia_escolhida;acessorio|pericia;icon_brincos_prata;+1 em uma Per?cia (escolhida).;false;1
+cordao-medalhao-lirizatl;Cord?o com Medalh?o Lirizatl;tool;accessory;0;1;carisma;acessorio|social;icon_medalhao_lirizatl;+1 em testes de Carisma.;false;1
+kit-sobrevivencia;Kit de Sobreviv?ncia;tool;none;0;1;sobrevivencia;kit|viagem;icon_kit_sobrevivencia;Mochila, cantil, corda, 2 tochas, isqueiro, ra??o para 3 dias.;false;1
+kit-ladrao;Kit de Ladr?o;tool;none;0;1;ladroagem;kit|ladino|ferramentas;icon_kit_ladrao;Kit de Sobreviv?ncia + gazuas, lima, corda de seda, ?leo. (+1d6 em Ladroagem).;false;1
+kit-curandeiro;Kit de Curandeiro;tool;none;0;1;medicina;kit|cura|ferramentas;icon_kit_curandeiro;Kit de Sobreviv?ncia + ataduras, talas, 2 Po??es de Cura B?sicas. (+1d6 em Medicina).;false;1
+kit-arcano;Kit Arcano;tool;none;0;1;arcanismo;kit|magia|ferramentas;icon_kit_arcano;Kit de Sobreviv?ncia + foco m?gico, pergaminhos em branco, tinta r?nica. (+1d6 em Arcanismo).;false;1
+kit-escalada;Kit de Escalada;tool;none;0;1;atletismo;kit|escalada;icon_kit_escalada;Ganchos, corda refor?ada, pitons. +1d6 em Atletismo para escalar.;false;1
+kit-disfarce;Kit de Disfarce;tool;none;0;1;disfarce|labia;kit|disfarce;icon_kit_disfarce;Maquiagem, perucas, roupas gen?ricas. +1d6 em Disfarce/L?bia.;false;1
+kit-veneno-basico;Kit de Veneno (B?sico);tool;none;0;0;none;kit|veneno|consumivel_uso;icon_kit_veneno;3 doses de veneno fraco (DC 2 para notar, 2 de dano se falhar no Save).;false;1
+racao-viagem;Ra??o de Viagem (1 semana);consumable;none;0;0;none;viagem|comida;icon_racao;P?o duro, carne seca, queijo. Sustento b?sico.;true;99
+corda-canhamo;Corda de C?nhamo (10m);tool;none;0;0;none;utilidade|corda;icon_corda_canhamo;Suporta at? 150kg.;false;1
+corda-seda;Corda de Seda (10m);tool;none;0;0;none;utilidade|corda|silenciosa;icon_corda_seda;Suporta at? 100kg, silenciosa e leve.;false;1
+tocha;Tocha;tool;none;0;0;none;utilidade|luz|consumivel_uso;icon_tocha;Ilumina 6 espa?os por 1 hora.;true;99
+lanterna-oleo;Lanterna e ?leo (1 hora);tool;none;0;0;none;utilidade|luz;icon_lanterna;Ilumina 12 espa?os em cone.;true;99
+algemas-ferro;Algemas de Ferro;tool;none;0;0;none;utilidade|restricao;icon_algemas;Imobiliza as m?os do alvo. Teste de Ladroagem DC 3 para escapar.;false;1
+mapa-em-branco;Mapa em Branco;tool;none;0;0;none;utilidade|mapa;icon_mapa;Pode ser preenchido com informa??es geogr?ficas.;true;99
+tenda-campanha;Tenda de Campanha (4 pessoas);tool;none;0;0;none;utilidade|acampamento;icon_tenda;Prote??o contra clima severo e descanso confort?vel.;false;1
+pocao-cura-basica;Po??o de Cura B?sica;consumable;none;0;0;none;pocao|cura|heal_pv_3;icon_pocao_cura_basica;Recupera 3 PV.;true;99
+pocao-cura-superior;Po??o de Cura Superior;consumable;none;0;0;none;pocao|cura|heal_pv_5;icon_pocao_cura_superior;Recupera 5 PV.;true;99
+pocao-cura-maior;Po??o de Cura Maior;consumable;none;0;0;none;pocao|cura|heal_pv_10;icon_pocao_cura_maior;Recupera 10 PV.;true;99
+elixir-mana;Elixir de Mana;consumable;none;0;0;none;elixir|mana|temp_pm_2;icon_elixir_mana;+2 PM tempor?rios por 1 rodada.;true;99
+elixir-mana-superior;Elixir de Mana Superior;consumable;none;0;0;none;elixir|mana|temp_pm_2|cena;icon_elixir_mana_sup;+2 PM tempor?rios por 1 cena.;true;99
+tonico-impeto;T?nico de ?mpeto;consumable;none;0;0;none;tonico|impeto_2;icon_tonico_impeto;Recupera 2 pontos de ?mpeto imediatamente.;true;99
+pocao-dedo-gigante;Po??o Dedo de Gigante;consumable;none;1;1;forca|atletismo;pocao|buff|tamanho_+1;icon_pocao_gigante;Por 1 cena: +1d6 em For?a/Atletismo, +1 dano base corpo a corpo, -2 deslocamento.;true;99
+pocao-reducao;Po??o de Redu??o;consumable;none;0;2;furtividade;pocao|buff|tamanho_-1|penalidade_forca;icon_pocao_reducao;Por 1 cena: +2d6 em Furtividade, -1d6 em For?a.;true;99
+elixir-invisibilidade;Elixir de Invisibilidade;consumable;none;0;2;furtividade;elixir|invisibilidade|duracao_3_turnos;icon_elixir_invisibilidade;Invis?vel por 1 minuto/3 turnos ou at? atacar.;true;99
+pocao-velocidade;Po??o de Velocidade;consumable;none;0;1;destreza;pocao|buff|deslocamento_+1;icon_pocao_velocidade;Por 1 cena: +1d6 em Destreza e +1 espa?o de deslocamento.;true;99
+tonico-resistencia;T?nico de Resist?ncia;consumable;none;0;0;defesa;tonico|rd_fisica_1|cena;icon_tonico_resistencia;Por 1 cena: +1 RD contra dano f?sico.;true;99
+elixir-protecao-magica;Elixir de Prote??o M?gica;consumable;none;0;1;save_vontade;elixir|anti_magia|cena;icon_elixir_protecao_magica;Por 1 cena: +1d6 em Saves de Vontade contra magia.;true;99
+pocao-forca-touro;Po??o de For?a do Touro;consumable;none;2;2;forca;pocao|buff|cena;icon_pocao_touro;Por 1 cena: +2d6 em For?a e +2 de dano base corpo a corpo.;true;99
+elixir-visao-noturna;Elixir de Vis?o Noturna;consumable;none;0;1;percepcao;elixir|visao|duracao_1_hora;icon_elixir_visao_noturna;Por 1 hora: enxerga em escurid?o total como se fosse luz fraca.;true;99
+antidoto-universal;Ant?doto Universal;consumable;none;0;0;none;antidoto|remove_veneno;icon_antidoto;Neutraliza venenos naturais ou fracos e remove a condi??o Envenenado.;true;99
+aliado-escudeiro;Escudeiro / Carregador;misc;none;0;0;none;aliado|ajudante|carga;icon_aliado_escudeiro;Carrega 50kg extra, prepara acampamentos. Sal?rio 2zgs/dia. (PV 4 | 2d6 | Dano +0).;false;1
+aliado-batedor;Batedor Local;misc;none;0;0;sobrevivencia|percepcao;aliado|batedor;icon_aliado_batedor;Conhece a regi?o e armadilhas naturais. Sal?rio 5zgs/dia. (PV 6 | 4d6 Sobreviv?ncia/Percep??o).;false;1
+aliado-mercenario-rook;Mercen?rio Guarda-Costas (Rook);misc;none;1;0;ataque;aliado|mercenario|combate;icon_aliado_rook;Soldado de infantaria b?sico. Sal?rio 10zgs/dia. (PV 8 | 4d6 | Dano +1).;false;1
+aliado-arqueiro;Arqueiro Mercen?rio;misc;none;2;0;ataque;aliado|mercenario|distancia;icon_aliado_arqueiro;Especialista em combate ? dist?ncia. Sal?rio 12zgs/dia. (PV 8 | 5d6 Arco | Dano +2).;false;1
+aliado-duelista;Duelista Especialista (Elite);misc;none;2;0;ataque;aliado|mercenario|elite;icon_aliado_duelista;Espadachim experiente. Sal?rio 25zgs/dia. (PV 12 | 6d6 | Dano +2).;false;1
+aliado-mago-batalha;Mago de Batalha Contratado;misc;none;2;0;magia;aliado|mago|combate;icon_aliado_mago;Conjura magias de n?vel 1-2. Sal?rio 30zgs/dia. (PV 8 | 5d6 Magia | Dano +2).;false;1
+aliado-curandeiro;Curandeiro / M?dico;misc;none;0;0;medicina;aliado|cura|suporte;icon_aliado_curandeiro;Estabiliza feridos e cura fora de combate. Sal?rio 15zgs/dia. (PV 6 | 4d6 Medicina).;false;1
+aliado-nobre;Aristocrata / Nobre;misc;none;0;0;influencia|diplomacia;aliado|social;icon_aliado_nobre;Acesso a eventos sociais e informa??es da alta sociedade. Sal?rio 20zgs/dia. (PV 4 | 3d6).;false;1
+aliado-mercador;Mercador / Comerciante;misc;none;0;0;labia|negociacao;aliado|comercio;icon_aliado_mercador;Descontos em compras e mercado negro. Sal?rio 10zgs/dia. (PV 5 | 3d6).;false;1
+aliado-alquimista;Cientista / Alquimista;misc;none;0;0;arcanismo|investigacao;aliado|alquimia;icon_aliado_alquimista;Identifica subst?ncias e cria po??es simples. Sal?rio 18zgs/dia. (PV 5 | 4d6).;false;1
+aliado-bardo;Bardo / Entretenedor;misc;none;0;0;performance|labia;aliado|social|moral;icon_aliado_bardo;Coleta rumores e melhora o moral. Sal?rio 8zgs/dia. (PV 5 | 3d6).;false;1
+aliado-ladrao-informante;Ladr?o / Informante;misc;none;0;0;ladroagem|furtividade;aliado|informante;icon_aliado_informante;Informa??es ilegais, fechaduras e rotas de fuga. Sal?rio 12zgs/dia. (PV 6 | 4d6).;false;1
+aliado-clerigo;Sacerdote / Cl?rigo;misc;none;0;1;save_vontade;aliado|religiao|suporte;icon_aliado_clerigo;"B?n??os e rituais; +1d6 em Saves de Vontade para o grupo. Sal?rio 15zgs/dia. (PV 6 | 3d6).";false;1
+aliado-engenheiro;Engenheiro / Construtor;misc;none;0;0;engenharia|oficios;aliado|construcao;icon_aliado_engenheiro;Avalia estruturas, cria armadilhas e repara equipamentos. Sal?rio 20zgs/dia. (PV 5 | 4d6).;false;1
+aliado-guia-caravana;Guia de Caravana;misc;none;0;1;sobrevivencia;aliado|viagem|suporte;icon_aliado_guia;"Rotas seguras; +1d6 em Sobreviv?ncia para o grupo. Sal?rio 8zgs/dia. (PV 7 | 4d6).";false;1
+pet-gato-corvo;Gato ou Corvo de Estima??o;misc;none;0;1;percepcao;companheiro|pet;icon_pet_gato_corvo;Concede +1d6 em Percep??o passiva (avisos de perigo). (PV 3).;false;1
+pet-cao-caca;C?o de Ca?a Pequeno;misc;none;1;1;rastreamento|sobrevivencia;companheiro|pet|combate;icon_pet_cao_caca;+1d6 em Rastreamento/Sobreviv?ncia. (PV 4 | 3d6 | Dano +1).;false;1
+pet-mula-cavalo-carga;Mula ou Cavalo de Carga;misc;none;0;0;none;companheiro|montaria|carga;icon_pet_mula;Carrega at? 150kg. Deslocamento 8. (PV 6).;false;1
+pet-cao-guerra;C?o de Guerra (Mastim);misc;none;1;1;intimidacao;companheiro|pet|combate;icon_pet_mastim;+1d6 em Intimida??o. Pode atacar. (PV 8 | 4d6 | Dano +1).;false;1
+pet-cavalo-montaria;Cavalo de Montaria (Comum);misc;none;0;0;none;companheiro|montaria;icon_pet_cavalo;Deslocamento 12 espa?os. (PV 10).;false;1
+pet-cavalo-guerra;Cavalo de Guerra (Treinado);misc;none;0;0;none;companheiro|montaria|guerra;icon_pet_cavalo_guerra;"N?o entra em p?nico; pode Investir com o cavaleiro. (PV 12).";false;1
+pet-libelula-gigante;Lib?lula Gigante;misc;none;1;0;furtividade;companheiro|montaria|voo;icon_pet_libelula;Deslocamento 16 (voo baixo). +2d6 em Furtividade em vegeta??o densa/p?ntanos. (PV 8 | 3d6 | Dano +1).;false;1
+pet-salamandra-magma;Salamandra de Magma;misc;none;1;0;none;companheiro|montaria|fogo|imune_fogo;icon_pet_salamandra;"Deslocamento 10. Imune a fogo; rastro causa 1 dano de fogo. (PV 8 | 4d6 | Dano +1 Fogo).";false;1
+pet-lobo-estepes;Lobo das Estepes;misc;none;1;0;furtividade;companheiro|montaria|visao_escuro;icon_pet_lobo;Deslocamento 12. Vis?o no escuro 12m. +1d6 Furtividade ? noite. (PV 8 | 4d6 | Dano +1).;false;1
+pet-besouro-rinoceronte;Besouro-Rinoceronte Gigante;misc;none;2;1;forca|atletismo;companheiro|montaria|empurrar;icon_pet_besouro;Deslocamento 8. +1d6 em For?a/Atletismo para empurrar/arrietes. (PV 12 | 5d6 | Dano +2).;false;1
+pet-serpente-constritora;Serpente Constritora Gigante;misc;none;1;0;furtividade;companheiro|montaria|escalada|agarrar;icon_pet_serpente;Deslocamento 10 (inclui escalada). +1d6 Furtividade em selvas. Agarrar como rea??o. (PV 10 | 5d6 | Dano +1).;false;1
+pet-urso-pardo-guerra;Urso Pardo de Guerra;misc;none;2;1;intimidacao;companheiro|montaria|derrubar;icon_pet_urso;Deslocamento 10. +1d6 Intimida??o. Derrubar com Vantagem. (PV 12 | 6d6 | Dano +2).;false;1
+pet-lagarto-monitor;Lagarto Monitor Gigante;misc;none;1;0;none;companheiro|montaria|escalada;icon_pet_lagarto;Deslocamento 10 (inclui escalada). Move em paredes/tetos. (PV 10 | 4d6 | Dano +1).;false;1
+pet-escorpiao-colossal;Escorpi?o Colossal;misc;none;2;0;none;companheiro|montaria|rd_1|veneno;icon_pet_escorpiao;Deslocamento 10. RD 1 natural. Cauda aplica Envenenado (Save DC 3). (PV 14 | 6d6 | Dano 2).;false;1
+pet-javali-guerra;Javali de Guerra das Estepes;misc;none;2;1;atletismo;companheiro|montaria|investida;icon_pet_javali;Deslocamento 10. +1d6 Atletismo para Investidas. Ignora terreno dif?cil. (PV 14 | 6d6 | Dano +2).;false;1
+pet-tigre-camelo;Tigre de Montaria / Camelo;misc;none;2;0;furtividade;companheiro|montaria;icon_pet_tigre_camelo;Deslocamento 12. Camelo: resist?ncia ?rida. Tigre: +1d6 Furtividade na selva. (PV 10 | 5d6 | Dano +2).;false;1
+pet-mamute-carga;Mamute de Carga;misc;none;0;0;none;companheiro|montaria|carga;icon_pet_mamute;Carrega at? 500kg ou puxa carro?a. Deslocamento 10. (PV 16).;false;1
+pet-toupeira-gigante;Toupeira Gigante (Treinada);misc;none;0;0;none;companheiro|montaria|escavar;icon_pet_toupeira;Cava t?neis (1 espa?o/turno). Deslocamento 8 (terra). (PV 14).;false;1
+pet-grifo-wyvern;Grifo ou Wyvern Dom?stico;misc;none;3;0;none;companheiro|montaria|voo|exotico;icon_pet_grifo;Deslocamento 12 terrestre / 18 voo. Requer Adestramento ex?tico. (PV 18 | 7d6 | Dano +3).;false;1
+pet-alhajar;Alhajar (O?sis Ambulante);misc;none;3;1;sobrevivencia;companheiro|montaria|suporte|lendario;icon_pet_alhajar;Deslocamento 8. Fornece ?gua/frutas para 10 pessoas/dia. +1d6 Sobreviv?ncia ao grupo. (PV 20 | 8d6 | Dano +3 | RD 2).;false;1
+mod-arma-perfurante;Mod Arma: Perfurante;misc;none;0;0;ataque;modificador|arma|ignora_rd;icon_mod_perfurante;Ignora RD de um alvo. Custo 20zgs.;false;1
+mod-arma-balanceada;Mod Arma: Balanceada;misc;none;0;1;defesa;modificador|arma|defesa;icon_mod_balanceada;+1 dado de Defesa. Custo 20zgs.;false;1
+mod-arma-marcial;Mod Arma: Marcial;misc;none;0;0;ataque;modificador|arma|save_dc_+1;icon_mod_marcial;+1 SAVE DC para ataques dessa arma. Custo 20zgs.;false;1
+mod-arma-serrada;Mod Arma: Serrada;misc;none;0;0;ataque;modificador|arma|sangramento_margem_3;icon_mod_serrada;Acertar ataque com margem +3 causa sangramento se alvo falhar SAVE DC. Custo 20zgs.;false;1
+mod-arma-leve;Mod Arma: Leve;misc;none;0;1;reacao;modificador|arma|reacao;icon_mod_leve;+1 dado para rea??es com essa arma. Custo 20zgs.;false;1
+mod-armadura-ajustada;Mod Armadura: Ajustada;misc;none;0;0;destreza|atletismo;modificador|armadura|reduz_penalidade;icon_mod_ajustada;Reduz em -1 dado a desvantagem a Destreza e Atletismo da armadura. Custo 18zgs.;false;1
+mod-armadura-revestimento;Mod Armadura: Revestimento;misc;none;0;0;defesa;modificador|armadura|rd_elemental_1;icon_mod_revestimento;+1 RD contra um tipo de dano n?o-f?sico. Custo 18zgs.;false;1
+mod-armadura-espinhada;Mod Armadura: Espinhada;misc;none;0;0;defesa;modificador|armadura|espinhos|agarrar;icon_mod_espinhada;Causa dano equivalente a RD durante agarrar e investidas diretas. Custo 18zgs.;false;1
+mod-armadura-pesada;Mod Armadura: Pesada;misc;none;0;-1;destreza|atletismo;modificador|armadura|rd_fisica_+1;icon_mod_pesada;+1 RD F?sico mas -1 em testes de DES e Atletismo. Custo 18zgs.;false;1
+mod-armadura-bolsos-extras;Mod Armadura: Bolsos Extras;misc;none;0;0;none;modificador|armadura|utilidade;icon_mod_bolsos;Bolsos extras para itens pequenos us?veis com a??o menor. Custo 18zgs.;false;1
+mod-equip-confiavel;Mod Equipamento: Confi?vel;misc;none;0;0;pericia;modificador|equipamento|reroll_1;icon_mod_confiavel;Permite re-rolar 1 dado falho da per?cia. Custo 15zgs.;false;1
+mod-equip-lubrificado;Mod Equipamento: Lubrificado;misc;none;0;1;pericia;modificador|equipamento|primeira_rolagem;icon_mod_lubrificado;A primeira rolagem de uma cena com esse item recebe +1 dado. Custo 15zgs.;false;1
+mod-equip-engenhado;Mod Equipamento: Engenhado;misc;none;0;0;oficios;modificador|equipamento|sucesso_automatico;icon_mod_engenhado;Se usado em teste de of?cios recebe 1 sucesso autom?tico. Custo 15zgs.;false;1
+mod-equip-especializado;Mod Equipamento: Especializado;misc;none;0;1;pericia_especializada;modificador|equipamento|especializacao;icon_mod_especializado;Se voc? ? especializado recebe +1 dado na rolagem. Custo 15zgs.;false;1
+mod-equip-amigavel;Mod Equipamento: Amig?vel;misc;none;0;1;ajuda;modificador|equipamento|suporte;icon_mod_amigavel;Quando usa esse item para ajudar um aliado recebe +1 dado. Custo 15zgs.;false;1
+enc-afiamento;Encantamento: Afiamento;misc;none;0;0;ataque;encantamento|arma|sucesso_automatico_1;icon_enc_afiamento;Concede 1 Sucesso Autom?tico ao atacar com esse item. Arma/armadura 125zgs.;false;1
+enc-leveza;Encantamento: Leveza;misc;none;0;-2;ataque;encantamento|arma|acao_menor;icon_enc_leveza;Permite realizar um ataque com -2 dados usando uma a??o menor.;false;1
+enc-impactante;Encantamento: Impactante;misc;none;0;0;ataque;encantamento|arma|prejudicado_margem_4;icon_enc_impactante;Ao acertar por margem +4, deixa o alvo Prejudicado.;false;1
+enc-durabilidade-aumentada;Encantamento: Durabilidade Aumentada;misc;none;0;0;defesa;encantamento|runa_resistencia;icon_enc_durabilidade;O item recebe a Runa de Resist?ncia equivalente ? qualidade do item.;false;1
+enc-claridade-visao;Encantamento: Claridade de Vis?o;misc;none;0;1;mirar;encantamento|mirar;icon_enc_claridade;A A??o de Mirar concede +1 dado extra.;false;1
+enc-resistencia-elementos;Encantamento: Resist?ncia a Elementos;misc;none;0;0;defesa;encantamento|resistencia_elemental;icon_enc_res_elementos;Reduz o dano de 2 elementos pela metade.;false;1
+enc-equilibrio-perfeito;Encantamento: Equil?brio Perfeito;misc;none;0;0;defesa;encantamento|desvio;icon_enc_equilibrio;-1 dado adicional para o inimigo ao usar a A??o de Desvio.;false;1
+enc-eco-sutil;Encantamento: Eco Sutil;misc;none;0;0;percepcao;encantamento|percepcao_+2;icon_enc_eco_sutil;Aumenta sua percep??o em +2.;false;1
+enc-espinhado;Encantamento: Espinhado;misc;none;0;0;defesa;encantamento|reflete_rd;icon_enc_espinhado;Ao negar completamente um dano por meio de RD, causa o dano negado de volta ao atacante.;false;1
+enc-gravura-arcana;Encantamento: Gravura Arcana;misc;none;0;0;magia;encantamento|limiar_+2_qualidade;icon_enc_gravura_arcana;Aumenta seu Limiar em 2 + Qualidade do Item.;false;1
+enc-lamina-do-veu;Encantamento: L?mina do V?u;misc;none;1;0;ataque;encantamento|arma|dano_por_condicao;icon_enc_lamina_veu;Causa +1 de dano por condi??o sob um alvo.;false;1
+enc-veneno-corrosivo;Encantamento: Veneno Corrosivo;misc;none;0;0;ataque;encantamento|arma|reduz_defesa_-2;icon_enc_veneno_corrosivo;Cada ataque que acerta o inimigo diminui seu dado de defesa em -2.;false;1
+enc-leveza-sobrenatural;Encantamento: Leveza Sobrenatural;misc;none;0;0;destreza;encantamento|armadura|reduz_penalidade;icon_enc_leveza_sobrenatural;Diminui a desvantagem a Destreza de armadura em -1.;false;1
+enc-elemento-natural;Encantamento: Elemento Natural;misc;none;0;0;ataque;encantamento|arma|runa_elemental;icon_enc_elemento_natural;Sua arma ganha uma runa elemental equivalente ? Qualidade.;false;1
+enc-gargalhada;Encantamento: Gargalhada;misc;none;0;0;ataque;encantamento|controle|margem_4;icon_enc_gargalhada;Acertar margem +4 faz inimigo cair na risada por 1 turno ao falhar SAVE DC Carisma+Vontade.;false;1
+enc-runa-mortal;Encantamento: Runa Mortal;misc;none;0;0;ataque;encantamento|magia|margem_5;icon_enc_runa_mortal;Ao passar em teste de ataque por 5+ pode ativar uma magia ?nica sua sem usar PA.;false;1
+enc-medo;Encantamento: Medo;misc;none;0;0;ataque;encantamento|controle|medo_margem_4;icon_enc_medo;Acertar por margem +4 causa Medo no inimigo ao falhar no SAVE DC.;false;1
+enc-absorcao-vitalidade;Encantamento: Absor??o de Vitalidade;misc;none;0;0;ataque;encantamento|cura|margem_2;icon_enc_absorcao;Cada vez que acerta ataque de margem +2 recupera 1 de vida.;false;1
+enc-roubo-mana;Encantamento: Roubo de Mana;misc;none;0;0;ataque;encantamento|mana|limiar;icon_enc_roubo_mana;Cada ataque ao inimigo resfria 1 de seu Limiar e aumenta +1 para a carga arcana no inimigo.;false;1
+enc-aura-sombra;Encantamento: Aura de Sombra;misc;none;0;0;furtividade;encantamento|ocultar_nivel_5;icon_enc_aura_sombra;Se n?o est? sendo visto, ativa runa de Ocultar N?vel 5. Usos di?rios equivalentes ? qualidade.;false;1
+enc-luz-purificadora;Encantamento: Luz Purificadora;misc;none;0;0;resistencia;encantamento|vontade;icon_enc_luz;Adiciona sua Vontade para um teste de resist?ncia.;false;1
+enc-eco-outrora;Encantamento: Eco de Outrora;misc;none;0;1;pericia_contextual;encantamento|memoria|bonus_contextual;icon_enc_eco_outrora;O equipamento lembra combates/situa??es passadas, recebendo +1 b?nus contextual.;false;1
