@@ -1,5 +1,6 @@
 import { createEnemyState } from '@/game/combat/enemies';
 import { TIER_PROFILES } from '@/types/combat';
+import type { EnemyLootEntry } from '@/types/items';
 import type {
   CombatEnemyState,
   DamageType,
@@ -65,6 +66,7 @@ export interface EnemyBlueprint {
   flags: EnemyFlags;
   attacks: EnemyAttackDef[];
   rules: BehaviorRuleDef[];
+  lootPool?: EnemyLootEntry[];
 }
 
 export interface RuntimeCustomEnemy {
@@ -207,5 +209,6 @@ export function createDefaultBlueprint(): EnemyBlueprint {
     rules: [
       { id: 'rule-1', name: 'Frenesi abaixo da metade', trigger: { metric: 'CLOCK_PERCENT_GTE', value: 0.5 }, actionType: 'ADD_DICE', numericValue: 1, once: true },
     ],
+    lootPool: [],
   };
 }

@@ -3,6 +3,9 @@
 import { useMemo, useState } from 'react';
 import { TIER_PROFILES } from '@/types/combat';
 import type { DamageType, EnemyTier } from '@/types/combat';
+import type { EnemyLootEntry, ItemDef } from '@/types/items';
+import { EnemyLootSection } from '@/components/editor/EnemyLootSection';
+import { ITEMS_CATALOG } from '@/data/itemsCatalog';
 import {
   createDefaultBlueprint,
   type AIBehaviorStance,
@@ -84,6 +87,10 @@ function TriggerFields({
 export function EnemyEditor({ onExportToGame }: { onExportToGame?: (bp: EnemyBlueprint) => void }) {
   const [bp, setBp] = useState<EnemyBlueprint>(createDefaultBlueprint);
   const spec = useMemo(() => TIER_PROFILES[bp.tier], [bp.tier]);
+  const itemPool = useMemo<ItemDef[]>(
+    () => ITEMS_CATALOG.map((item) => ({ id: item.id, name: item.name, category: item.category })),
+    [],
+  );
 
   function handleTierChange(tier: EnemyTier) {
     const s = TIER_PROFILES[tier];
@@ -278,6 +285,12 @@ export function EnemyEditor({ onExportToGame }: { onExportToGame?: (bp: EnemyBlu
           ))}
         </div>
       </section>
+
+      <EnemyLootSection
+        itemPool={itemPool}
+        lootPool={bp.lootPool ?? []}
+        onChangeLoot={(next: EnemyLootEntry[]) => setBp((prev) => ({ ...prev, lootPool: next }))}
+      />
 
       <section className="space-y-2">
         <h3 className="text-sm font-bold text-slate-300">JSON (preview)</h3>
